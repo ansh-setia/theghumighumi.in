@@ -1,0 +1,37 @@
+import axios from "axios";
+
+const API_BASE = process.env.REACT_APP_BACKEND_URL || "";
+
+export const api = axios.create({
+  baseURL: API_BASE ? `${API_BASE}/api` : "/api",
+  headers: { "Content-Type": "application/json" },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("gg_token") || localStorage.getItem("gg_parent_token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const setUserToken = (t) => localStorage.setItem("gg_token", t);
+export const setParentToken = (t) => localStorage.setItem("gg_parent_token", t);
+export const clearTokens = () => {
+  localStorage.removeItem("gg_token");
+  localStorage.removeItem("gg_parent_token");
+  localStorage.removeItem("gg_user");
+  localStorage.removeItem("gg_parent_trip");
+};
+
+export const formatErr = (e) => {
+  const d = e?.response?.data?.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((x) => x.msg || JSON.stringify(x)).join(" ");
+  return e?.message || "Something went wrong";
+};
+
+export const inr = (n) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number(n || 0));

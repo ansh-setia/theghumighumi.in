@@ -1,0 +1,407 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowRight, ArrowUpRight, MapPin, Search, Users, Compass, BookOpen,
+  ShieldCheck, Radio, Layers, Check, Star, ChevronRight
+} from "lucide-react";
+import { api, inr } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
+
+const HERO_IMG = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=90";
+const STORY_1 = "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80";
+const STORY_2 = "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&q=80";
+const PARENT_IMG = "https://images.unsplash.com/photo-1508672019048-805c876b67e2?auto=format&fit=crop&w=900&q=80";
+const DASH_MOCK = "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg?auto=compress&cs=tinysrgb&w=1200";
+const BLOG_1 = "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&q=80";
+const BLOG_2 = "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80";
+const BLOG_3 = "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=1200&q=80";
+
+const DESTINATIONS = ["Manali", "Kasauli", "Spiti", "Shimla", "Bir Billing", "Rishikesh"];
+
+function SectionLabel({ children }) {
+  return <div className="label-caps text-[hsl(var(--moss))]/70 flex items-center justify-center gap-2">{children}</div>;
+}
+
+export default function Home() {
+  const { user, logout } = useAuth();
+  const [trips, setTrips] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [destIndex, setDestIndex] = useState(0);
+  const [selectedSearchDest, setSelectedSearchDest] = useState("");
+  const nav = useNavigate();
+
+  const dashPath =
+    user?.role === "admin" ? "/admin"
+      : user?.role === "trek_leader" ? "/trek-leader"
+        : user?.role === "student" ? "/student"
+          : "/";
+
+  useEffect(() => {
+    api.get("/trips").then(r => setTrips(r.data)).finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setDestIndex((prev) => (prev + 1) % DESTINATIONS.length);
+    }, 2500);
+    return () => clearInterval(interval);
+  }, []);
+
+  const featured = trips.slice(0, 2);
+  const blogTrips = trips.slice(0, 3);
+
+  return (
+    <div className="bg-background text-foreground">
+
+      {/* HERO SECTION */}
+      <section className="p-2.5 sm:p-5 md:p-6 lg:p-8 bg-[#FAF7F2] dark:bg-[#121E16]">
+        <div className="min-h-[82vh] sm:min-h-[calc(100vh-3rem)] md:min-h-[calc(100vh-4rem)] max-w-7xl mx-auto rounded-[22px] sm:rounded-[28px] md:rounded-[32px] overflow-hidden relative border border-white/20 shadow-2xl flex flex-col justify-between py-8 sm:py-12 md:py-16 px-3 sm:px-8 md:px-12 text-center group">
+
+          {/* Full-width Immersive Background Image */}
+          <img
+            src={HERO_IMG}
+            alt="Students trekking through mountains during golden hour"
+            className="object-cover w-full h-full absolute inset-0 transition-transform duration-1000 ease-out group-hover:scale-105"
+          />
+
+          {/* Layered Gradient Overlay (Dark bottom, lighter center, slightly darker top) */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1E3A29]/85 via-[#1E3A29]/35 to-[#1E3A29]/90 backdrop-brightness-95 pointer-events-none" />
+
+          {/* FLOATING GLASS CARDS */}
+          {/* Top Right Floating Card */}
+          <div className="absolute top-4 right-4 md:top-10 md:right-10 z-20 animate-float-slow hidden sm:flex items-center gap-3 bg-white/12 backdrop-blur-md border border-white/25 shadow-xl rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-[#C8A977]/20 border border-[#C8A977]/40 flex items-center justify-center text-[#C8A977]">
+              <Star className="h-4 w-4 sm:h-5 sm:w-5 fill-[#C8A977]" />
+            </div>
+            <div>
+              <div className="font-bold text-xs sm:text-sm leading-none flex items-center gap-1 text-[#F8F6F2]">
+                4.7 <span className="text-[#C8A977]">★</span>
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-[#F8F6F2]/80 mt-1 font-sans-inter">100+ Student Reviews</div>
+            </div>
+          </div>
+
+          {/* Bottom Left Floating Card */}
+          <div className="absolute bottom-16 left-4 md:bottom-24 md:left-10 z-20 animate-float-reverse hidden sm:flex items-center gap-3 bg-white/12 backdrop-blur-md border border-white/25 shadow-xl rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-[#FAF7F2]/15 border border-white/30 flex items-center justify-center text-white">
+              <Compass className="h-4 w-4 sm:h-5 sm:w-5 text-[#C8A977]" />
+            </div>
+            <div>
+              <div className="font-bold text-xs sm:text-sm leading-none text-[#F8F6F2]">50+ Trips</div>
+              <div className="text-[10px] sm:text-[11px] text-[#F8F6F2]/80 mt-1 font-sans-inter font-light">Completed Across India</div>
+            </div>
+          </div>
+
+          {/* Bottom Right Floating Card */}
+          <div className="absolute bottom-16 right-4 md:bottom-24 md:right-10 z-20 animate-float-subtle hidden lg:flex items-center gap-3 bg-white/12 backdrop-blur-md border border-white/25 shadow-xl rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+              <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-300" />
+            </div>
+            <div>
+              <div className="font-bold text-xs sm:text-sm leading-none text-[#F8F6F2]">Safe & Verified</div>
+              <div className="text-[10px] sm:text-[11px] text-[#F8F6F2]/80 mt-1 font-sans-inter font-light">Live GPS & Verified Crew</div>
+            </div>
+          </div>
+
+          {/* HERO CONTENT CONTAINER (MOVED UPWARDS & FULLY RESPONSIVE) */}
+          <div className="relative z-10 my-auto -translate-y-2 sm:-translate-y-6 md:-translate-y-12 flex flex-col items-center justify-center w-full max-w-4xl mx-auto py-2 sm:py-4">
+
+            {/* TOP FLOATING GLASS BADGE WITH AVATARS */}
+            <div className="inline-flex items-center gap-2 sm:gap-3 bg-white/15 backdrop-blur-md border border-white/25 rounded-[14px] shadow-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs md:text-sm font-medium text-[#F8F6F2] mb-3 sm:mb-5 hover:bg-white/20 transition-all cursor-default">
+              <span>Trusted by 500+ Student Travellers</span>
+              <div className="flex -space-x-1.5 sm:-space-x-2 overflow-hidden items-center ml-0.5 sm:ml-1 border-l border-white/20 pl-1.5 sm:pl-2">
+                <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="Student" />
+                <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Student" />
+                <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=100&q=80" alt="Student" />
+                <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80" alt="Student" />
+              </div>
+            </div>
+
+            {/* HEADLINE WITH RESPONSIVE FLUID TYPOGRAPHY */}
+            <h1 className="text-[28px] xs:text-3xl sm:text-5xl md:text-6xl lg:text-[72px] leading-[1.14] sm:leading-[1.12] md:leading-[1.14] tracking-tight font-semibold text-[#F8F6F2] max-w-3xl text-center px-1">
+              Students Explore Freely <br className="hidden sm:block" />
+              Parents Stay
+              <span className="font-serif-playfair italic font-normal text-[#F5C754] drop-shadow-[0_2px_12px_rgba(245,199,84,0.35)]"> Connected.</span>
+            </h1>
+
+            {/* EMOTIONAL TAGLINE */}
+            <p className="text-xs sm:text-base md:text-lg lg:text-xl font-serif-playfair italic font-normal text-[#F8F6F2]/95 tracking-wide mt-2 sm:mt-3 mb-1 max-w-xl">
+              Curated Student Journeys Where Freedom Finds Reassurance.
+            </p>
+
+            {/* EDITORIAL TRENDING DESTINATION ROTATOR */}
+            <div className="mt-2 sm:mt-3 text-xs sm:text-base md:text-lg font-medium text-[#F8F6F2]/88 flex items-center justify-center gap-1.5 sm:gap-2 tracking-wide font-sans-inter">
+              <span className="text-[#F8F6F2]/75">Currently Trending</span>
+              <div className="relative inline-block overflow-hidden h-7 sm:h-8 px-1 min-w-[100px] sm:min-w-[120px] text-center">
+                <span
+                  key={destIndex}
+                  className="inline-block font-serif-playfair italic font-normal text-[#F5C754] drop-shadow-[0_1px_8px_rgba(245,199,84,0.3)] text-base sm:text-lg md:text-xl transition-all duration-500 transform animate-in fade-in slide-in-from-bottom-3"
+                >
+                  [ {DESTINATIONS[destIndex]} ]
+                </span>
+              </div>
+            </div>
+
+            {/* CTA BUTTONS (RESPONSIVE FLEX FOR ALL PHONES) */}
+            <div className="mt-4 sm:mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto px-4 sm:px-0">
+              <Button
+                data-testid="hero-explore-trips"
+                onClick={() => nav("/trips")}
+                className="w-full sm:w-auto rounded-full bg-[#1E3A29] hover:bg-[#162D20] text-white border border-white/20 h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-semibold shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] flex items-center justify-center gap-2 group"
+              >
+                Explore Trips
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+              </Button>
+
+              <button
+                onClick={() => nav(user ? dashPath : "/register")}
+                data-testid="hero-become-member"
+                className="w-full sm:w-auto rounded-full bg-white/12 hover:bg-white/22 border border-white/35 text-white h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-semibold backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
+              >
+                {user ? "View Dashboard" : "Join the Cult"}
+              </button>
+            </div>
+
+          </div>
+
+          {/* SCROLL CUE AT BOTTOM CENTER */}
+          <div
+            onClick={() => window.scrollTo({ top: window.innerHeight * 0.85, behavior: "smooth" })}
+            className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-0.5 text-[#F8F6F2]/70 hover:text-white transition-colors cursor-pointer group"
+          >
+            <span className="text-[9px] sm:text-[10px] uppercase tracking-widest font-sans-inter">Scroll to explore</span>
+            <ChevronRight className="h-3.5 w-3.5 rotate-90 animate-bounce text-[#C8A977]" />
+          </div>
+
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section id="how" className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 md:py-20 text-center">
+        <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tight text-foreground">How Ghumi Ghumi Works</h2>
+        <div className="mt-10 sm:mt-16 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 sm:gap-8 lg:gap-10">
+          {[
+            { icon: Search, title: "Choose Trip", desc: "Browse curated paths across the globe." },
+            { icon: Users, title: "Join Community", desc: "Student verification and leader matching." },
+            { icon: Compass, title: "Travel Together", desc: "Expert-led exploration with live monitoring." },
+            { icon: ShieldCheck, title: "Parents Stay Updated", desc: "Digital onboarding and real-time safety briefs." },
+            { icon: BookOpen, title: "Return With Stories", desc: "Return with memories and a digital logbook." },
+          ].map((s, i) => (
+            <div key={i} className={`flex flex-col items-center text-center ${i === 4 ? "col-span-2 sm:col-span-1" : ""}`} data-testid={`how-step-${i}`}>
+              <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-full border border-border flex items-center justify-center">
+                <s.icon className="h-4 w-4 sm:h-5 sm:w-5 text-foreground/80" strokeWidth={1.5} />
+              </div>
+              <div className="mt-3 sm:mt-4 text-xs sm:text-sm font-semibold text-foreground">{s.title}</div>
+              <div className="mt-1 text-[11px] sm:text-xs text-muted-foreground max-w-[140px] leading-relaxed">{s.desc}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* STORIES NOT DESTINATIONS */}
+      <section id="stories" className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
+          <div>
+            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tight text-foreground">Stories, not destinations.</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">Browse our most sought-after experiences.</p>
+          </div>
+          <Link to="/trips" data-testid="stories-view-all" className="text-xs sm:text-sm font-medium text-foreground hover:text-primary transition-colors inline-flex items-center gap-1">
+            View all stories <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {(featured.length > 0 ? featured : [
+            { id: "demo-1", name: "The High Altitudes of Spiti", destination: "Spiti Valley", images: [STORY_1], description: "A 12-day meditation on space and spirit in the middle land." },
+            { id: "demo-2", name: "Backwaters & Biodiversity", destination: "Kerala", images: [STORY_2], description: "Exploring the delicate ecosystem of Kerala's lush coast." },
+          ]).map((t, i) => (
+            <Link
+              key={t.id}
+              to={t.id.startsWith("demo") ? "/trips" : `/trips/${t.id}`}
+              data-testid={`story-card-${i}`}
+              className="group block"
+            >
+              <div className="aspect-[16/10] rounded-2xl sm:rounded-3xl overflow-hidden border border-border">
+                <img
+                  src={t.images?.[0] || (i === 0 ? STORY_1 : STORY_2)}
+                  alt={t.name}
+                  className="h-full w-full object-cover group-hover:scale-105"
+                  style={{ transition: "transform .6s ease" }}
+                />
+              </div>
+              <div className="mt-3 sm:mt-4">
+                <h3 className="font-display text-lg sm:text-xl text-foreground tracking-tight">{t.name}</h3>
+                <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-md">{t.description || t.destination}</p>
+                <div className="mt-2 sm:mt-3 text-xs sm:text-sm font-medium text-foreground group-hover:text-primary transition-colors inline-flex items-center gap-1">
+                  Explore Trip <ArrowRight className="h-3.5 w-3.5" />
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* DESIGNED FOR STUDENTS · BUILT FOR PARENTS */}
+      <section className="bg-muted py-12 sm:py-16 md:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="text-center mb-10 sm:mb-14">
+            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tight text-foreground">Designed for Students. Built for Parents.</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-md mx-auto">Balanced autonomy for young explorers with absolute peace of mind for the family.</p>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[4/3] lg:aspect-auto lg:min-h-[440px] border border-border h-full">
+              <img src={PARENT_IMG} alt="student traveler" className="h-full w-full object-cover" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+              {[
+                { icon: Compass, title: "Unfiltered Freedom", desc: "Curated itineraries that allow for spontaneous discovery and authentic connection." },
+                { icon: Star, title: "Elite Community", desc: "Travel with like-minded peers who value experiences over possessions." },
+                { icon: MapPin, title: "Real-time GPS", desc: "Precise location tracking accessible through our dedicated parent portal." },
+                { icon: BookOpen, title: "Instant Timeline", desc: "Receive daily photo updates and safety milestones directly on your device." },
+              ].map((f, i) => (
+                <div key={i} className="rounded-2xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between h-full" data-testid={`parent-feature-${i}`}>
+                  <div>
+                    <div className="h-9 w-9 rounded-full border border-border flex items-center justify-center">
+                      <f.icon className="h-4 w-4 text-foreground" strokeWidth={1.5} />
+                    </div>
+                    <div className="mt-3 font-semibold text-xs sm:text-sm text-foreground">{f.title}</div>
+                  </div>
+                  <p className="mt-2 text-[11px] sm:text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* WHY PARENTS TRUST — DARK SECTION */}
+      <section className="bg-[hsl(150_25%_15%)] text-white py-12 sm:py-16 md:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 items-center">
+          <div>
+            <div className="label-caps text-white/60">SAFETY FIRST</div>
+            <h2 className="mt-2 font-display text-2xl sm:text-3xl md:text-4xl tracking-tight">Why Parents Trust Ghumi Ghumi</h2>
+            <p className="mt-3 sm:mt-4 text-xs sm:text-sm text-white/70 max-w-md leading-relaxed">
+              We've reimagined student travel from the ground up with a proprietary safety stack. Our dashboard provides a 360-degree view of your child's journey, from altitude metrics to verified photo check-ins.
+            </p>
+            <div className="mt-6 sm:mt-8 space-y-3 sm:space-y-4">
+              {[
+                "24/7 Response Center access",
+                "Verified medical support on call",
+                "Secure end-to-end communication",
+              ].map((t, i) => (
+                <div key={i} className="flex items-center gap-3 text-xs sm:text-sm">
+                  <Check className="h-4 w-4 text-[hsl(10_66%_58%)] shrink-0" />
+                  <span>{t}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[4/3] border border-white/10 shadow-2xl">
+            <img src={DASH_MOCK} alt="parent dashboard mock" className="h-full w-full object-cover" />
+          </div>
+        </div>
+      </section>
+
+      {/* TESTIMONIALS */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 md:py-20">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 sm:gap-6">
+          {[
+            { quote: "Ghumi Ghumi didn't just show me new places; it gave me the space to find my own perspective. The community is unmatched.", name: "Aarav Sharma", role: "Design Student" },
+            { quote: "As a parent, the GPS dashboard was my anchor. I could see my daughter's journey unfold in real-time, knowing she was safe.", name: "Dr. Meera Iyer", role: "Parent" },
+            { quote: "The attention to detail in the itineraries is cinematic. It feels like traveling through a curated journal.", name: "Karan Johar", role: "Explorer" },
+          ].map((t, i) => (
+            <div key={i} className="rounded-2xl bg-card border border-border p-5 sm:p-6" data-testid={`testimonial-${i}`}>
+              <div className="flex gap-0.5 text-[hsl(10_59%_51%)]">
+                {[0, 1, 2, 3, 4].map(k => <Star key={k} className="h-3.5 w-3.5 fill-current" />)}
+              </div>
+              <p className="mt-3 sm:mt-4 text-xs sm:text-sm text-foreground leading-relaxed">"{t.quote}"</p>
+              <div className="mt-5 sm:mt-6">
+                <div className="text-xs sm:text-sm font-semibold text-foreground">{t.name}</div>
+                <div className="text-[11px] sm:text-xs text-muted-foreground">{t.role}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Blogs */}
+      <section id="Blogs" className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16">
+        <div className="text-center mb-8 sm:mb-10">
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tight text-foreground">Blogs</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-2">Hand-picked journeys designed for deep immersion and personal growth.</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+          {[
+            { id: "kasauli", img: BLOG_1, title: "Colonial History & Pine Trails of Kasauli", desc: "A historic journey through Victorian heritage, colonial architecture, and serene pine valleys." },
+            { id: "kerala", img: BLOG_2, title: "Backwaters & Biodiversity", desc: "Exploring the delicate ecosystem of Kerala's lush coast." },
+            { id: "spiti", img: BLOG_3, title: "The High Altitudes of Spiti", desc: "A 12-day meditation on space and spirit in the middle land." },
+          ].map((b, i) => (
+            <article key={i} className="group" data-testid={`blog-${i}`}>
+              <div className="aspect-[4/3] sm:aspect-[4/5] rounded-2xl sm:rounded-3xl overflow-hidden border border-border">
+                <img src={b.img} alt={b.title} className="h-full w-full object-cover group-hover:scale-105" style={{ transition: "transform .6s ease" }} />
+              </div>
+              <h3 className="mt-3 sm:mt-4 font-display text-base sm:text-lg text-foreground tracking-tight">{b.title}</h3>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">{b.desc}</p>
+              <Link to={`/blog/${b.id}`} className="mt-2 inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+                Read More <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* CTA STRIP */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 pb-12 sm:pb-16 md:pb-20">
+        <div className="rounded-2xl sm:rounded-3xl bg-[hsl(150_25%_15%)] text-white py-10 sm:py-16 px-4 sm:px-6 text-center">
+          <h2 className="font-display text-3xl sm:text-4xl md:text-5xl tracking-tight">Your next story starts here.</h2>
+          <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
+            <Button data-testid="cta-get-started" onClick={() => nav("/register")} className="w-full sm:w-auto rounded-full bg-white text-[hsl(150_25%_15%)] hover:bg-white/90 h-11 px-6 text-sm font-semibold">
+              Get Started
+            </Button>
+            <button data-testid="cta-request-catalog" onClick={() => nav("/trips")} className="w-full sm:w-auto rounded-full border border-white/40 text-white px-6 h-11 text-sm font-medium hover:bg-white/10 transition-colors">
+              Request a Catalog
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="border-t border-border bg-muted">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+          <div>
+            <div className="font-display text-xl font-bold text-foreground tracking-tight">
+              Ghumi Ghumi
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground max-w-xs">Travel curated for students, secured for parents. Redefining the journey.</p>
+          </div>
+          <div>
+            <div className="label-caps text-muted-foreground text-xs font-semibold">EXPLORE</div>
+            <div className="mt-3 space-y-2 text-xs sm:text-sm">
+              <Link to="/trips" className="block text-foreground hover:text-primary transition-colors">Trips</Link>
+              <a href="/#stories" onClick={(e) => { e.preventDefault(); document.getElementById("stories")?.scrollIntoView({ behavior: "smooth" }); }} className="block text-foreground hover:text-primary transition-colors">Stories</a>
+              <a href="/#how" onClick={(e) => { e.preventDefault(); document.getElementById("how")?.scrollIntoView({ behavior: "smooth" }); }} className="block text-foreground hover:text-primary transition-colors">Destinations</a>
+            </div>
+          </div>
+          <div>
+            <div className="label-caps text-muted-foreground text-xs font-semibold">SUPPORT</div>
+            <div className="mt-3 space-y-2 text-xs sm:text-sm">
+              <a href="/#how" onClick={(e) => { e.preventDefault(); document.getElementById("how")?.scrollIntoView({ behavior: "smooth" }); }} className="block text-foreground hover:text-primary transition-colors">How It Works</a>
+              <Link to="/contact" className="block text-foreground hover:text-primary transition-colors">Contact Us</Link>
+              <Link to="/register" className="block text-foreground hover:text-primary transition-colors">Careers</Link>
+            </div>
+          </div>
+          <div>
+            <div className="label-caps text-muted-foreground text-xs font-semibold">LEGAL</div>
+            <div className="mt-3 space-y-2 text-xs sm:text-sm">
+              <Link to="/privacy-policy" className="block text-foreground hover:text-primary transition-colors">Privacy Policy</Link>
+              <Link to="/terms-of-service" className="block text-foreground hover:text-primary transition-colors">Terms of Service</Link>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-4 text-xs text-muted-foreground">© 2026 Ghumi Ghumi. All rights reserved.</div>
+        </div>
+      </footer>
+    </div>
+  );
+}

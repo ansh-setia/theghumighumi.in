@@ -1,0 +1,958 @@
+import { useEffect, useState } from "react";
+import { api, formatErr, inr } from "@/lib/api";
+import { toast } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Trash2, Edit, MapPin, Image as ImageIcon, Calendar, Users, ClipboardList, DollarSign, KeyRound, Bell, CheckCircle2, AlertTriangle, MessageCircle, Clock } from "lucide-react";
+import MapView from "@/components/MapView";
+
+const empty = {
+  name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
+  sharing: { double: null, triple: null, quad: null },
+  departure_location: null, destination_location: null,
+  checkpoints: [], images: [], inclusions: [], exclusions: [], activities: [],
+  hotels: [], travel_details: "", max_students: 30,
+  trip_code: "", parent_password: "",
+};
+
+function toBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function LocationPicker({ label, value, onChange }) {
+  const [manual, setManual] = useState(false);
+  return (
+    <div className="space-y-2">
+      <Label className="flex items-center gap-2"><MapPin className="h-3 w-3"/>{label}</Label>
+      <div className="grid grid-cols-3 gap-2">
+        <Input placeholder="Name (Delhi ISBT)" value={value?.name || ""} onChange={e => onChange({...(value||{lat:0,lng:0}), name: e.target.value})} data-testid={`loc-name-${label}`}/>
+        <Input placeholder="Latitude" value={value?.lat ?? ""} onChange={e => onChange({...(value||{}), lat: parseFloat(e.target.value) || 0, name: value?.name || ""})} data-testid={`loc-lat-${label}`}/>
+        <Input placeholder="Longitude" value={value?.lng ?? ""} onChange={e => onChange({...(value||{}), lng: parseFloat(e.target.value) || 0, name: value?.name || ""})} data-testid={`loc-lng-${label}`}/>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Click on the map to auto-fill coordinates.</p>
+      <MapView
+        height="220px"
+        markers={value && value.lat ? [{ lat: value.lat, lng: value.lng, name: value.name || label }] : []}
+        center={value?.lat ? [value.lat, value.lng] : [28.6, 77.2]}
+        onClick={(pt) => onChange({...(value||{}), ...pt, name: value?.name || ""})}
+      />
+    </div>
+  );
+}
+
+function TripEditor({ trip, onSaved, onClose }) {
+  const [form, setForm] = useState(trip ? {
+    ...empty, ...trip,
+    sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
+    parent_password: "",
+  } : { ...empty });
+  const [itnDraft, setItnDraft] = useState({ day: 1, title: "", description: "", scheduled_time: "" });
+  const [itineraryItems, setItineraryItems] = useState([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (trip?.id) {
+      api.get(`/trips/${trip.id}/full`).then(r => setItineraryItems(r.data.itinerary || []));
+    }
+  }, [trip]);
+
+  const patch = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const addStrItem = (key) => {
+    const val = prompt(`Add to ${key}:`);
+    if (val) patch(key, [...(form[key]||[]), val]);
+  };
+
+  const removeStrItem = (key, idx) => {
+    const list = [...(form[key]||[])];
+    list.splice(idx, 1);
+    patch(key, list);
+  };
+
+  const onImages = async (e) => {
+    const files = Array.from(e.target.files || []);
+    const b64s = await Promise.all(files.map(toBase64));
+    patch("images", [...(form.images||[]), ...b64s]);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      if (trip?.id) {
+        const { parent_password, ...rest } = form;
+        await api.patch(`/admin/trips/${trip.id}`, rest);
+        if (parent_password) {
+          await api.post(`/admin/trips/${trip.id}/reset-parent-password`, { password: parent_password });
+        }
+        toast.success("Trip updated");
+      } else {
+        if (!form.trip_code || !form.parent_password) {
+          toast.error("Trip code and parent password required for parent access"); setSaving(false); return;
+        }
+        const { data } = await api.post("/admin/trips", form);
+        // add itinerary items
+        for (const it of itineraryItems) {
+          await api.post(`/admin/trips/${data.id}/itinerary`, {
+            day: it.day, title: it.title, description: it.description, scheduled_time: it.scheduled_time
+          });
+        }
+        toast.success("Trip created");
+      }
+      onSaved();
+    } catch (e) { toast.error(formatErr(e)); }
+    finally { setSaving(false); }
+  };
+
+  const addItinerary = async () => {
+    if (!itnDraft.title) return;
+    if (trip?.id) {
+      try {
+        const { data } = await api.post(`/admin/trips/${trip.id}/itinerary`, itnDraft);
+        setItineraryItems([...itineraryItems, data]);
+      } catch (e) { toast.error(formatErr(e)); return; }
+    } else {
+      setItineraryItems([...itineraryItems, { ...itnDraft, id: `tmp-${Date.now()}` }]);
+    }
+    setItnDraft({ day: itnDraft.day, title: "", description: "", scheduled_time: "" });
+  };
+
+  const delItinerary = async (id) => {
+    if (String(id).startsWith("tmp-")) {
+      setItineraryItems(itineraryItems.filter(i => i.id !== id));
+      return;
+    }
+    try {
+      await api.delete(`/admin/itinerary/${id}`);
+      setItineraryItems(itineraryItems.filter(i => i.id !== id));
+    } catch (e) { toast.error(formatErr(e)); }
+  };
+
+  return (
+    <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-2">
+      <div className="grid md:grid-cols-2 gap-4">
+        <div><Label>Trip name</Label><Input value={form.name} onChange={e=>patch("name",e.target.value)} data-testid="tf-name"/></div>
+        <div><Label>Destination</Label><Input value={form.destination} onChange={e=>patch("destination",e.target.value)} data-testid="tf-dest"/></div>
+        <div><Label>Start date</Label><Input type="date" value={form.start_date?.slice(0,10)||""} onChange={e=>patch("start_date",e.target.value)} data-testid="tf-start"/></div>
+        <div><Label>End date</Label><Input type="date" value={form.end_date?.slice(0,10)||""} onChange={e=>patch("end_date",e.target.value)} data-testid="tf-end"/></div>
+        <div><Label>Trip code (parent login username)</Label><Input value={form.trip_code} onChange={e=>patch("trip_code",e.target.value.toUpperCase())} placeholder="MANALI2027" disabled={!!trip?.id} data-testid="tf-code"/></div>
+        <div><Label>Parent password {trip?.id && "(leave blank to keep)"}</Label><Input value={form.parent_password} onChange={e=>patch("parent_password",e.target.value)} placeholder="TREK@2027" data-testid="tf-pw"/></div>
+        <div><Label>Max students</Label><Input type="number" value={form.max_students} onChange={e=>patch("max_students",parseInt(e.target.value||"0"))} data-testid="tf-max"/></div>
+        <div><Label>Status</Label>
+          <Select value={form.status||"upcoming"} onValueChange={v=>patch("status",v)}>
+            <SelectTrigger data-testid="tf-status"><SelectValue/></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="upcoming">Upcoming</SelectItem>
+              <SelectItem value="ongoing">Ongoing</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="md:col-span-2"><Label>Description</Label><Textarea value={form.description} onChange={e=>patch("description",e.target.value)} rows={3} data-testid="tf-desc"/></div>
+      </div>
+
+      <div>
+        <span className="label-caps flex items-center gap-2"><DollarSign className="h-4 w-4"/>Pricing & sharing</span>
+        <div className="mt-3 grid grid-cols-4 gap-3">
+          <div><Label>Base price</Label><Input type="number" value={form.price} onChange={e=>patch("price",parseFloat(e.target.value||"0"))} data-testid="tf-price"/></div>
+          <div><Label>Double sharing</Label><Input type="number" value={form.sharing?.double||""} onChange={e=>patch("sharing",{...form.sharing,double: e.target.value ? parseFloat(e.target.value) : null})} data-testid="tf-double"/></div>
+          <div><Label>Triple sharing</Label><Input type="number" value={form.sharing?.triple||""} onChange={e=>patch("sharing",{...form.sharing,triple: e.target.value ? parseFloat(e.target.value) : null})} data-testid="tf-triple"/></div>
+          <div><Label>Quad sharing</Label><Input type="number" value={form.sharing?.quad||""} onChange={e=>patch("sharing",{...form.sharing,quad: e.target.value ? parseFloat(e.target.value) : null})} data-testid="tf-quad"/></div>
+        </div>
+      </div>
+
+      <div>
+        <span className="label-caps flex items-center gap-2"><ImageIcon className="h-4 w-4"/>Trip images (base64)</span>
+        <Input type="file" accept="image/*" multiple onChange={onImages} className="mt-3" data-testid="tf-images"/>
+        {(form.images||[]).length > 0 && (
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {form.images.map((img, i) => (
+              <div key={i} className="relative aspect-square rounded-md overflow-hidden border border-border">
+                <img src={img} className="h-full w-full object-cover" alt="i"/>
+                <button className="absolute top-1 right-1 h-6 w-6 rounded-full bg-destructive text-white text-xs" onClick={()=>patch("images",form.images.filter((_,idx)=>idx!==i))}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4">
+        <LocationPicker label="Departure" value={form.departure_location} onChange={v=>patch("departure_location",v)}/>
+        <LocationPicker label="Destination" value={form.destination_location} onChange={v=>patch("destination_location",v)}/>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between">
+          <span className="label-caps">Checkpoints on route</span>
+          <Button size="sm" variant="outline" onClick={()=>patch("checkpoints",[...(form.checkpoints||[]),{lat:0,lng:0,name:""}])} className="rounded-full" data-testid="tf-add-checkpoint"><Plus className="h-3 w-3 mr-1"/>Add</Button>
+        </div>
+        {(form.checkpoints||[]).map((c, i) => (
+          <div key={i} className="mt-2 grid grid-cols-4 gap-2 items-center">
+            <Input placeholder="Name" value={c.name} onChange={e=>{const l=[...form.checkpoints];l[i]={...l[i],name:e.target.value};patch("checkpoints",l);}}/>
+            <Input placeholder="Lat" value={c.lat} onChange={e=>{const l=[...form.checkpoints];l[i]={...l[i],lat:parseFloat(e.target.value||"0")};patch("checkpoints",l);}}/>
+            <Input placeholder="Lng" value={c.lng} onChange={e=>{const l=[...form.checkpoints];l[i]={...l[i],lng:parseFloat(e.target.value||"0")};patch("checkpoints",l);}}/>
+            <Button size="icon" variant="ghost" onClick={()=>patch("checkpoints",form.checkpoints.filter((_,idx)=>idx!==i))}><Trash2 className="h-4 w-4"/></Button>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid md:grid-cols-3 gap-4">
+        {["inclusions","exclusions","activities","hotels"].map(k => (
+          <div key={k}>
+            <div className="flex items-center justify-between">
+              <span className="label-caps">{k}</span>
+              <Button size="sm" variant="outline" onClick={()=>addStrItem(k)} className="rounded-full h-7 px-3 text-xs" data-testid={`tf-add-${k}`}><Plus className="h-3 w-3"/></Button>
+            </div>
+            <div className="mt-2 space-y-1">
+              {(form[k]||[]).map((v,i)=>(
+                <div key={i} className="flex items-center gap-2 text-sm p-2 bg-muted rounded-md">
+                  <span className="flex-1 text-xs">{v}</span>
+                  <button className="text-destructive text-xs" onClick={()=>removeStrItem(k,i)}>×</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <Label>Travel details</Label>
+        <Textarea rows={3} value={form.travel_details} onChange={e=>patch("travel_details",e.target.value)} data-testid="tf-travel"/>
+      </div>
+
+      <div>
+        <span className="label-caps flex items-center gap-2"><ClipboardList className="h-4 w-4"/>Itinerary (day-wise)</span>
+        <div className="mt-3 grid grid-cols-5 gap-2">
+          <Input type="number" placeholder="Day" value={itnDraft.day} onChange={e=>setItnDraft({...itnDraft,day:parseInt(e.target.value||"1")})}/>
+          <Input placeholder="Scheduled (e.g. 09:00)" value={itnDraft.scheduled_time} onChange={e=>setItnDraft({...itnDraft,scheduled_time:e.target.value})}/>
+          <Input className="col-span-2" placeholder="Title" value={itnDraft.title} onChange={e=>setItnDraft({...itnDraft,title:e.target.value})} data-testid="itn-title-input"/>
+          <Button onClick={addItinerary} className="rounded-full" data-testid="itn-add"><Plus className="h-4 w-4"/>Add</Button>
+        </div>
+        <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
+          {itineraryItems.sort((a,b)=>a.day-b.day).map(i => (
+            <div key={i.id} className="flex items-center gap-3 p-2 border border-border rounded-md text-sm">
+              <Badge variant="outline">Day {i.day}</Badge>
+              <span className="text-xs text-muted-foreground">{i.scheduled_time}</span>
+              <span className="flex-1">{i.title}</span>
+              <button onClick={()=>delItinerary(i.id)} className="text-destructive"><Trash2 className="h-3 w-3"/></button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-3 pt-4 border-t border-border">
+        <Button variant="outline" onClick={onClose} className="rounded-full">Cancel</Button>
+        <Button onClick={save} disabled={saving} className="rounded-full" data-testid="tf-save">
+          {saving ? "Saving…" : trip?.id ? "Update trip" : "Publish trip"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminDashboard() {
+  const [stats, setStats] = useState({});
+  const [trips, setTrips] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [leaders, setLeaders] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [enrollments, setEnrollments] = useState([]);
+  const [enrollmentFilter, setEnrollmentFilter] = useState("all");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [tlDialog, setTlDialog] = useState(false);
+  const [tlEditing, setTlEditing] = useState(null);
+  const [tlForm, setTlForm] = useState({ email:"", password:"", full_name:"", contact_number:"", years_experience:0, treks_completed:0, certifications:[], bio:"", emergency_contact:"", profile_photo:"", instagram:"" });
+  const [activeTab, setActiveTab] = useState("trips");
+  const [seenAlertIds, setSeenAlertIds] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem("gg_seen_alerts") || "[]")); }
+    catch { return new Set(); }
+  });
+
+  const loadAll = async () => {
+    const [s, t, st, tl, al, en] = await Promise.all([
+      api.get("/admin/stats"), api.get("/trips"),
+      api.get("/admin/students"), api.get("/admin/trek-leaders"),
+      api.get("/admin/emergency-alerts"),
+      api.get("/admin/enrollments").catch(() => ({ data: [] })),
+    ]);
+    setStats(s.data); setTrips(t.data); setStudents(st.data); setLeaders(tl.data); setAlerts(al.data);
+    setEnrollments(en.data || []);
+  };
+  useEffect(() => { loadAll(); }, []);
+
+  // Poll for new emergency alerts & enrollments every 12 seconds
+  useEffect(() => {
+    const iv = setInterval(async () => {
+      try {
+        const [s, al, en] = await Promise.all([
+          api.get("/admin/stats"),
+          api.get("/admin/emergency-alerts"),
+          api.get("/admin/enrollments").catch(() => ({ data: [] }))
+        ]);
+        setStats(s.data);
+        
+        // SOS Alerts
+        setAlerts(prev => {
+          const prevIds = new Set(prev.map(x => x.id));
+          const newOnes = al.data.filter(a => !prevIds.has(a.id) && a.status === "open");
+          if (newOnes.length > 0) {
+            newOnes.forEach(a => {
+              toast.error(`SOS · ${a.trip_name}`, { description: a.message, duration: 8000 });
+            });
+          }
+          return al.data;
+        });
+
+        // Enrollments notification & latest-first updates
+        setEnrollments(prev => {
+          const prevIds = new Set(prev.map(x => x.id || x.session_id));
+          const fresh = en.data || [];
+          const newItems = fresh.filter(x => !prevIds.has(x.id || x.session_id));
+          if (newItems.length > 0) {
+            newItems.forEach(item => {
+              toast.success(`🎉 New Enrollment: ${item.student_name} registered for ${item.trip_name}!`, { duration: 6000 });
+            });
+          }
+          return fresh;
+        });
+      } catch (e) { /* ignore */ }
+    }, 12000);
+    return () => clearInterval(iv);
+  }, []);
+
+  const toggleContactStatus = async (enrollmentId, currentStatus) => {
+    const nextStatus = currentStatus === "contacted" ? "pending" : "contacted";
+    try {
+      await api.patch(`/admin/enrollments/${enrollmentId}/contact-status`, { contact_status: nextStatus });
+      toast.success(`Marked as ${nextStatus.toUpperCase()}`);
+      setEnrollments(prev => prev.map(e => (e.id === enrollmentId || e.session_id === enrollmentId) ? { ...e, contact_status: nextStatus } : e));
+      setStats(prev => ({
+        ...prev,
+        pending_contacts: nextStatus === "contacted" ? Math.max(0, (prev.pending_contacts || 1) - 1) : (prev.pending_contacts || 0) + 1
+      }));
+    } catch (err) {
+      toast.error(formatErr(err));
+    }
+  };
+
+  const unseenOpenAlerts = alerts.filter(a => a.status === "open" && !seenAlertIds.has(a.id));
+
+  const markAlertsSeen = () => {
+    const ids = alerts.map(a => a.id);
+    const merged = new Set([...seenAlertIds, ...ids]);
+    setSeenAlertIds(merged);
+    localStorage.setItem("gg_seen_alerts", JSON.stringify([...merged]));
+  };
+
+  const acknowledgeAlert = async (id, status) => {
+    try {
+      await api.patch(`/admin/emergency-alerts/${id}`, { status });
+      toast.success(`Alert ${status}`);
+      loadAll();
+    } catch (e) { toast.error(formatErr(e)); }
+  };
+
+  const removeTrip = async (id) => {
+    if (!window.confirm("Delete this trip?")) return;
+    try { await api.delete(`/admin/trips/${id}`); toast.success("Deleted"); loadAll(); }
+    catch (e) { toast.error(formatErr(e)); }
+  };
+
+  const createTL = async () => {
+    try {
+      if (tlEditing) {
+        const { email, password, ...rest } = tlForm;
+        await api.patch(`/admin/trek-leaders/${tlEditing.id}`, rest);
+        toast.success("Trek leader updated");
+      } else {
+        await api.post("/admin/trek-leaders", tlForm);
+        toast.success("Trek leader created");
+      }
+      setTlDialog(false);
+      setTlEditing(null);
+      setTlForm({ email:"", password:"", full_name:"", contact_number:"", years_experience:0, treks_completed:0, certifications:[], bio:"", emergency_contact:"", profile_photo:"", instagram:"" });
+      loadAll();
+    } catch (e) { toast.error(formatErr(e)); }
+  };
+
+  const editTL = (l) => {
+    setTlEditing(l);
+    setTlForm({
+      email: l.email, password: "",
+      full_name: l.full_name, contact_number: l.contact_number,
+      years_experience: l.years_experience, treks_completed: l.treks_completed,
+      certifications: l.certifications || [], bio: l.bio || "",
+      emergency_contact: l.emergency_contact || "",
+      profile_photo: l.profile_photo || "", instagram: l.instagram || "",
+    });
+    setTlDialog(true);
+  };
+
+  const removeTL = async (id) => {
+    if (!window.confirm("Delete this trek leader?")) return;
+    try { await api.delete(`/admin/trek-leaders/${id}`); toast.success("Deleted"); loadAll(); }
+    catch (e) { toast.error(formatErr(e)); }
+  };
+
+  const onTLPhoto = (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => setTlForm(fm => ({...fm, profile_photo: r.result}));
+    r.readAsDataURL(f);
+  };
+
+  const assignLeader = async (tripId, tlId, remove=false) => {
+    try {
+      if (remove) await api.delete(`/admin/trips/${tripId}/assign-trek-leader/${tlId}`);
+      else await api.post(`/admin/trips/${tripId}/assign-trek-leader/${tlId}`);
+      toast.success(remove ? "Removed" : "Assigned");
+      loadAll();
+    } catch (e) { toast.error(formatErr(e)); }
+  };
+
+  const assignStudent = async (tripId, sId, remove=false) => {
+    try {
+      if (remove) await api.delete(`/admin/trips/${tripId}/assign-student/${sId}`);
+      else await api.post(`/admin/trips/${tripId}/assign-student/${sId}`);
+      toast.success(remove ? "Student removed" : "Student added to trip");
+      loadAll();
+    } catch (e) { toast.error(formatErr(e)); }
+  };
+
+  const exportCSV = () => {
+    const rows = [["Name","Age","Gender","Contact","Parent","Emergency","Blood","Medical"]];
+    students.forEach(s => rows.push([s.full_name,s.age,s.gender,s.contact_number,s.parent_contact_number,s.emergency_contact,s.blood_group,s.medical_conditions]));
+    const csv = rows.map(r => r.map(v => `"${(v??"").toString().replace(/"/g,'""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv],{type:"text/csv"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href=url; a.download="students.csv"; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
+      <div className="mx-auto max-w-7xl px-6">
+        <div className="flex items-end justify-between">
+          <div>
+            <span className="label-caps text-muted-foreground">Admin control</span>
+            <h1 className="mt-2 font-display text-4xl tracking-tight text-foreground font-semibold">Operations Center</h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              data-testid="admin-alert-bell"
+              onClick={() => { setActiveTab("alerts"); markAlertsSeen(); }}
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-muted transition-colors"
+              style={{transition:"background-color .2s ease"}}
+              aria-label="Emergency alerts"
+            >
+              <Bell className="h-5 w-5"/>
+              {unseenOpenAlerts.length > 0 && (
+                <span data-testid="admin-alert-count" className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-destructive text-white text-[11px] font-semibold flex items-center justify-center">
+                  {unseenOpenAlerts.length}
+                </span>
+              )}
+            </button>
+            <Badge className="bg-card text-foreground border border-border hover:bg-card font-medium">Super Admin</Badge>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+          {[
+            {l:"Trips", v: stats.total_trips || 0},
+            {l:"Upcoming", v: stats.upcoming_trips || 0},
+            {l:"Ongoing", v: stats.ongoing_trips || 0},
+            {l:"Completed", v: stats.completed_trips || 0},
+            {l:"Students", v: stats.total_students || 0},
+            {l:"Trek Leaders", v: stats.total_trek_leaders || 0},
+            {l:"Bookings total", v: stats.total_bookings || 0},
+            {l:"Pending contact", v: stats.pending_contacts || 0},
+          ].map(s => (
+            <div key={s.l} className="bg-card border border-border rounded-md p-4 shadow-sm">
+              <div className="stat-num text-2xl font-semibold text-foreground">{s.v}</div>
+              <div className="label-caps text-muted-foreground mt-1">{s.l}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* ENROLLMENT NOTIFICATIONS BANNER (LATEST STUDENT AT TOP) */}
+        <div className="mt-8 bg-card border border-border rounded-xl p-5 shadow-sm space-y-4" data-testid="enrollment-notification-banner">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold">
+                <Bell className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-semibold text-foreground flex items-center gap-2">
+                  Student Enrollment Notifications
+                  <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border-amber-300 font-semibold text-[11px]" data-testid="pending-contact-count">
+                    {enrollments.filter(e => e.contact_status !== "contacted").length} Pending Contact
+                  </Badge>
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Latest enrolled student is placed at the top. Click status button to toggle between <strong>Pending</strong> (default) and <strong>Contacted</strong>.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setActiveTab("enrollments")}
+              className="rounded-full text-xs border-border hover:bg-muted"
+            >
+              View All ({enrollments.length})
+            </Button>
+          </div>
+
+          {/* RECENT ENROLLMENTS LIST (LATEST ON TOP) */}
+          {enrollments.length === 0 ? (
+            <div className="text-xs text-muted-foreground py-4 text-center">No student enrollments yet.</div>
+          ) : (
+            <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+              {enrollments.slice(0, 10).map((item) => {
+                const isContacted = item.contact_status === "contacted";
+                const cleanPhone = (item.student_contact || "").replace(/\D/g, "");
+                const enrollmentKey = item.id || item.session_id;
+                return (
+                  <div
+                    key={enrollmentKey}
+                    data-testid={`enrollment-item-${enrollmentKey}`}
+                    className={`p-3.5 rounded-lg border transition-all flex flex-wrap items-center justify-between gap-3 ${
+                      isContacted
+                        ? "bg-muted/30 border-border opacity-80"
+                        : "bg-amber-500/5 border-amber-500/30 dark:bg-amber-950/20"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`h-9 w-9 rounded-full flex items-center justify-center font-bold text-xs ${
+                        isContacted ? "bg-muted text-muted-foreground" : "bg-amber-500 text-white"
+                      }`}>
+                        {item.student_name?.[0] || "S"}
+                      </div>
+                      <div>
+                        <div className="text-sm font-semibold text-foreground flex items-center gap-2">
+                          <span>{item.student_name}</span>
+                          {item.student_email && <span className="text-xs font-normal text-muted-foreground">({item.student_email})</span>}
+                        </div>
+                        <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2 mt-0.5">
+                          <span className="font-semibold text-foreground">{item.trip_name}</span>
+                          {item.trip_destination && <span>· {item.trip_destination}</span>}
+                          <span>· Enrolled {new Date(item.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {/* WhatsApp Button */}
+                      {cleanPhone && (
+                        <a
+                          href={`https://wa.me/${cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-colors"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                        </a>
+                      )}
+
+                      {/* Contact Status Button (Pending by default / Contacted toggle) */}
+                      <Button
+                        size="sm"
+                        data-testid={`toggle-contact-${enrollmentKey}`}
+                        onClick={() => toggleContactStatus(enrollmentKey, item.contact_status)}
+                        className={`rounded-full px-3.5 text-xs font-semibold transition-all ${
+                          isContacted
+                            ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 border border-emerald-300"
+                            : "bg-amber-500 hover:bg-amber-600 text-white shadow-xs"
+                        }`}
+                      >
+                        {isContacted ? (
+                          <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Contacted</>
+                        ) : (
+                          <>⏳ Pending (Mark Contacted)</>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
+          <TabsList className="rounded-full bg-muted border border-border p-1 h-auto overflow-x-auto max-w-full flex-wrap md:flex-nowrap">
+            <TabsTrigger value="trips" data-testid="admin-tab-trips" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Trips</TabsTrigger>
+            <TabsTrigger value="enrollments" data-testid="admin-tab-enrollments" className="relative rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">
+              Enrollments & Follow-ups
+              {enrollments.filter(e => e.contact_status !== "contacted").length > 0 && (
+                <span className="ml-2 min-w-[18px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-semibold flex items-center justify-center">
+                  {enrollments.filter(e => e.contact_status !== "contacted").length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="students" data-testid="admin-tab-students" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Students</TabsTrigger>
+            <TabsTrigger value="leaders" data-testid="admin-tab-leaders" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Trek Leaders</TabsTrigger>
+            <TabsTrigger value="alerts" data-testid="admin-tab-alerts" className="relative rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">
+              Emergency
+              {unseenOpenAlerts.length > 0 && (
+                <span className="ml-2 min-w-[18px] h-4 px-1 rounded-full bg-destructive text-white text-[10px] font-semibold flex items-center justify-center">
+                  {unseenOpenAlerts.length}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="trips" className="mt-6 space-y-4">
+            <div className="flex justify-end">
+              <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+                <DialogTrigger asChild>
+                  <Button onClick={()=>{setEditing(null);setEditorOpen(true);}} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors" data-testid="admin-create-trip"><Plus className="h-4 w-4 mr-1"/>New trip</Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                  <DialogHeader><DialogTitle className="text-xl font-semibold text-foreground">{editing ? "Edit trip" : "Publish new trip"}</DialogTitle></DialogHeader>
+                  <TripEditor trip={editing} onSaved={()=>{setEditorOpen(false);loadAll();}} onClose={()=>setEditorOpen(false)}/>
+                </DialogContent>
+              </Dialog>
+            </div>
+            {trips.length === 0 && <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-8 text-center text-muted-foreground">No trips yet. Create one.</CardContent></Card>}
+            {trips.map(t => (
+              <div key={t.id} className="bg-card border border-border rounded-md p-5 flex flex-wrap items-center gap-4 shadow-sm" data-testid={`admin-trip-${t.id}`}>
+                <div className="h-16 w-24 rounded-md overflow-hidden bg-muted border border-border">
+                  {t.images?.[0] && <img src={t.images[0]} className="h-full w-full object-cover" alt=""/>}
+                </div>
+                <div className="flex-1 min-w-[200px]">
+                  <div className="font-semibold text-foreground">{t.name}</div>
+                  <div className="text-xs text-primary font-semibold">{t.destination} · {inr(t.price)}</div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-2 mt-1">
+                    <KeyRound className="h-3 w-3 text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]"/>{t.trip_code} · <Calendar className="h-3 w-3 text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]"/> {new Date(t.start_date).toLocaleDateString("en-IN")} → {new Date(t.end_date).toLocaleDateString("en-IN")}
+                  </div>
+                </div>
+                <Badge className="bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] transition-colors">{t.status}</Badge>
+                <div className="flex gap-2">
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors" data-testid={`assign-tl-${t.id}`}>Assign leaders</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader><DialogTitle className="text-lg font-semibold text-foreground">Assign trek leaders — {t.name}</DialogTitle></DialogHeader>
+                      <div className="space-y-2 max-h-80 overflow-y-auto">
+                        {leaders.map(l => {
+                          const assigned = (t.assigned_trek_leader_ids||[]).includes(l.id);
+                          return (
+                            <div key={l.id} className="flex items-center justify-between p-3 border border-border rounded-md bg-background">
+                              <div>
+                                <div className="text-sm font-semibold text-foreground">{l.full_name}</div>
+                                <div className="text-xs text-muted-foreground">{l.email} · {l.years_experience}y experience</div>
+                              </div>
+                              <Button size="sm" className={`rounded-full px-4 transition-colors ${assigned?"bg-destructive text-white hover:bg-destructive/90":"bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)]"}`} onClick={()=>assignLeader(t.id, l.id, assigned)}>
+                                {assigned?"Remove":"Assign"}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors" data-testid={`assign-students-${t.id}`}>Assign students</Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-lg">
+                      <DialogHeader><DialogTitle className="text-lg font-semibold text-foreground">Assign students — {t.name}</DialogTitle></DialogHeader>
+                      <p className="text-xs text-muted-foreground">Manually add or remove students from this trip (bypasses payment).</p>
+                      <div className="space-y-2 max-h-80 overflow-y-auto mt-2">
+                        {students.length === 0 && <div className="text-sm text-muted-foreground p-4 text-center">No students registered yet.</div>}
+                        {students.map(s => {
+                          const assigned = (t.assigned_student_ids||[]).includes(s.id);
+                          return (
+                            <div key={s.id} className="flex items-center justify-between p-3 border border-border rounded-md bg-background" data-testid={`assign-student-row-${s.id}`}>
+                              <div>
+                                <div className="text-sm font-semibold text-foreground">{s.full_name}</div>
+                                <div className="text-xs text-muted-foreground">Age {s.age||"—"} · {s.blood_group||"—"} · {s.contact_number||"no phone"}</div>
+                              </div>
+                              <Button size="sm" className={`rounded-full px-4 transition-colors ${assigned?"bg-destructive text-white hover:bg-destructive/90":"bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)]"}`} onClick={()=>assignStudent(t.id, s.id, assigned)} data-testid={`assign-student-btn-${s.id}`}>
+                                {assigned?"Remove":"Add"}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  <Button size="sm" variant="outline" className="border-border text-foreground hover:bg-muted transition-colors" onClick={()=>{setEditing(t);setEditorOpen(true);}} data-testid={`edit-trip-${t.id}`}><Edit className="h-3 w-3"/></Button>
+                  <Button size="sm" variant="destructive" className="bg-destructive text-white hover:bg-destructive/90 transition-colors" onClick={()=>removeTrip(t.id)} data-testid={`delete-trip-${t.id}`}><Trash2 className="h-3 w-3"/></Button>
+                </div>
+              </div>
+            ))}
+          </TabsContent>
+
+          {/* DEDICATED ENROLLMENTS & FOLLOW-UPS TAB */}
+          <TabsContent value="enrollments" className="mt-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-lg p-4">
+              <div>
+                <h3 className="font-display text-lg font-semibold text-foreground">Student Enrollments & Contact Log</h3>
+                <p className="text-xs text-muted-foreground">Manage student follow-ups. Latest enrollments are sorted at the top.</p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={enrollmentFilter === "all" ? "default" : "outline"}
+                  onClick={() => setEnrollmentFilter("all")}
+                  className="rounded-full text-xs"
+                >
+                  All ({enrollments.length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={enrollmentFilter === "pending" ? "default" : "outline"}
+                  onClick={() => setEnrollmentFilter("pending")}
+                  className="rounded-full text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                >
+                  Pending ({enrollments.filter(e => e.contact_status !== "contacted").length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={enrollmentFilter === "contacted" ? "default" : "outline"}
+                  onClick={() => setEnrollmentFilter("contacted")}
+                  className="rounded-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  Contacted ({enrollments.filter(e => e.contact_status === "contacted").length})
+                </Button>
+              </div>
+            </div>
+
+            <div className="bg-card border border-border rounded-md overflow-x-auto shadow-sm">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left bg-muted">
+                    <th className="p-3 label-caps text-muted-foreground">Student Name</th>
+                    <th className="p-3 label-caps text-muted-foreground">Trip / Destination</th>
+                    <th className="p-3 label-caps text-muted-foreground">Contact Info</th>
+                    <th className="p-3 label-caps text-muted-foreground">Enrolled Date</th>
+                    <th className="p-3 label-caps text-muted-foreground">Status (Pending / Contacted)</th>
+                    <th className="p-3 label-caps text-muted-foreground">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {enrollments
+                    .filter(e => enrollmentFilter === "all" ? true : enrollmentFilter === "pending" ? e.contact_status !== "contacted" : e.contact_status === "contacted")
+                    .map((item) => {
+                      const isContacted = item.contact_status === "contacted";
+                      const cleanPhone = (item.student_contact || "").replace(/\D/g, "");
+                      const enrollmentKey = item.id || item.session_id;
+                      return (
+                        <tr key={enrollmentKey} className="border-b border-border/50 text-foreground/90 hover:bg-muted/30 transition-colors">
+                          <td className="p-3 font-semibold">
+                            <div>{item.student_name}</div>
+                            <div className="text-xs font-normal text-muted-foreground">{item.student_email}</div>
+                          </td>
+                          <td className="p-3">
+                            <div className="font-medium text-foreground">{item.trip_name}</div>
+                            <div className="text-xs text-muted-foreground">{item.trip_destination} {item.trip_code && `(${item.trip_code})`}</div>
+                          </td>
+                          <td className="p-3 text-xs">
+                            <div>{item.student_contact || "No phone"}</div>
+                            {item.parent_contact && <div className="text-muted-foreground">Parent: {item.parent_contact}</div>}
+                          </td>
+                          <td className="p-3 text-xs whitespace-nowrap">
+                            {new Date(item.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                          </td>
+                          <td className="p-3">
+                            <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200"}>
+                              {isContacted ? "✅ Contacted" : "⏳ Pending Contact"}
+                            </Badge>
+                          </td>
+                          <td className="p-3">
+                            <div className="flex items-center gap-2">
+                              {cleanPhone && (
+                                <a
+                                  href={`https://wa.me/${cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium transition-colors"
+                                >
+                                  <MessageCircle className="h-3 w-3" /> WhatsApp
+                                </a>
+                              )}
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => toggleContactStatus(enrollmentKey, item.contact_status)}
+                                className="rounded-full text-xs border-border"
+                              >
+                                {isContacted ? "Mark Pending" : "Mark Contacted"}
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  {enrollments.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="p-6 text-center text-muted-foreground">
+                        No enrollments found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="students" className="mt-6 space-y-4">
+            <div className="flex justify-end">
+              <Button variant="outline" onClick={exportCSV} className="rounded-full border-border text-foreground hover:bg-muted px-6 transition-colors" data-testid="admin-export-students">Export CSV</Button>
+            </div>
+            <div className="bg-card border border-border rounded-md overflow-x-auto shadow-sm">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b border-border text-left bg-muted">
+                  <th className="p-3 label-caps text-muted-foreground">Name</th><th className="p-3 label-caps text-muted-foreground">Age</th>
+                  <th className="p-3 label-caps text-muted-foreground">Contact</th><th className="p-3 label-caps text-muted-foreground">Parent</th>
+                  <th className="p-3 label-caps text-muted-foreground">Blood</th><th className="p-3 label-caps text-muted-foreground">Trips</th>
+                </tr></thead>
+                <tbody>
+                  {students.map(s => (
+                    <tr key={s.id} className="border-b border-border/50 text-foreground/90" data-testid={`admin-student-${s.id}`}>
+                      <td className="p-3 font-semibold">{s.full_name}</td>
+                      <td className="p-3">{s.age || "—"}</td>
+                      <td className="p-3">{s.contact_number || "—"}</td>
+                      <td className="p-3">{s.parent_contact_number || "—"}</td>
+                      <td className="p-3">{s.blood_group || "—"}</td>
+                      <td className="p-3 font-bold text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]">{(s.trip_ids||[]).length}</td>
+                    </tr>
+                  ))}
+                  {students.length===0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">No students yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="leaders" className="mt-6 space-y-4">
+            <div className="flex justify-end">
+              <Dialog open={tlDialog} onOpenChange={(v)=>{setTlDialog(v); if(!v){setTlEditing(null);setTlForm({ email:"", password:"", full_name:"", contact_number:"", years_experience:0, treks_completed:0, certifications:[], bio:"", emergency_contact:"", profile_photo:"", instagram:"" });}}}>
+                <DialogTrigger asChild>
+                  <Button className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors" onClick={()=>{setTlEditing(null);}} data-testid="admin-add-leader"><Plus className="h-4 w-4 mr-1"/>Add trek leader</Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+                  <DialogHeader><DialogTitle className="text-xl font-semibold text-foreground">{tlEditing ? "Edit trek leader" : "New trek leader"}</DialogTitle></DialogHeader>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    <div className="md:col-span-2 flex items-center gap-4">
+                      <div className="h-20 w-20 rounded-full bg-muted overflow-hidden flex items-center justify-center border border-border">
+                        {tlForm.profile_photo
+                          ? <img src={tlForm.profile_photo} alt="photo" className="h-full w-full object-cover"/>
+                          : <span className="text-2xl font-semibold text-muted-foreground">{tlForm.full_name?.[0] || "?"}</span>}
+                      </div>
+                      <div className="flex-1">
+                        <Label>Profile photo</Label>
+                        <Input type="file" accept="image/*" onChange={onTLPhoto} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-photo-input"/>
+                        {tlForm.profile_photo && <button className="text-xs text-destructive mt-1 hover:underline" onClick={()=>setTlForm({...tlForm, profile_photo: ""})}>Remove photo</button>}
+                      </div>
+                    </div>
+                    <div><Label>Full name</Label><Input value={tlForm.full_name} onChange={e=>setTlForm({...tlForm,full_name:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-full-name"/></div>
+                    <div><Label>Email {tlEditing && <span className="text-xs text-muted-foreground">(locked)</span>}</Label><Input value={tlForm.email} onChange={e=>setTlForm({...tlForm,email:e.target.value})} disabled={!!tlEditing} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-email"/></div>
+                    {!tlEditing && <div><Label>Password</Label><Input value={tlForm.password} onChange={e=>setTlForm({...tlForm,password:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-password"/></div>}
+                    <div><Label>Contact</Label><Input value={tlForm.contact_number} onChange={e=>setTlForm({...tlForm,contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
+                    <div><Label>Instagram handle</Label><Input value={tlForm.instagram} onChange={e=>setTlForm({...tlForm,instagram:e.target.value.replace(/^@/, "")})} placeholder="rohan.explores" className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-instagram"/></div>
+                    <div><Label>Years experience</Label><Input type="number" value={tlForm.years_experience} onChange={e=>setTlForm({...tlForm,years_experience:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
+                    <div><Label>Treks completed</Label><Input type="number" value={tlForm.treks_completed} onChange={e=>setTlForm({...tlForm,treks_completed:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
+                    <div><Label>Emergency contact</Label><Input value={tlForm.emergency_contact} onChange={e=>setTlForm({...tlForm,emergency_contact:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
+                    <div><Label>Certifications (comma sep)</Label><Input value={(tlForm.certifications||[]).join(",")} onChange={e=>setTlForm({...tlForm,certifications:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
+                    <div className="md:col-span-2"><Label>Bio</Label><Textarea value={tlForm.bio} onChange={e=>setTlForm({...tlForm,bio:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
+                  </div>
+                  <DialogFooter>
+                    <Button onClick={createTL} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors" data-testid="tl-create-submit">{tlEditing ? "Save changes" : "Create"}</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+            <div className="grid md:grid-cols-2 gap-4">
+              {leaders.map(l => (
+                <div key={l.id} className="bg-card border border-border rounded-md p-4 shadow-sm" data-testid={`admin-leader-${l.id}`}>
+                  <div className="flex gap-3">
+                    <div className="h-14 w-14 rounded-full bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white flex items-center justify-center font-semibold overflow-hidden">
+                      {l.profile_photo
+                        ? <img src={l.profile_photo} className="h-full w-full object-cover" alt={l.full_name}/>
+                        : l.full_name?.[0]}
+                    </div>
+                    <div className="flex-1">
+                      <div className="font-semibold text-foreground">{l.full_name}</div>
+                      <div className="text-xs text-muted-foreground">{l.email} · {l.contact_number}</div>
+                      <div className="text-xs mt-1 text-foreground/90">{l.years_experience} yrs · {l.treks_completed} treks</div>
+                      {l.instagram && (
+                        <a href={`https://instagram.com/${l.instagram}`} target="_blank" rel="noreferrer"
+                           className="text-xs text-primary font-semibold mt-1 inline-flex items-center gap-1 hover:underline" data-testid={`tl-instagram-${l.id}`}>
+                          @{l.instagram}
+                        </a>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Button size="icon" variant="ghost" onClick={()=>editTL(l)} className="text-foreground hover:bg-muted transition-colors" data-testid={`tl-edit-${l.id}`}><Edit className="h-4 w-4"/></Button>
+                      <Button size="icon" variant="ghost" onClick={()=>removeTL(l.id)} className="text-destructive hover:bg-muted transition-colors" data-testid={`tl-delete-${l.id}`}><Trash2 className="h-4 w-4"/></Button>
+                    </div>
+                  </div>
+                  {l.bio && <p className="mt-2 text-xs text-foreground/90 border-t border-border/50 pt-2">{l.bio}</p>}
+                </div>
+              ))}
+              {leaders.length === 0 && <div className="text-sm text-muted-foreground md:col-span-2">No trek leaders yet.</div>}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="alerts" className="mt-6 space-y-3">
+            {alerts.length === 0 && <div className="text-sm text-muted-foreground">No emergency alerts.</div>}
+            {alerts.map(a => (
+              <div key={a.id} className={`bg-card border border-border rounded-md p-4 border-l-4 shadow-sm ${a.severity === "high" ? "border-l-destructive" : a.severity === "medium" ? "border-l-yellow-500" : "border-l-blue-500"}`} data-testid={`admin-alert-${a.id}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <AlertTriangle className={`h-4 w-4 ${a.severity==="high"?"text-destructive":"text-yellow-600"}`}/>
+                  <Badge variant={a.severity==="high"?"destructive":"outline"} data-testid={`alert-severity-${a.id}`}>{a.severity}</Badge>
+                  <Badge variant="outline" data-testid={`alert-status-${a.id}`}>{a.status}</Badge>
+                  <span className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleString("en-IN")}</span>
+                </div>
+                <div className="mt-3">
+                  <div className="label-caps text-[10px] text-muted-foreground">Trip</div>
+                  <div className="text-sm font-semibold text-foreground" data-testid={`alert-trip-name-${a.id}`}>
+                    {a.trip_name} {a.trip_destination && <span className="text-muted-foreground font-normal">· {a.trip_destination}</span>}
+                    {a.trip_code && <span className="font-mono text-xs text-muted-foreground ml-2">({a.trip_code})</span>}
+                  </div>
+                </div>
+                <div className="mt-3 text-sm text-foreground/90">{a.message}</div>
+                <div className="mt-4 flex items-center justify-between border-t border-border/50 pt-3">
+                  <div className="text-xs text-muted-foreground">Raised by {a.raised_by}</div>
+                  {a.status === "open" && (
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={()=>acknowledgeAlert(a.id, "acknowledged")} className="rounded-full border-border text-foreground hover:bg-muted transition-colors" data-testid={`ack-alert-${a.id}`}>
+                        Acknowledge
+                      </Button>
+                      <Button size="sm" onClick={()=>acknowledgeAlert(a.id, "resolved")} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-4 transition-colors" data-testid={`resolve-alert-${a.id}`}>
+                        <CheckCircle2 className="h-3 w-3 mr-1"/>Resolve
+                      </Button>
+                    </div>
+                  )}
+                  {a.status === "acknowledged" && (
+                    <Button size="sm" onClick={()=>acknowledgeAlert(a.id, "resolved")} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-4 transition-colors" data-testid={`resolve-alert-${a.id}`}>
+                      <CheckCircle2 className="h-3 w-3 mr-1"/>Mark resolved
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}

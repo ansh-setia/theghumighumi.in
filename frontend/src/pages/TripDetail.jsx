@@ -1,0 +1,306 @@
+import { useEffect, useState } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { api, formatErr, inr } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
+import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle } from "lucide-react";
+import MapView from "@/components/MapView";
+import { useAuth } from "@/context/AuthContext";
+import { toast } from "@/components/ui/sonner";
+
+const GALLERY_FALLBACK = [
+  "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg",
+  "https://images.pexels.com/photos/2526025/pexels-photo-2526025.jpeg",
+  "https://images.unsplash.com/photo-1537905569824-f89f14cceb68",
+  "https://images.pexels.com/photos/20315033/pexels-photo-20315033.jpeg",
+];
+
+const sharingOptions = (trip) => {
+  const s = trip.sharing || {};
+  const opts = [{ key: "single", label: "Single (per head)", amount: trip.price }];
+  if (s.double) opts.push({ key: "double", label: "Double sharing", amount: s.double });
+  if (s.triple) opts.push({ key: "triple", label: "Triple sharing", amount: s.triple });
+  if (s.quad) opts.push({ key: "quad", label: "Quad sharing", amount: s.quad });
+  return opts;
+};
+
+export default function TripDetail() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const { user } = useAuth();
+  const [trip, setTrip] = useState(null);
+  const [sharing, setSharing] = useState("single");
+  const [paying, setPaying] = useState(false);
+  const [enrolledSuccess, setEnrolledSuccess] = useState(false);
+
+  useEffect(() => {
+    api.get(`/trips/${id}`).then(r => setTrip(r.data)).catch(() => nav("/trips"));
+  }, [id, nav]);
+
+  if (!trip) return <div className="p-10 text-center text-muted-foreground">Loading trip…</div>;
+
+  const gallery = trip.images && trip.images.length ? trip.images : GALLERY_FALLBACK;
+  const opts = sharingOptions(trip);
+  const days = Math.max(1, Math.ceil((new Date(trip.end_date) - new Date(trip.start_date)) / 86400000));
+  const chosen = opts.find(o => o.key === sharing);
+
+  const mapMarkers = [];
+  const polyline = [];
+  if (trip.departure_location) {
+    mapMarkers.push({ ...trip.departure_location, type: "departure", name: `Departure · ${trip.departure_location.name || ""}` });
+    polyline.push(trip.departure_location);
+  }
+  (trip.checkpoints || []).forEach((c, i) => {
+    mapMarkers.push({ ...c, type: "checkpoint", name: c.name || `Checkpoint ${i+1}` });
+    polyline.push(c);
+  });
+  if (trip.destination_location) {
+    mapMarkers.push({ ...trip.destination_location, type: "current", name: `Destination · ${trip.destination_location.name || ""}` });
+    polyline.push(trip.destination_location);
+  }
+
+  const startCheckout = async () => {
+    if (!user) {
+      toast.info("Please sign in as a student to book");
+      nav("/login?next=" + encodeURIComponent(`/trips/${id}`));
+      return;
+    }
+    if (user.role !== "student") {
+      toast.error(`Only student accounts can book trips. You're signed in as ${user.role.replace("_"," ")}. Please log out and register as a student.`);
+      return;
+    }
+    setPaying(true);
+    try {
+      const { data } = await api.post("/payments/checkout", {
+        trip_id: id,
+        sharing_type: sharing,
+        origin_url: window.location.origin,
+      });
+      setEnrolledSuccess(true);
+      toast.success("Enrolled successfully! You will be contacted shortly.");
+      setTrip(prev => prev ? ({ ...prev, enrolled_count: (prev.enrolled_count || 0) + 1 }) : prev);
+    } catch (e) {
+      toast.error(formatErr(e));
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  return (
+    <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
+      <div className="mx-auto max-w-7xl px-6">
+        <Link to="/trips" data-testid="back-to-trips" className="text-sm text-muted-foreground hover:text-foreground font-semibold transition-colors">← Back to trips</Link>
+
+        {/* ENROLLMENT SUCCESS MODAL OVERLAY */}
+        {enrolledSuccess && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div className="bg-card border border-border max-w-md w-full rounded-2xl p-6 sm:p-8 shadow-2xl text-center relative space-y-4">
+              <div className="mx-auto w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/80 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
+              
+              <div>
+                <h2 className="font-display text-2xl font-bold text-foreground">Trip Enrolled Successfully! 🎉</h2>
+                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                  Thank you for booking <strong>{trip.name}</strong>.
+                </p>
+                <div className="mt-3 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-sm font-medium">
+                  📞 <strong>You will be contacted shortly</strong> by our team for trip details & itinerary confirmation.
+                </div>
+              </div>
+
+              {/* WHATSAPP ACTION BUTTON */}
+              <div className="pt-2 space-y-2.5">
+                <a
+                  href="https://wa.me/919149151900"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md transition-all text-sm"
+                >
+                  <MessageCircle className="h-5 w-5" />
+                  Connect with us on WhatsApp (9149151900)
+                </a>
+
+                <Button
+                  onClick={() => nav("/student")}
+                  variant="outline"
+                  className="w-full rounded-full h-11 border-border text-foreground hover:bg-accent transition-colors"
+                >
+                  Go to Student Dashboard
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* HERO */}
+        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 rounded-2xl overflow-hidden aspect-[16/9] border border-border shadow-sm">
+            <img src={gallery[0]} alt={trip.name} className="h-full w-full object-cover"/>
+          </div>
+          <div className="lg:col-span-4 grid grid-cols-2 gap-3">
+            {gallery.slice(1,5).map((g,i) => (
+              <div key={i} className="rounded-2xl overflow-hidden aspect-square border border-border shadow-sm">
+                <img src={g} className="h-full w-full object-cover" alt={`gallery-${i}`}/>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* HEADER */}
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
+          <div className="lg:col-span-8">
+            <span className="label-caps text-muted-foreground">Expedition</span>
+            <h1 data-testid="trip-detail-name" className="mt-2 font-display text-4xl sm:text-5xl tracking-tight text-foreground font-semibold">{trip.name}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1"><MapPin className="h-4 w-4 text-[hsl(150_25%_18%)]"/>{trip.destination}</span>
+              <span className="flex items-center gap-1"><Calendar className="h-4 w-4 text-[hsl(150_25%_18%)]"/>
+                {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} → {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
+              </span>
+              <span className="flex items-center gap-1"><Users className="h-4 w-4 text-[hsl(150_25%_18%)]"/>{trip.enrolled_count || 0} / {trip.max_students} enrolled</span>
+              <Badge className="bg-card text-foreground border border-border hover:bg-card">{days} days</Badge>
+              <Badge className="bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors">{trip.status}</Badge>
+            </div>
+            <p className="mt-6 text-base leading-relaxed text-foreground/90">{trip.description}</p>
+
+            {/* TABS */}
+            <Tabs defaultValue="itinerary" className="mt-10">
+              <TabsList data-testid="trip-tabs" className="rounded-full bg-muted border border-border p-1 h-auto">
+                <TabsTrigger value="itinerary" data-testid="tab-itinerary" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Itinerary</TabsTrigger>
+                <TabsTrigger value="inclusions" data-testid="tab-inclusions" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Inclusions</TabsTrigger>
+                <TabsTrigger value="map" data-testid="tab-map" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Map</TabsTrigger>
+                <TabsTrigger value="travel" data-testid="tab-travel" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Travel</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="itinerary" className="mt-6 space-y-3">
+                {(trip.activities || []).length === 0 ? (
+                  <div className="text-sm text-muted-foreground">Itinerary is being finalised.</div>
+                ) : (
+                  (trip.activities || []).map((a, i) => (
+                    <div key={i} className="flex items-start gap-3 p-4 bg-card border border-border rounded-md shadow-sm">
+                      <Sparkles className="h-4 w-4 text-primary mt-1"/>
+                      <div className="text-sm text-foreground/90">{a}</div>
+                    </div>
+                  ))
+                )}
+              </TabsContent>
+
+              <TabsContent value="inclusions" className="mt-6 grid md:grid-cols-2 gap-6">
+                <Card className="bg-card border border-border rounded-md shadow-sm">
+                  <CardContent className="p-6">
+                    <span className="label-caps text-muted-foreground">Included</span>
+                    <ul className="mt-4 space-y-2">
+                      {(trip.inclusions || []).map((x,i) => (
+                        <li key={i} className="flex gap-2 text-sm text-foreground/90"><Check className="h-4 w-4 text-[hsl(150_25%_18%)] mt-0.5"/>{x}</li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+                <Card className="bg-card border border-border rounded-md shadow-sm">
+                  <CardContent className="p-6">
+                    <span className="label-caps text-muted-foreground">Not included</span>
+                    <ul className="mt-4 space-y-2">
+                      {(trip.exclusions || []).map((x,i) => (
+                        <li key={i} className="flex gap-2 text-sm text-muted-foreground"><X className="h-4 w-4 text-primary mt-0.5"/>{x}</li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+                {(trip.hotels || []).length > 0 && (
+                  <Card className="bg-card border border-border rounded-md md:col-span-2 shadow-sm">
+                    <CardContent className="p-6">
+                      <span className="label-caps flex items-center gap-2 text-muted-foreground"><Hotel className="h-4 w-4 text-[hsl(150_25%_18%)]"/>Hotels & stay</span>
+                      <ul className="mt-4 space-y-2">
+                        {trip.hotels.map((h,i) => <li key={i} className="text-sm text-foreground/90">{h}</li>)}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                )}
+              </TabsContent>
+
+              <TabsContent value="map" className="mt-6">
+                <MapView markers={mapMarkers} polylinePoints={polyline} height="440px"/>
+                <p className="mt-3 text-xs text-muted-foreground">Route shown is planned; live tracking begins on trek day for parents.</p>
+              </TabsContent>
+
+              <TabsContent value="travel" className="mt-6">
+                <Card className="bg-card border border-border rounded-md shadow-sm">
+                  <CardContent className="p-6">
+                    <span className="label-caps flex items-center gap-2 text-muted-foreground"><Bus className="h-4 w-4 text-[hsl(150_25%_18%)]"/>Travel details</span>
+                    <p className="mt-4 text-sm whitespace-pre-wrap text-foreground/90">{trip.travel_details || "Details will be shared closer to departure."}</p>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* BOOKING SIDE PANEL */}
+          <aside className="lg:col-span-4">
+            <div className="bg-card border border-border rounded-md p-6 sticky top-24 shadow-sm">
+              <span className="label-caps text-muted-foreground">Book your seat</span>
+              <div className="mt-3 stat-num text-4xl font-semibold text-foreground">{inr(chosen?.amount)}</div>
+              <div className="text-xs text-muted-foreground mt-1">per person · {chosen?.label}</div>
+
+              <div className="mt-5 space-y-2">
+                <span className="label-caps text-10px text-muted-foreground">Sharing option</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {opts.map(o => (
+                    <button
+                      key={o.key}
+                      data-testid={`sharing-${o.key}`}
+                      onClick={() => setSharing(o.key)}
+                      className={`rounded-md border p-3 text-left text-xs transition-all duration-200 ${sharing===o.key?"border-primary bg-primary/10 text-foreground hover:bg-primary/15":"border-border bg-card text-foreground hover:border-[hsl(150_25%_18%)] dark:hover:border-[hsl(150_25%_25%)]"}`}
+                    >
+                      <div className="font-semibold text-foreground">{o.label}</div>
+                      <div className="text-muted-foreground mt-1">{inr(o.amount)}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                data-testid="book-now-btn"
+                disabled={paying || trip.status === "completed" || enrolledSuccess}
+                onClick={startCheckout}
+                size="lg"
+                className="w-full mt-5 rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors"
+              >
+                {paying ? "Enrolling…" : enrolledSuccess ? "Enrolled Successfully!" : trip.status === "completed" ? "Trip Completed" : "Book & Enroll"}
+                <Route className="h-4 w-4 ml-2"/>
+              </Button>
+
+              {/* Direct Contact & WhatsApp Notice */}
+              <div className="mt-4 p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-950 dark:text-emerald-200 space-y-2">
+                <div className="font-medium leading-tight">
+                  📞 Once you book & enroll, <strong>you will be contacted shortly</strong> by our team.
+                </div>
+                <a
+                  href="https://wa.me/919149151900"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Connect on WhatsApp: +91 9149151900
+                </a>
+              </div>
+
+              {!user && (
+                <p className="text-[11px] text-muted-foreground mt-3">
+                  <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">Create a student account</Link> to book.
+                </p>
+              )}
+              {user && user.role !== "student" && (
+                <p className="text-[11px] text-destructive mt-2" data-testid="wrong-role-notice">
+                  Signed in as <b>{user.role.replace("_"," ")}</b>. Only student accounts can book. Log out and <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">register as a student</Link>.
+                </p>
+              )}
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}

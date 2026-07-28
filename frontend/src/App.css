@@ -1,0 +1,4 @@
+/* Base app tweaks. Do NOT center-align .App */
+.App {
+  min-height: 100vh;
+}
