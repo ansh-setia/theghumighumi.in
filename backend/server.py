@@ -42,7 +42,7 @@ logger = logging.getLogger("ghumighumi")
 
 # ---------- HELPERS ----------
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
-RESEND_FROM = os.environ.get("RESEND_FROM", "GhumiGhumi <onboarding@resend.dev>")
+RESEND_FROM = os.environ.get("RESEND_FROM", "Ghumi Ghumi <membership@ghumighumi.site>")
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
