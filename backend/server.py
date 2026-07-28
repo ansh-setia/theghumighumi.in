@@ -41,6 +41,9 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ghumighumi")
 
 # ---------- HELPERS ----------
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+RESEND_FROM = os.environ.get("RESEND_FROM", "GhumiGhumi <onboarding@resend.dev>")
+
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER = os.environ.get("SMTP_USER", "")
@@ -48,34 +51,57 @@ SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SMTP_FROM", SMTP_USER)
 
 import smtplib
+import resend
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import asyncio
 
 async def send_email_async(to_email: str, subject: str, body: str):
-    if not SMTP_USER or not SMTP_PASSWORD:
-        logger.warning(f"SMTP credentials missing. Logging email. Subject: {subject}, To: {to_email}")
-        return False
-    try:
-        msg = MIMEMultipart()
-        msg['From'] = SMTP_FROM or SMTP_USER
-        msg['To'] = to_email
-        msg['Subject'] = subject
-        msg.attach(MIMEText(body, 'html'))
-        
-        def _send():
-            with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
-                server.starttls()
-                server.login(SMTP_USER, SMTP_PASSWORD)
-                server.sendmail(SMTP_FROM or SMTP_USER, to_email, msg.as_string())
-        
-        loop = asyncio.get_event_loop()
-        await loop.run_in_executor(None, _send)
-        logger.info(f"Email sent successfully to {to_email}")
-        return True
-    except Exception as e:
-        logger.error(f"Failed to send email to {to_email}: {e}")
-        return False
+    # 1. Try Resend API if key is present
+    if RESEND_API_KEY:
+        try:
+            resend.api_key = RESEND_API_KEY
+
+            def _send_resend():
+                return resend.Emails.send({
+                    "from": RESEND_FROM,
+                    "to": [to_email],
+                    "subject": subject,
+                    "html": body,
+                })
+
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, _send_resend)
+            logger.info(f"Email sent successfully via Resend to {to_email}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to send email via Resend to {to_email}: {e}")
+
+    # 2. Fallback to SMTP if SMTP credentials are provided
+    if SMTP_USER and SMTP_PASSWORD:
+        try:
+            msg = MIMEMultipart()
+            msg['From'] = SMTP_FROM or SMTP_USER
+            msg['To'] = to_email
+            msg['Subject'] = subject
+            msg.attach(MIMEText(body, 'html'))
+            
+            def _send_smtp():
+                with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
+                    server.starttls()
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                    server.sendmail(SMTP_FROM or SMTP_USER, to_email, msg.as_string())
+            
+            loop = asyncio.get_event_loop()
+            await loop.run_in_executor(None, _send_smtp)
+            logger.info(f"Email sent successfully via SMTP to {to_email}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to send email via SMTP to {to_email}: {e}")
+            return False
+
+    logger.warning(f"No Resend or SMTP credentials configured. Email logged: Subject: '{subject}' to {to_email}")
+    return False
 
 def render_verification_email(
     title_line1: str,
