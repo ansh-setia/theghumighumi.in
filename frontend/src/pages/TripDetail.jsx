@@ -3,9 +3,12 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { api, formatErr, inr } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle } from "lucide-react";
+import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User } from "lucide-react";
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
@@ -26,6 +29,20 @@ const sharingOptions = (trip) => {
   return opts;
 };
 
+const isProfileComplete = (prof) => {
+  if (!prof) return false;
+  const ageNum = parseInt(prof.age || 0);
+  return (
+    Boolean(prof.full_name && String(prof.full_name).trim()) &&
+    ageNum > 0 &&
+    Boolean(prof.gender && String(prof.gender).trim()) &&
+    Boolean(prof.blood_group && String(prof.blood_group).trim()) &&
+    Boolean(prof.contact_number && String(prof.contact_number).trim()) &&
+    Boolean(prof.parent_contact_number && String(prof.parent_contact_number).trim()) &&
+    Boolean(prof.emergency_contact && String(prof.emergency_contact).trim())
+  );
+};
+
 export default function TripDetail() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -34,6 +51,20 @@ export default function TripDetail() {
   const [sharing, setSharing] = useState("single");
   const [paying, setPaying] = useState(false);
   const [enrolledSuccess, setEnrolledSuccess] = useState(false);
+
+  // Mandatory Profile Completion Modal State
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    full_name: "",
+    age: "",
+    gender: "",
+    blood_group: "",
+    contact_number: "",
+    parent_contact_number: "",
+    emergency_contact: "",
+    medical_conditions: "",
+  });
 
   useEffect(() => {
     api.get(`/trips/${id}`).then(r => setTrip(r.data)).catch(() => nav("/trips"));
@@ -61,16 +92,7 @@ export default function TripDetail() {
     polyline.push(trip.destination_location);
   }
 
-  const startCheckout = async () => {
-    if (!user) {
-      toast.info("Please sign in as a student to book");
-      nav("/login?next=" + encodeURIComponent(`/trips/${id}`));
-      return;
-    }
-    if (user.role !== "student") {
-      toast.error(`Only student accounts can book trips. You're signed in as ${user.role.replace("_"," ")}. Please log out and register as a student.`);
-      return;
-    }
+  const executeCheckout = async () => {
     setPaying(true);
     try {
       const { data } = await api.post("/payments/checkout", {
@@ -88,10 +110,133 @@ export default function TripDetail() {
     }
   };
 
+  const startCheckout = async () => {
+    if (!user) {
+      toast.info("Please sign in as a student to book");
+      nav("/login?next=" + encodeURIComponent(`/trips/${id}`));
+      return;
+    }
+    if (user.role !== "student") {
+      toast.error(`Only student accounts can book trips. You're signed in as ${user.role.replace("_"," ")}. Please log out and register as a student.`);
+      return;
+    }
+
+    setPaying(true);
+    try {
+      const { data: prof } = await api.get("/me/student-profile");
+      if (!isProfileComplete(prof)) {
+        setProfileForm({
+          full_name: prof?.full_name || user.full_name || "",
+          age: prof?.age || "",
+          gender: prof?.gender || "",
+          blood_group: prof?.blood_group || "",
+          contact_number: prof?.contact_number || user.contact_number || "",
+          parent_contact_number: prof?.parent_contact_number || "",
+          emergency_contact: prof?.emergency_contact || "",
+          medical_conditions: prof?.medical_conditions || "",
+        });
+        setShowProfileModal(true);
+        setPaying(false);
+        return;
+      }
+
+      await executeCheckout();
+    } catch (e) {
+      toast.error(formatErr(e));
+      setPaying(false);
+    }
+  };
+
+  const handleSaveProfileAndEnroll = async (e) => {
+    e.preventDefault();
+    const ageNum = parseInt(profileForm.age || 0);
+    if (!profileForm.full_name.trim() || ageNum <= 0 || !profileForm.gender.trim() || !profileForm.blood_group.trim() || !profileForm.contact_number.trim() || !profileForm.parent_contact_number.trim() || !profileForm.emergency_contact.trim()) {
+      toast.error("Please fill in all mandatory profile fields (Age, Gender, Blood group, Contact number, Parent contact number, Emergency contact)");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      await api.patch("/me/student-profile", { ...profileForm, age: ageNum });
+      toast.success("Profile updated! Enrolling in trip…");
+      setShowProfileModal(false);
+      await executeCheckout();
+    } catch (err) {
+      toast.error(formatErr(err));
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
       <div className="mx-auto max-w-7xl px-6">
         <Link to="/trips" data-testid="back-to-trips" className="text-sm text-muted-foreground hover:text-foreground font-semibold transition-colors">← Back to trips</Link>
+
+        {/* MANDATORY PROFILE COMPLETION MODAL */}
+        {showProfileModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200" data-testid="mandatory-profile-modal">
+            <div className="bg-card border border-border max-w-lg w-full rounded-2xl p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto space-y-4">
+              <div className="flex items-center gap-3 border-b border-border pb-4">
+                <div className="h-10 w-10 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold flex-shrink-0">
+                  <User className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-xl font-bold text-foreground">Complete Your Profile to Enroll</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Student profile completion is mandatory before enrolling in <strong>{trip.name}</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveProfileAndEnroll} className="space-y-3" data-testid="enrollment-profile-form">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs">Full Name <span className="text-destructive">*</span></Label>
+                    <Input required value={profileForm.full_name} onChange={e=>setProfileForm({...profileForm, full_name: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-fullname" />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Age <span className="text-destructive">*</span></Label>
+                    <Input required type="number" min="1" max="100" value={profileForm.age} onChange={e=>setProfileForm({...profileForm, age: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-age" />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Gender <span className="text-destructive">*</span></Label>
+                    <Input required placeholder="Male / Female / Other" value={profileForm.gender} onChange={e=>setProfileForm({...profileForm, gender: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-gender" />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Blood Group <span className="text-destructive">*</span></Label>
+                    <Input required placeholder="O+, A+, B+, etc." value={profileForm.blood_group} onChange={e=>setProfileForm({...profileForm, blood_group: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-bloodgroup" />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Contact Number <span className="text-destructive">*</span></Label>
+                    <Input required value={profileForm.contact_number} onChange={e=>setProfileForm({...profileForm, contact_number: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-contact" />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Parent Contact Number <span className="text-destructive">*</span></Label>
+                    <Input required value={profileForm.parent_contact_number} onChange={e=>setProfileForm({...profileForm, parent_contact_number: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-parentcontact" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs">Emergency Contact Number <span className="text-destructive">*</span></Label>
+                    <Input required value={profileForm.emergency_contact} onChange={e=>setProfileForm({...profileForm, emergency_contact: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-emergency" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label className="text-xs">Medical Conditions / Allergies (Optional)</Label>
+                    <Textarea placeholder="None or list conditions..." value={profileForm.medical_conditions} onChange={e=>setProfileForm({...profileForm, medical_conditions: e.target.value})} className="mt-1 text-xs sm:text-sm" rows={2} data-testid="prof-input-medical" />
+                  </div>
+                </div>
+
+                <div className="pt-3 flex items-center justify-end gap-3 border-t border-border">
+                  <Button type="button" variant="outline" onClick={() => setShowProfileModal(false)} className="rounded-full text-xs">
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={savingProfile} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white text-xs px-6" data-testid="prof-save-and-enroll-btn">
+                    {savingProfile ? "Saving Profile…" : "Save Profile & Enroll"}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* ENROLLMENT SUCCESS MODAL OVERLAY */}
         {enrolledSuccess && (

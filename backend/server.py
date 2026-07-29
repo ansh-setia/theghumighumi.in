@@ -1678,6 +1678,27 @@ def _get_stripe_checkout(request: Request) -> StripeCheckout:
     webhook_url = f"{host_url}/api/webhook/stripe"
     return StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=webhook_url)
 
+def is_student_profile_complete(student: Optional[dict]) -> tuple[bool, str]:
+    if not student:
+        return False, "Student profile record not found."
+    required_fields = {
+        "full_name": "Full name",
+        "age": "Age",
+        "gender": "Gender",
+        "blood_group": "Blood group",
+        "contact_number": "Contact number",
+        "parent_contact_number": "Parent contact number",
+        "emergency_contact": "Emergency contact number",
+    }
+    missing = []
+    for key, label in required_fields.items():
+        val = student.get(key)
+        if val is None or str(val).strip() == "" or (key == "age" and (not isinstance(val, (int, float)) or val <= 0)):
+            missing.append(label)
+    if missing:
+        return False, f"Profile incomplete. Mandatory fields missing: {', '.join(missing)}"
+    return True, ""
+
 @api.post("/payments/checkout")
 async def create_checkout(req: CheckoutStart, request: Request,
                           user: dict = Depends(get_current_user)):
@@ -1686,6 +1707,12 @@ async def create_checkout(req: CheckoutStart, request: Request,
     trip = await db.trips.find_one({"id": req.trip_id})
     if not trip:
         raise HTTPException(404, "Trip not found")
+
+    # Mandatory profile completion check
+    student = await db.students.find_one({"user_id": user["id"]})
+    complete, err_msg = is_student_profile_complete(student)
+    if not complete:
+        raise HTTPException(400, err_msg)
     
     # Compute amount
     amount = float(trip["price"])
@@ -1694,7 +1721,6 @@ async def create_checkout(req: CheckoutStart, request: Request,
         amount = float(sharing[req.sharing_type])
         
     # Directly enroll student
-    student = await db.students.find_one({"user_id": user["id"]})
     if student:
         await db.students.update_one({"user_id": user["id"]},
             {"$addToSet": {"trip_ids": req.trip_id}})
