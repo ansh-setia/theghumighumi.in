@@ -36,7 +36,7 @@ function LocationPicker({ label, value, onChange }) {
   return (
     <div className="space-y-2">
       <Label className="flex items-center gap-2"><MapPin className="h-3 w-3"/>{label}</Label>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <Input placeholder="Name (Delhi ISBT)" value={value?.name || ""} onChange={e => onChange({...(value||{lat:0,lng:0}), name: e.target.value})} data-testid={`loc-name-${label}`}/>
         <Input placeholder="Latitude" value={value?.lat ?? ""} onChange={e => onChange({...(value||{}), lat: parseFloat(e.target.value) || 0, name: value?.name || ""})} data-testid={`loc-lat-${label}`}/>
         <Input placeholder="Longitude" value={value?.lng ?? ""} onChange={e => onChange({...(value||{}), lng: parseFloat(e.target.value) || 0, name: value?.name || ""})} data-testid={`loc-lng-${label}`}/>
@@ -140,8 +140,8 @@ function TripEditor({ trip, onSaved, onClose }) {
   };
 
   return (
-    <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-2">
-      <div className="grid md:grid-cols-2 gap-4">
+    <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-1 sm:pr-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div><Label>Trip name</Label><Input value={form.name} onChange={e=>patch("name",e.target.value)} data-testid="tf-name"/></div>
         <div><Label>Destination</Label><Input value={form.destination} onChange={e=>patch("destination",e.target.value)} data-testid="tf-dest"/></div>
         <div><Label>Start date</Label><Input type="date" value={form.start_date?.slice(0,10)||""} onChange={e=>patch("start_date",e.target.value)} data-testid="tf-start"/></div>
@@ -159,12 +159,12 @@ function TripEditor({ trip, onSaved, onClose }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="md:col-span-2"><Label>Description</Label><Textarea value={form.description} onChange={e=>patch("description",e.target.value)} rows={3} data-testid="tf-desc"/></div>
+        <div className="sm:col-span-2"><Label>Description</Label><Textarea value={form.description} onChange={e=>patch("description",e.target.value)} rows={3} data-testid="tf-desc"/></div>
       </div>
 
       <div>
         <span className="label-caps flex items-center gap-2"><DollarSign className="h-4 w-4"/>Pricing & sharing</span>
-        <div className="mt-3 grid grid-cols-4 gap-3">
+        <div className="mt-3 grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-3">
           <div><Label>Base price</Label><Input type="number" value={form.price} onChange={e=>patch("price",parseFloat(e.target.value||"0"))} data-testid="tf-price"/></div>
           <div><Label>Double sharing</Label><Input type="number" value={form.sharing?.double||""} onChange={e=>patch("sharing",{...form.sharing,double: e.target.value ? parseFloat(e.target.value) : null})} data-testid="tf-double"/></div>
           <div><Label>Triple sharing</Label><Input type="number" value={form.sharing?.triple||""} onChange={e=>patch("sharing",{...form.sharing,triple: e.target.value ? parseFloat(e.target.value) : null})} data-testid="tf-triple"/></div>
@@ -176,7 +176,7 @@ function TripEditor({ trip, onSaved, onClose }) {
         <span className="label-caps flex items-center gap-2"><ImageIcon className="h-4 w-4"/>Trip images (base64)</span>
         <Input type="file" accept="image/*" multiple onChange={onImages} className="mt-3" data-testid="tf-images"/>
         {(form.images||[]).length > 0 && (
-          <div className="mt-3 grid grid-cols-4 gap-2">
+          <div className="mt-3 grid grid-cols-2 xs:grid-cols-4 gap-2">
             {form.images.map((img, i) => (
               <div key={i} className="relative aspect-square rounded-md overflow-hidden border border-border">
                 <img src={img} className="h-full w-full object-cover" alt="i"/>
@@ -187,7 +187,7 @@ function TripEditor({ trip, onSaved, onClose }) {
         )}
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <LocationPicker label="Departure" value={form.departure_location} onChange={v=>patch("departure_location",v)}/>
         <LocationPicker label="Destination" value={form.destination_location} onChange={v=>patch("destination_location",v)}/>
       </div>
@@ -198,7 +198,7 @@ function TripEditor({ trip, onSaved, onClose }) {
           <Button size="sm" variant="outline" onClick={()=>patch("checkpoints",[...(form.checkpoints||[]),{lat:0,lng:0,name:""}])} className="rounded-full" data-testid="tf-add-checkpoint"><Plus className="h-3 w-3 mr-1"/>Add</Button>
         </div>
         {(form.checkpoints||[]).map((c, i) => (
-          <div key={i} className="mt-2 grid grid-cols-4 gap-2 items-center">
+          <div key={i} className="mt-2 grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
             <Input placeholder="Name" value={c.name} onChange={e=>{const l=[...form.checkpoints];l[i]={...l[i],name:e.target.value};patch("checkpoints",l);}}/>
             <Input placeholder="Lat" value={c.lat} onChange={e=>{const l=[...form.checkpoints];l[i]={...l[i],lat:parseFloat(e.target.value||"0")};patch("checkpoints",l);}}/>
             <Input placeholder="Lng" value={c.lng} onChange={e=>{const l=[...form.checkpoints];l[i]={...l[i],lng:parseFloat(e.target.value||"0")};patch("checkpoints",l);}}/>
@@ -207,7 +207,7 @@ function TripEditor({ trip, onSaved, onClose }) {
         ))}
       </div>
 
-      <div className="grid md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
         {["inclusions","exclusions","activities","hotels"].map(k => (
           <div key={k}>
             <div className="flex items-center justify-between">
@@ -233,18 +233,18 @@ function TripEditor({ trip, onSaved, onClose }) {
 
       <div>
         <span className="label-caps flex items-center gap-2"><ClipboardList className="h-4 w-4"/>Itinerary (day-wise)</span>
-        <div className="mt-3 grid grid-cols-5 gap-2">
+        <div className="mt-3 grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-5 gap-2">
           <Input type="number" placeholder="Day" value={itnDraft.day} onChange={e=>setItnDraft({...itnDraft,day:parseInt(e.target.value||"1")})}/>
           <Input placeholder="Scheduled (e.g. 09:00)" value={itnDraft.scheduled_time} onChange={e=>setItnDraft({...itnDraft,scheduled_time:e.target.value})}/>
-          <Input className="col-span-2" placeholder="Title" value={itnDraft.title} onChange={e=>setItnDraft({...itnDraft,title:e.target.value})} data-testid="itn-title-input"/>
-          <Button onClick={addItinerary} className="rounded-full" data-testid="itn-add"><Plus className="h-4 w-4"/>Add</Button>
+          <Input className="xs:col-span-2 sm:col-span-2" placeholder="Title" value={itnDraft.title} onChange={e=>setItnDraft({...itnDraft,title:e.target.value})} data-testid="itn-title-input"/>
+          <Button onClick={addItinerary} className="rounded-full xs:col-span-2 sm:col-span-1" data-testid="itn-add"><Plus className="h-4 w-4"/>Add</Button>
         </div>
         <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
           {itineraryItems.sort((a,b)=>a.day-b.day).map(i => (
             <div key={i.id} className="flex items-center gap-3 p-2 border border-border rounded-md text-sm">
               <Badge variant="outline">Day {i.day}</Badge>
               <span className="text-xs text-muted-foreground">{i.scheduled_time}</span>
-              <span className="flex-1">{i.title}</span>
+              <span className="flex-1 truncate">{i.title}</span>
               <button onClick={()=>delItinerary(i.id)} className="text-destructive"><Trash2 className="h-3 w-3"/></button>
             </div>
           ))}
@@ -442,14 +442,14 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
-      <div className="mx-auto max-w-7xl px-6">
-        <div className="flex items-end justify-between">
+    <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-6 sm:py-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex flex-col xs:flex-row xs:items-end justify-between gap-3 sm:gap-4">
           <div>
             <span className="label-caps text-muted-foreground">Admin control</span>
-            <h1 className="mt-2 font-display text-4xl tracking-tight text-foreground font-semibold">Operations Center</h1>
+            <h1 className="mt-1 sm:mt-2 font-display text-2xl sm:text-4xl tracking-tight text-foreground font-semibold">Operations Center</h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 self-start xs:self-auto">
             <button
               data-testid="admin-alert-bell"
               onClick={() => { setActiveTab("alerts"); markAlertsSeen(); }}
@@ -468,7 +468,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
+        <div className="mt-6 sm:mt-8 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4">
           {[
             {l:"Trips", v: stats.total_trips || 0},
             {l:"Upcoming", v: stats.upcoming_trips || 0},
@@ -479,22 +479,22 @@ export default function AdminDashboard() {
             {l:"Bookings total", v: stats.total_bookings || 0},
             {l:"Pending contact", v: stats.pending_contacts || 0},
           ].map(s => (
-            <div key={s.l} className="bg-card border border-border rounded-md p-4 shadow-sm">
-              <div className="stat-num text-2xl font-semibold text-foreground">{s.v}</div>
-              <div className="label-caps text-muted-foreground mt-1">{s.l}</div>
+            <div key={s.l} className="bg-card border border-border rounded-md p-3.5 sm:p-4 shadow-sm min-w-0">
+              <div className="stat-num text-xl sm:text-2xl font-semibold text-foreground truncate">{s.v}</div>
+              <div className="label-caps text-muted-foreground text-[10px] sm:text-xs mt-1 truncate">{s.l}</div>
             </div>
           ))}
         </div>
 
         {/* ENROLLMENT NOTIFICATIONS BANNER (LATEST STUDENT AT TOP) */}
-        <div className="mt-8 bg-card border border-border rounded-xl p-5 shadow-sm space-y-4" data-testid="enrollment-notification-banner">
+        <div className="mt-6 sm:mt-8 bg-card border border-border rounded-xl p-4 sm:p-5 shadow-sm space-y-4" data-testid="enrollment-notification-banner">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold flex-shrink-0">
                 <Bell className="h-4 w-4" />
               </span>
               <div>
-                <h2 className="font-display text-lg font-semibold text-foreground flex items-center gap-2">
+                <h2 className="font-display text-base sm:text-lg font-semibold text-foreground flex flex-wrap items-center gap-2">
                   Student Enrollment Notifications
                   <Badge className="bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 border-amber-300 font-semibold text-[11px]" data-testid="pending-contact-count">
                     {enrollments.filter(e => e.contact_status !== "contacted").length} Pending Contact
@@ -510,7 +510,7 @@ export default function AdminDashboard() {
               size="sm"
               variant="outline"
               onClick={() => setActiveTab("enrollments")}
-              className="rounded-full text-xs border-border hover:bg-muted"
+              className="rounded-full text-xs border-border hover:bg-muted ml-auto sm:ml-0"
             >
               View All ({enrollments.length})
             </Button>
@@ -520,7 +520,7 @@ export default function AdminDashboard() {
           {enrollments.length === 0 ? (
             <div className="text-xs text-muted-foreground py-4 text-center">No student enrollments yet.</div>
           ) : (
-            <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1 scrollbar-none">
               {enrollments.slice(0, 10).map((item) => {
                 const isContacted = item.contact_status === "contacted";
                 const cleanPhone = (item.student_contact || "").replace(/\D/g, "");
@@ -529,22 +529,22 @@ export default function AdminDashboard() {
                   <div
                     key={enrollmentKey}
                     data-testid={`enrollment-item-${enrollmentKey}`}
-                    className={`p-3.5 rounded-lg border transition-all flex flex-wrap items-center justify-between gap-3 ${
+                    className={`p-3.5 rounded-lg border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                       isContacted
                         ? "bg-muted/30 border-border opacity-80"
                         : "bg-amber-500/5 border-amber-500/30 dark:bg-amber-950/20"
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className={`h-9 w-9 rounded-full flex items-center justify-center font-bold text-xs ${
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`h-9 w-9 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 ${
                         isContacted ? "bg-muted text-muted-foreground" : "bg-amber-500 text-white"
                       }`}>
                         {item.student_name?.[0] || "S"}
                       </div>
-                      <div>
-                        <div className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-1.5">
                           <span>{item.student_name}</span>
-                          {item.student_email && <span className="text-xs font-normal text-muted-foreground">({item.student_email})</span>}
+                          {item.student_email && <span className="text-xs font-normal text-muted-foreground truncate">({item.student_email})</span>}
                         </div>
                         <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2 mt-0.5">
                           <span className="font-semibold text-foreground">{item.trip_name}</span>
@@ -554,7 +554,7 @@ export default function AdminDashboard() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
                       {/* WhatsApp Button */}
                       {cleanPhone && (
                         <a
@@ -592,23 +592,23 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
-          <TabsList className="rounded-full bg-muted border border-border p-1 h-auto overflow-x-auto max-w-full flex-wrap md:flex-nowrap">
-            <TabsTrigger value="trips" data-testid="admin-tab-trips" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Trips</TabsTrigger>
-            <TabsTrigger value="enrollments" data-testid="admin-tab-enrollments" className="relative rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6 sm:mt-8">
+          <TabsList className="rounded-full bg-muted border border-border p-1 h-auto overflow-x-auto scrollbar-none flex-nowrap w-full min-w-0 justify-start sm:justify-start gap-1">
+            <TabsTrigger value="trips" data-testid="admin-tab-trips" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">Trips</TabsTrigger>
+            <TabsTrigger value="enrollments" data-testid="admin-tab-enrollments" className="relative rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
               Enrollments & Follow-ups
               {enrollments.filter(e => e.contact_status !== "contacted").length > 0 && (
-                <span className="ml-2 min-w-[18px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-semibold flex items-center justify-center">
+                <span className="ml-1.5 min-w-[18px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-semibold flex items-center justify-center inline-flex">
                   {enrollments.filter(e => e.contact_status !== "contacted").length}
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="students" data-testid="admin-tab-students" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Students</TabsTrigger>
-            <TabsTrigger value="leaders" data-testid="admin-tab-leaders" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Trek Leaders</TabsTrigger>
-            <TabsTrigger value="alerts" data-testid="admin-tab-alerts" className="relative rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">
+            <TabsTrigger value="students" data-testid="admin-tab-students" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">Students</TabsTrigger>
+            <TabsTrigger value="leaders" data-testid="admin-tab-leaders" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">Trek Leaders</TabsTrigger>
+            <TabsTrigger value="alerts" data-testid="admin-tab-alerts" className="relative rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
               Emergency
               {unseenOpenAlerts.length > 0 && (
-                <span className="ml-2 min-w-[18px] h-4 px-1 rounded-full bg-destructive text-white text-[10px] font-semibold flex items-center justify-center">
+                <span className="ml-1.5 min-w-[18px] h-4 px-1 rounded-full bg-destructive text-white text-[10px] font-semibold flex items-center justify-center inline-flex">
                   {unseenOpenAlerts.length}
                 </span>
               )}
@@ -619,35 +619,35 @@ export default function AdminDashboard() {
             <div className="flex justify-end">
               <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
                 <DialogTrigger asChild>
-                  <Button onClick={()=>{setEditing(null);setEditorOpen(true);}} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors" data-testid="admin-create-trip"><Plus className="h-4 w-4 mr-1"/>New trip</Button>
+                  <Button onClick={()=>{setEditing(null);setEditorOpen(true);}} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors text-xs sm:text-sm" data-testid="admin-create-trip"><Plus className="h-4 w-4 mr-1"/>New trip</Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-                  <DialogHeader><DialogTitle className="text-xl font-semibold text-foreground">{editing ? "Edit trip" : "Publish new trip"}</DialogTitle></DialogHeader>
+                  <DialogHeader><DialogTitle className="text-lg sm:text-xl font-semibold text-foreground">{editing ? "Edit trip" : "Publish new trip"}</DialogTitle></DialogHeader>
                   <TripEditor trip={editing} onSaved={()=>{setEditorOpen(false);loadAll();}} onClose={()=>setEditorOpen(false)}/>
                 </DialogContent>
               </Dialog>
             </div>
             {trips.length === 0 && <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-8 text-center text-muted-foreground">No trips yet. Create one.</CardContent></Card>}
             {trips.map(t => (
-              <div key={t.id} className="bg-card border border-border rounded-md p-5 flex flex-wrap items-center gap-4 shadow-sm" data-testid={`admin-trip-${t.id}`}>
-                <div className="h-16 w-24 rounded-md overflow-hidden bg-muted border border-border">
+              <div key={t.id} className="bg-card border border-border rounded-md p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 shadow-sm" data-testid={`admin-trip-${t.id}`}>
+                <div className="h-20 sm:h-16 w-full sm:w-24 rounded-md overflow-hidden bg-muted border border-border flex-shrink-0">
                   {t.images?.[0] && <img src={t.images[0]} className="h-full w-full object-cover" alt=""/>}
                 </div>
-                <div className="flex-1 min-w-[200px]">
-                  <div className="font-semibold text-foreground">{t.name}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-foreground text-sm sm:text-base">{t.name}</div>
                   <div className="text-xs text-primary font-semibold">{t.destination} · {inr(t.price)}</div>
-                  <div className="text-xs text-muted-foreground flex items-center gap-2 mt-1">
+                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2 mt-1">
                     <KeyRound className="h-3 w-3 text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]"/>{t.trip_code} · <Calendar className="h-3 w-3 text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]"/> {new Date(t.start_date).toLocaleDateString("en-IN")} → {new Date(t.end_date).toLocaleDateString("en-IN")}
                   </div>
                 </div>
-                <Badge className="bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] transition-colors">{t.status}</Badge>
-                <div className="flex gap-2">
+                <Badge className="bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] transition-colors self-start sm:self-auto text-xs">{t.status}</Badge>
+                <div className="flex flex-wrap gap-2 w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-border/40">
                   <Dialog>
                     <DialogTrigger asChild>
-                      <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors" data-testid={`assign-tl-${t.id}`}>Assign leaders</Button>
+                      <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors text-xs" data-testid={`assign-tl-${t.id}`}>Assign leaders</Button>
                     </DialogTrigger>
                     <DialogContent>
-                      <DialogHeader><DialogTitle className="text-lg font-semibold text-foreground">Assign trek leaders — {t.name}</DialogTitle></DialogHeader>
+                      <DialogHeader><DialogTitle className="text-base sm:text-lg font-semibold text-foreground">Assign trek leaders — {t.name}</DialogTitle></DialogHeader>
                       <div className="space-y-2 max-h-80 overflow-y-auto">
                         {leaders.map(l => {
                           const assigned = (t.assigned_trek_leader_ids||[]).includes(l.id);
@@ -657,7 +657,7 @@ export default function AdminDashboard() {
                                 <div className="text-sm font-semibold text-foreground">{l.full_name}</div>
                                 <div className="text-xs text-muted-foreground">{l.email} · {l.years_experience}y experience</div>
                               </div>
-                              <Button size="sm" className={`rounded-full px-4 transition-colors ${assigned?"bg-destructive text-white hover:bg-destructive/90":"bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)]"}`} onClick={()=>assignLeader(t.id, l.id, assigned)}>
+                              <Button size="sm" className={`rounded-full px-4 transition-colors text-xs ${assigned?"bg-destructive text-white hover:bg-destructive/90":"bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)]"}`} onClick={()=>assignLeader(t.id, l.id, assigned)}>
                                 {assigned?"Remove":"Assign"}
                               </Button>
                             </div>
@@ -668,10 +668,10 @@ export default function AdminDashboard() {
                   </Dialog>
                   <Dialog>
                     <DialogTrigger asChild>
-                      <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors" data-testid={`assign-students-${t.id}`}>Assign students</Button>
+                      <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors text-xs" data-testid={`assign-students-${t.id}`}>Assign students</Button>
                     </DialogTrigger>
                     <DialogContent className="max-w-lg">
-                      <DialogHeader><DialogTitle className="text-lg font-semibold text-foreground">Assign students — {t.name}</DialogTitle></DialogHeader>
+                      <DialogHeader><DialogTitle className="text-base sm:text-lg font-semibold text-foreground">Assign students — {t.name}</DialogTitle></DialogHeader>
                       <p className="text-xs text-muted-foreground">Manually add or remove students from this trip (bypasses payment).</p>
                       <div className="space-y-2 max-h-80 overflow-y-auto mt-2">
                         {students.length === 0 && <div className="text-sm text-muted-foreground p-4 text-center">No students registered yet.</div>}
@@ -683,7 +683,7 @@ export default function AdminDashboard() {
                                 <div className="text-sm font-semibold text-foreground">{s.full_name}</div>
                                 <div className="text-xs text-muted-foreground">Age {s.age||"—"} · {s.blood_group||"—"} · {s.contact_number||"no phone"}</div>
                               </div>
-                              <Button size="sm" className={`rounded-full px-4 transition-colors ${assigned?"bg-destructive text-white hover:bg-destructive/90":"bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)]"}`} onClick={()=>assignStudent(t.id, s.id, assigned)} data-testid={`assign-student-btn-${s.id}`}>
+                              <Button size="sm" className={`rounded-full px-4 transition-colors text-xs ${assigned?"bg-destructive text-white hover:bg-destructive/90":"bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)]"}`} onClick={()=>assignStudent(t.id, s.id, assigned)} data-testid={`assign-student-btn-${s.id}`}>
                                 {assigned?"Remove":"Add"}
                               </Button>
                             </div>
@@ -701,13 +701,13 @@ export default function AdminDashboard() {
 
           {/* DEDICATED ENROLLMENTS & FOLLOW-UPS TAB */}
           <TabsContent value="enrollments" className="mt-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-lg p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border rounded-lg p-4">
               <div>
-                <h3 className="font-display text-lg font-semibold text-foreground">Student Enrollments & Contact Log</h3>
+                <h3 className="font-display text-base sm:text-lg font-semibold text-foreground">Student Enrollments & Contact Log</h3>
                 <p className="text-xs text-muted-foreground">Manage student follow-ups. Latest enrollments are sorted at the top.</p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant={enrollmentFilter === "all" ? "default" : "outline"}
@@ -735,15 +735,15 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            <div className="bg-card border border-border rounded-md overflow-x-auto shadow-sm">
-              <table className="w-full text-sm">
+            <div className="bg-card border border-border rounded-md overflow-x-auto shadow-sm scrollbar-none">
+              <table className="w-full text-xs sm:text-sm min-w-[640px]">
                 <thead>
                   <tr className="border-b border-border text-left bg-muted">
                     <th className="p-3 label-caps text-muted-foreground">Student Name</th>
                     <th className="p-3 label-caps text-muted-foreground">Trip / Destination</th>
                     <th className="p-3 label-caps text-muted-foreground">Contact Info</th>
                     <th className="p-3 label-caps text-muted-foreground">Enrolled Date</th>
-                    <th className="p-3 label-caps text-muted-foreground">Status (Pending / Contacted)</th>
+                    <th className="p-3 label-caps text-muted-foreground">Status</th>
                     <th className="p-3 label-caps text-muted-foreground">Action</th>
                   </tr>
                 </thead>
@@ -772,8 +772,8 @@ export default function AdminDashboard() {
                             {new Date(item.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                           </td>
                           <td className="p-3">
-                            <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200"}>
-                              {isContacted ? "✅ Contacted" : "⏳ Pending Contact"}
+                            <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 text-xs" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 text-xs"}>
+                              {isContacted ? "✅ Contacted" : "⏳ Pending"}
                             </Badge>
                           </td>
                           <td className="p-3">
@@ -816,10 +816,10 @@ export default function AdminDashboard() {
 
           <TabsContent value="students" className="mt-6 space-y-4">
             <div className="flex justify-end">
-              <Button variant="outline" onClick={exportCSV} className="rounded-full border-border text-foreground hover:bg-muted px-6 transition-colors" data-testid="admin-export-students">Export CSV</Button>
+              <Button variant="outline" onClick={exportCSV} className="rounded-full border-border text-foreground hover:bg-muted px-6 transition-colors text-xs sm:text-sm" data-testid="admin-export-students">Export CSV</Button>
             </div>
-            <div className="bg-card border border-border rounded-md overflow-x-auto shadow-sm">
-              <table className="w-full text-sm">
+            <div className="bg-card border border-border rounded-md overflow-x-auto shadow-sm scrollbar-none">
+              <table className="w-full text-xs sm:text-sm min-w-[500px]">
                 <thead><tr className="border-b border-border text-left bg-muted">
                   <th className="p-3 label-caps text-muted-foreground">Name</th><th className="p-3 label-caps text-muted-foreground">Age</th>
                   <th className="p-3 label-caps text-muted-foreground">Contact</th><th className="p-3 label-caps text-muted-foreground">Parent</th>
@@ -828,10 +828,10 @@ export default function AdminDashboard() {
                 <tbody>
                   {students.map(s => (
                     <tr key={s.id} className="border-b border-border/50 text-foreground/90" data-testid={`admin-student-${s.id}`}>
-                      <td className="p-3 font-semibold">{s.full_name}</td>
+                      <td className="p-3 font-semibold whitespace-nowrap">{s.full_name}</td>
                       <td className="p-3">{s.age || "—"}</td>
-                      <td className="p-3">{s.contact_number || "—"}</td>
-                      <td className="p-3">{s.parent_contact_number || "—"}</td>
+                      <td className="p-3 whitespace-nowrap">{s.contact_number || "—"}</td>
+                      <td className="p-3 whitespace-nowrap">{s.parent_contact_number || "—"}</td>
                       <td className="p-3">{s.blood_group || "—"}</td>
                       <td className="p-3 font-bold text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]">{(s.trip_ids||[]).length}</td>
                     </tr>
@@ -846,52 +846,52 @@ export default function AdminDashboard() {
             <div className="flex justify-end">
               <Dialog open={tlDialog} onOpenChange={(v)=>{setTlDialog(v); if(!v){setTlEditing(null);setTlForm({ email:"", password:"", full_name:"", contact_number:"", years_experience:0, treks_completed:0, certifications:[], bio:"", emergency_contact:"", profile_photo:"", instagram:"" });}}}>
                 <DialogTrigger asChild>
-                  <Button className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors" onClick={()=>{setTlEditing(null);}} data-testid="admin-add-leader"><Plus className="h-4 w-4 mr-1"/>Add trek leader</Button>
+                  <Button className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors text-xs sm:text-sm" onClick={()=>{setTlEditing(null);}} data-testid="admin-add-leader"><Plus className="h-4 w-4 mr-1"/>Add trek leader</Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-                  <DialogHeader><DialogTitle className="text-xl font-semibold text-foreground">{tlEditing ? "Edit trek leader" : "New trek leader"}</DialogTitle></DialogHeader>
-                  <div className="grid md:grid-cols-2 gap-3">
-                    <div className="md:col-span-2 flex items-center gap-4">
-                      <div className="h-20 w-20 rounded-full bg-muted overflow-hidden flex items-center justify-center border border-border">
+                  <DialogHeader><DialogTitle className="text-lg sm:text-xl font-semibold text-foreground">{tlEditing ? "Edit trek leader" : "New trek leader"}</DialogTitle></DialogHeader>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="sm:col-span-2 flex items-center gap-4">
+                      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-muted overflow-hidden flex items-center justify-center border border-border flex-shrink-0">
                         {tlForm.profile_photo
                           ? <img src={tlForm.profile_photo} alt="photo" className="h-full w-full object-cover"/>
-                          : <span className="text-2xl font-semibold text-muted-foreground">{tlForm.full_name?.[0] || "?"}</span>}
+                          : <span className="text-xl sm:text-2xl font-semibold text-muted-foreground">{tlForm.full_name?.[0] || "?"}</span>}
                       </div>
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         <Label>Profile photo</Label>
-                        <Input type="file" accept="image/*" onChange={onTLPhoto} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-photo-input"/>
+                        <Input type="file" accept="image/*" onChange={onTLPhoto} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-photo-input"/>
                         {tlForm.profile_photo && <button className="text-xs text-destructive mt-1 hover:underline" onClick={()=>setTlForm({...tlForm, profile_photo: ""})}>Remove photo</button>}
                       </div>
                     </div>
-                    <div><Label>Full name</Label><Input value={tlForm.full_name} onChange={e=>setTlForm({...tlForm,full_name:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-full-name"/></div>
-                    <div><Label>Email {tlEditing && <span className="text-xs text-muted-foreground">(locked)</span>}</Label><Input value={tlForm.email} onChange={e=>setTlForm({...tlForm,email:e.target.value})} disabled={!!tlEditing} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-email"/></div>
-                    {!tlEditing && <div><Label>Password</Label><Input value={tlForm.password} onChange={e=>setTlForm({...tlForm,password:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-password"/></div>}
-                    <div><Label>Contact</Label><Input value={tlForm.contact_number} onChange={e=>setTlForm({...tlForm,contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-                    <div><Label>Instagram handle</Label><Input value={tlForm.instagram} onChange={e=>setTlForm({...tlForm,instagram:e.target.value.replace(/^@/, "")})} placeholder="rohan.explores" className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]" data-testid="tl-instagram"/></div>
-                    <div><Label>Years experience</Label><Input type="number" value={tlForm.years_experience} onChange={e=>setTlForm({...tlForm,years_experience:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-                    <div><Label>Treks completed</Label><Input type="number" value={tlForm.treks_completed} onChange={e=>setTlForm({...tlForm,treks_completed:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-                    <div><Label>Emergency contact</Label><Input value={tlForm.emergency_contact} onChange={e=>setTlForm({...tlForm,emergency_contact:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-                    <div><Label>Certifications (comma sep)</Label><Input value={(tlForm.certifications||[]).join(",")} onChange={e=>setTlForm({...tlForm,certifications:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-                    <div className="md:col-span-2"><Label>Bio</Label><Textarea value={tlForm.bio} onChange={e=>setTlForm({...tlForm,bio:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
+                    <div><Label>Full name</Label><Input value={tlForm.full_name} onChange={e=>setTlForm({...tlForm,full_name:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-full-name"/></div>
+                    <div><Label>Email {tlEditing && <span className="text-xs text-muted-foreground">(locked)</span>}</Label><Input value={tlForm.email} onChange={e=>setTlForm({...tlForm,email:e.target.value})} disabled={!!tlEditing} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-email"/></div>
+                    {!tlEditing && <div><Label>Password</Label><Input value={tlForm.password} onChange={e=>setTlForm({...tlForm,password:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-password"/></div>}
+                    <div><Label>Contact</Label><Input value={tlForm.contact_number} onChange={e=>setTlForm({...tlForm,contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+                    <div><Label>Instagram handle</Label><Input value={tlForm.instagram} onChange={e=>setTlForm({...tlForm,instagram:e.target.value.replace(/^@/, "")})} placeholder="rohan.explores" className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-instagram"/></div>
+                    <div><Label>Years experience</Label><Input type="number" value={tlForm.years_experience} onChange={e=>setTlForm({...tlForm,years_experience:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+                    <div><Label>Treks completed</Label><Input type="number" value={tlForm.treks_completed} onChange={e=>setTlForm({...tlForm,treks_completed:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+                    <div><Label>Emergency contact</Label><Input value={tlForm.emergency_contact} onChange={e=>setTlForm({...tlForm,emergency_contact:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+                    <div><Label>Certifications (comma sep)</Label><Input value={(tlForm.certifications||[]).join(",")} onChange={e=>setTlForm({...tlForm,certifications:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+                    <div className="sm:col-span-2"><Label>Bio</Label><Textarea value={tlForm.bio} onChange={e=>setTlForm({...tlForm,bio:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
                   </div>
                   <DialogFooter>
-                    <Button onClick={createTL} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors" data-testid="tl-create-submit">{tlEditing ? "Save changes" : "Create"}</Button>
+                    <Button onClick={createTL} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors text-xs sm:text-sm" data-testid="tl-create-submit">{tlEditing ? "Save changes" : "Create"}</Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
             </div>
-            <div className="grid md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {leaders.map(l => (
                 <div key={l.id} className="bg-card border border-border rounded-md p-4 shadow-sm" data-testid={`admin-leader-${l.id}`}>
                   <div className="flex gap-3">
-                    <div className="h-14 w-14 rounded-full bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white flex items-center justify-center font-semibold overflow-hidden">
+                    <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-full bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white flex items-center justify-center font-semibold overflow-hidden flex-shrink-0">
                       {l.profile_photo
                         ? <img src={l.profile_photo} className="h-full w-full object-cover" alt={l.full_name}/>
                         : l.full_name?.[0]}
                     </div>
-                    <div className="flex-1">
-                      <div className="font-semibold text-foreground">{l.full_name}</div>
-                      <div className="text-xs text-muted-foreground">{l.email} · {l.contact_number}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-foreground text-sm sm:text-base truncate">{l.full_name}</div>
+                      <div className="text-xs text-muted-foreground truncate">{l.email} · {l.contact_number}</div>
                       <div className="text-xs mt-1 text-foreground/90">{l.years_experience} yrs · {l.treks_completed} treks</div>
                       {l.instagram && (
                         <a href={`https://instagram.com/${l.instagram}`} target="_blank" rel="noreferrer"
@@ -929,21 +929,21 @@ export default function AdminDashboard() {
                     {a.trip_code && <span className="font-mono text-xs text-muted-foreground ml-2">({a.trip_code})</span>}
                   </div>
                 </div>
-                <div className="mt-3 text-sm text-foreground/90">{a.message}</div>
-                <div className="mt-4 flex items-center justify-between border-t border-border/50 pt-3">
+                <div className="mt-3 text-xs sm:text-sm text-foreground/90">{a.message}</div>
+                <div className="mt-4 flex flex-col xs:flex-row xs:items-center justify-between gap-2 border-t border-border/50 pt-3">
                   <div className="text-xs text-muted-foreground">Raised by {a.raised_by}</div>
                   {a.status === "open" && (
                     <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={()=>acknowledgeAlert(a.id, "acknowledged")} className="rounded-full border-border text-foreground hover:bg-muted transition-colors" data-testid={`ack-alert-${a.id}`}>
+                      <Button size="sm" variant="outline" onClick={()=>acknowledgeAlert(a.id, "acknowledged")} className="rounded-full border-border text-foreground hover:bg-muted transition-colors text-xs" data-testid={`ack-alert-${a.id}`}>
                         Acknowledge
                       </Button>
-                      <Button size="sm" onClick={()=>acknowledgeAlert(a.id, "resolved")} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-4 transition-colors" data-testid={`resolve-alert-${a.id}`}>
+                      <Button size="sm" onClick={()=>acknowledgeAlert(a.id, "resolved")} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-4 transition-colors text-xs" data-testid={`resolve-alert-${a.id}`}>
                         <CheckCircle2 className="h-3 w-3 mr-1"/>Resolve
                       </Button>
                     </div>
                   )}
                   {a.status === "acknowledged" && (
-                    <Button size="sm" onClick={()=>acknowledgeAlert(a.id, "resolved")} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-4 transition-colors" data-testid={`resolve-alert-${a.id}`}>
+                    <Button size="sm" onClick={()=>acknowledgeAlert(a.id, "resolved")} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-4 transition-colors text-xs" data-testid={`resolve-alert-${a.id}`}>
                       <CheckCircle2 className="h-3 w-3 mr-1"/>Mark resolved
                     </Button>
                   )}

@@ -13,23 +13,23 @@ import { Calendar, MapPin, Camera, Route, Bell, User } from "lucide-react";
 
 function StudentTripCard({ trip }) {
   return (
-    <div className="bg-white border border-[hsl(40_10%_85%)] rounded-md overflow-hidden shadow-sm" data-testid={`enrolled-trip-${trip.id}`}>
-      <div className="aspect-[3/1] relative">
+    <div className="bg-white dark:bg-card border border-[hsl(40_10%_85%)] dark:border-border rounded-lg overflow-hidden shadow-sm transition-all hover:shadow-md" data-testid={`enrolled-trip-${trip.id}`}>
+      <div className="aspect-[16/9] sm:aspect-[3/1] min-h-[160px] relative">
         <img src={trip.images?.[0] || "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg"}
              className="h-full w-full object-cover" alt={trip.name}/>
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent"/>
-        <div className="absolute bottom-3 left-4 right-4 text-white flex items-end justify-between">
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"/>
+        <div className="absolute bottom-3 left-3 right-3 sm:left-4 sm:right-4 text-white flex flex-col xs:flex-row xs:items-end justify-between gap-2">
           <div>
-            <div className="label-caps text-white/75">{trip.destination}</div>
-            <h3 className="font-display text-2xl font-semibold">{trip.name}</h3>
+            <div className="label-caps text-white/80 text-[10px] sm:text-xs">{trip.destination}</div>
+            <h3 className="font-display text-xl sm:text-2xl font-semibold leading-tight">{trip.name}</h3>
           </div>
-          <Badge className="bg-[hsl(150_25%_18%)] text-white hover:bg-[hsl(150_25%_25%)]">{trip.status}</Badge>
+          <Badge className="bg-[hsl(150_25%_18%)] text-white hover:bg-[hsl(150_25%_25%)] self-start xs:self-auto text-xs px-2.5 py-0.5">{trip.status}</Badge>
         </div>
       </div>
-      <div className="p-5 grid grid-cols-3 gap-4 text-sm text-[hsl(160_10%_25%)]">
-        <div><div className="label-caps text-[hsl(160_10%_45%)]">Start</div><div className="mt-1">{new Date(trip.start_date).toLocaleDateString("en-IN")}</div></div>
-        <div><div className="label-caps text-[hsl(160_10%_45%)]">End</div><div className="mt-1">{new Date(trip.end_date).toLocaleDateString("en-IN")}</div></div>
-        <div><div className="label-caps text-[hsl(160_10%_45%)]">Code</div><div className="mt-1 font-mono text-xs text-[hsl(10_59%_51%)] font-semibold">{trip.trip_code}</div></div>
+      <div className="p-4 sm:p-5 grid grid-cols-1 xs:grid-cols-3 gap-3 sm:gap-4 text-sm text-foreground/90 bg-card">
+        <div className="border-b xs:border-b-0 pb-2 xs:pb-0 border-border/50"><div className="label-caps text-muted-foreground text-[10px]">Start</div><div className="mt-0.5 font-medium">{new Date(trip.start_date).toLocaleDateString("en-IN")}</div></div>
+        <div className="border-b xs:border-b-0 pb-2 xs:pb-0 border-border/50"><div className="label-caps text-muted-foreground text-[10px]">End</div><div className="mt-0.5 font-medium">{new Date(trip.end_date).toLocaleDateString("en-IN")}</div></div>
+        <div><div className="label-caps text-muted-foreground text-[10px]">Code</div><div className="mt-0.5 font-mono text-xs text-primary font-semibold">{trip.trip_code}</div></div>
       </div>
     </div>
   );
@@ -90,28 +90,28 @@ export default function StudentDashboard() {
   if (!profile) return <div className="p-10 text-center text-muted-foreground">Loading…</div>;
 
   return (
-    <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
-      <div className="mx-auto max-w-7xl px-6">
-        <div className="flex items-end justify-between">
+    <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-6 sm:py-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex flex-col xs:flex-row xs:items-end justify-between gap-3">
           <div>
             <span className="label-caps text-muted-foreground">Student portal</span>
-            <h1 className="mt-2 font-display text-4xl tracking-tight text-foreground font-semibold">Hey {user.full_name.split(" ")[0]} 👋</h1>
+            <h1 className="mt-1 sm:mt-2 font-display text-2xl sm:text-4xl tracking-tight text-foreground font-semibold">Hey {user.full_name.split(" ")[0]} 👋</h1>
           </div>
-          <Badge className="bg-card text-foreground border border-border hover:bg-card font-medium" data-testid="student-role-badge">Student</Badge>
+          <Badge className="bg-card text-foreground border border-border hover:bg-card font-medium self-start xs:self-auto" data-testid="student-role-badge">Student</Badge>
         </div>
 
-        <Tabs defaultValue="trips" className="mt-8">
-          <TabsList className="rounded-full bg-muted border border-border p-1 h-auto">
-            <TabsTrigger value="trips" data-testid="student-tab-trips" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all"><Route className="h-4 w-4 mr-1"/>My Trips</TabsTrigger>
-            <TabsTrigger value="itinerary" data-testid="student-tab-itinerary" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all"><Calendar className="h-4 w-4 mr-1"/>Itinerary</TabsTrigger>
-            <TabsTrigger value="announcements" data-testid="student-tab-announcements" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all"><Bell className="h-4 w-4 mr-1"/>Announcements</TabsTrigger>
-            <TabsTrigger value="photos" data-testid="student-tab-photos" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all"><Camera className="h-4 w-4 mr-1"/>Photos</TabsTrigger>
-            <TabsTrigger value="profile" data-testid="student-tab-profile" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all"><User className="h-4 w-4 mr-1"/>Profile</TabsTrigger>
+        <Tabs defaultValue="trips" className="mt-6 sm:mt-8">
+          <TabsList className="rounded-full bg-muted border border-border p-1 h-auto overflow-x-auto scrollbar-none flex-nowrap w-full min-w-0 justify-start sm:justify-start gap-1">
+            <TabsTrigger value="trips" data-testid="student-tab-trips" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap"><Route className="h-4 w-4 mr-1 inline"/>My Trips</TabsTrigger>
+            <TabsTrigger value="itinerary" data-testid="student-tab-itinerary" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap"><Calendar className="h-4 w-4 mr-1 inline"/>Itinerary</TabsTrigger>
+            <TabsTrigger value="announcements" data-testid="student-tab-announcements" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap"><Bell className="h-4 w-4 mr-1 inline"/>Announcements</TabsTrigger>
+            <TabsTrigger value="photos" data-testid="student-tab-photos" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap"><Camera className="h-4 w-4 mr-1 inline"/>Photos</TabsTrigger>
+            <TabsTrigger value="profile" data-testid="student-tab-profile" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap"><User className="h-4 w-4 mr-1 inline"/>Profile</TabsTrigger>
           </TabsList>
 
           <TabsContent value="trips" className="mt-6 space-y-4">
             {trips.length === 0 ? (
-              <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-10 text-center text-muted-foreground">
+              <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-8 sm:p-10 text-center text-muted-foreground">
                 You haven't enrolled in any trip yet. <a className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors" href="/trips">Browse trips →</a>
               </CardContent></Card>
             ) : trips.map(t => <StudentTripCard key={t.id} trip={t}/>)}
@@ -119,19 +119,19 @@ export default function StudentDashboard() {
 
           <TabsContent value="itinerary" className="mt-6">
             {itinerary.length === 0 ? (
-              <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-10 text-center text-muted-foreground">
+              <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-8 sm:p-10 text-center text-muted-foreground">
                 No itinerary yet.
               </CardContent></Card>
             ) : (
               <div className="space-y-2">
                 {itinerary.map(i => (
-                  <div key={i.id} className="bg-card border border-border rounded-md p-4 flex items-center gap-3 shadow-sm">
-                    <div className={`h-2 w-2 rounded-full ${i.status==="completed"?"bg-[hsl(150_25%_18%)]":i.status==="delayed"?"bg-primary":"bg-muted-foreground/40"}`}/>
-                    <div className="flex-1">
-                      <div className="text-xs label-caps text-muted-foreground">Day {i.day} · {i.scheduled_time}</div>
-                      <div className="text-sm font-medium text-foreground">{i.title}</div>
+                  <div key={i.id} className="bg-card border border-border rounded-md p-3.5 sm:p-4 flex items-center gap-3 shadow-sm">
+                    <div className={`h-2.5 w-2.5 rounded-full flex-shrink-0 ${i.status==="completed"?"bg-[hsl(150_25%_18%)]":i.status==="delayed"?"bg-primary":"bg-muted-foreground/40"}`}/>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[10px] sm:text-xs label-caps text-muted-foreground">Day {i.day} · {i.scheduled_time}</div>
+                      <div className="text-xs sm:text-sm font-medium text-foreground truncate">{i.title}</div>
                     </div>
-                    <Badge className="bg-card text-foreground border border-border hover:bg-card">{i.status}</Badge>
+                    <Badge className="bg-card text-foreground border border-border hover:bg-card text-xs flex-shrink-0">{i.status}</Badge>
                   </div>
                 ))}
               </div>
@@ -142,34 +142,34 @@ export default function StudentDashboard() {
             {ann.length === 0 ? <div className="text-sm text-muted-foreground">No announcements.</div> :
               ann.map(a => (
                 <div key={a.id} className="bg-card border border-border rounded-md p-4 shadow-sm">
-                  <div className="text-xs label-caps text-muted-foreground">{new Date(a.created_at).toLocaleString("en-IN")}</div>
-                  <div className="font-semibold text-foreground mt-1">{a.title}</div>
-                  <div className="text-sm text-foreground/90 mt-1">{a.message}</div>
+                  <div className="text-[10px] sm:text-xs label-caps text-muted-foreground">{new Date(a.created_at).toLocaleString("en-IN")}</div>
+                  <div className="font-semibold text-foreground mt-1 text-sm sm:text-base">{a.title}</div>
+                  <div className="text-xs sm:text-sm text-foreground/90 mt-1">{a.message}</div>
                 </div>
               ))}
           </TabsContent>
 
           <TabsContent value="photos" className="mt-6 space-y-4">
-            <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-6 space-y-4">
+            <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-4 sm:p-6 space-y-4">
               <span className="label-caps text-muted-foreground">Upload a trip photo</span>
-              <Input type="file" accept="image/*" onChange={onPhoto} data-testid="photo-input" className="border-border bg-card text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/>
-              {photoBase64 && <img src={photoBase64} className="max-h-48 rounded-md object-cover" alt="preview"/>}
-              <Input placeholder="Caption" value={caption} onChange={e=>setCaption(e.target.value)} data-testid="photo-caption" className="border-border bg-card text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/>
-              <Button onClick={submitPhoto} data-testid="photo-upload-btn" className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors">Upload</Button>
+              <Input type="file" accept="image/*" onChange={onPhoto} data-testid="photo-input" className="border-border bg-card text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm"/>
+              {photoBase64 && <img src={photoBase64} className="max-h-48 rounded-md object-cover w-full sm:w-auto" alt="preview"/>}
+              <Input placeholder="Caption" value={caption} onChange={e=>setCaption(e.target.value)} data-testid="photo-caption" className="border-border bg-card text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm"/>
+              <Button onClick={submitPhoto} data-testid="photo-upload-btn" className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors w-full sm:w-auto">Upload</Button>
             </CardContent></Card>
           </TabsContent>
 
           <TabsContent value="profile" className="mt-6">
-            <form onSubmit={saveProfile} className="bg-card border border-border rounded-md p-6 grid md:grid-cols-2 gap-4 shadow-sm" data-testid="student-profile-form">
-              <div><Label className="text-xs uppercase tracking-wider text-muted-foreground">Full name</Label><Input value={profile.full_name||""} onChange={e=>setProfile({...profile,full_name:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <div><Label className="text-xs uppercase tracking-wider text-muted-foreground">Age</Label><Input type="number" value={profile.age||""} onChange={e=>setProfile({...profile,age:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <div><Label className="text-xs uppercase tracking-wider text-muted-foreground">Gender</Label><Input value={profile.gender||""} onChange={e=>setProfile({...profile,gender:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <div><Label className="text-xs uppercase tracking-wider text-muted-foreground">Blood group</Label><Input value={profile.blood_group||""} onChange={e=>setProfile({...profile,blood_group:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <div><Label className="text-xs uppercase tracking-wider text-muted-foreground">Contact number</Label><Input value={profile.contact_number||""} onChange={e=>setProfile({...profile,contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <div><Label className="text-xs uppercase tracking-wider text-muted-foreground">Parent contact</Label><Input value={profile.parent_contact_number||""} onChange={e=>setProfile({...profile,parent_contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <div><Label className="text-xs uppercase tracking-wider text-muted-foreground">Emergency contact</Label><Input value={profile.emergency_contact||""} onChange={e=>setProfile({...profile,emergency_contact:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <div className="md:col-span-2"><Label className="text-xs uppercase tracking-wider text-muted-foreground">Medical conditions</Label><Textarea value={profile.medical_conditions||""} onChange={e=>setProfile({...profile,medical_conditions:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)]"/></div>
-              <Button type="submit" disabled={saving} className="rounded-full md:col-span-2 h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors" data-testid="student-profile-save">
+            <form onSubmit={saveProfile} className="bg-card border border-border rounded-md p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 shadow-sm" data-testid="student-profile-form">
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Full name</Label><Input value={profile.full_name||""} onChange={e=>setProfile({...profile,full_name:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Age</Label><Input type="number" value={profile.age||""} onChange={e=>setProfile({...profile,age:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Gender</Label><Input value={profile.gender||""} onChange={e=>setProfile({...profile,gender:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Blood group</Label><Input value={profile.blood_group||""} onChange={e=>setProfile({...profile,blood_group:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Contact number</Label><Input value={profile.contact_number||""} onChange={e=>setProfile({...profile,contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Parent contact</Label><Input value={profile.parent_contact_number||""} onChange={e=>setProfile({...profile,parent_contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Emergency contact</Label><Input value={profile.emergency_contact||""} onChange={e=>setProfile({...profile,emergency_contact:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div className="sm:col-span-2"><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Medical conditions</Label><Textarea value={profile.medical_conditions||""} onChange={e=>setProfile({...profile,medical_conditions:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <Button type="submit" disabled={saving} className="rounded-full sm:col-span-2 h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors" data-testid="student-profile-save">
                 {saving ? "Saving…" : "Save profile"}
               </Button>
             </form>
