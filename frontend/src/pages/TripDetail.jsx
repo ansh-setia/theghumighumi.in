@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock } from "lucide-react";
+import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock, ChevronDown, ChevronUp, Compass } from "lucide-react";
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
@@ -18,6 +18,15 @@ const GALLERY_FALLBACK = [
   "https://images.pexels.com/photos/2526025/pexels-photo-2526025.jpeg",
   "https://images.unsplash.com/photo-1537905569824-f89f14cceb68",
   "https://images.pexels.com/photos/20315033/pexels-photo-20315033.jpeg",
+];
+
+const FEATURED_IMAGES = [
+  "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg",
+  "https://images.pexels.com/photos/2526025/pexels-photo-2526025.jpeg",
+  "https://images.unsplash.com/photo-1537905569824-f89f14cceb68",
+  "https://images.pexels.com/photos/20315033/pexels-photo-20315033.jpeg",
+  "https://images.pexels.com/photos/1659437/pexels-photo-1659437.jpeg",
+  "https://images.pexels.com/photos/2387873/pexels-photo-2387873.jpeg",
 ];
 
 const sharingOptions = (trip) => {
@@ -69,6 +78,346 @@ function sortItineraryItems(items) {
     if (a.day !== b.day) return a.day - b.day;
     return parseTimeToMinutes(a.scheduled_time) - parseTimeToMinutes(b.scheduled_time);
   });
+}
+
+const getDayDateString = (startDate, dayOffset) => {
+  if (!startDate) return "";
+  const d = new Date(startDate);
+  d.setDate(d.getDate() + (dayOffset - 1));
+  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+};
+
+const getTimeOfDaySection = (timeStr) => {
+  const mins = parseTimeToMinutes(timeStr);
+  if (mins < 12 * 60) return "Morning";
+  if (mins < 17 * 60) return "Afternoon";
+  if (mins < 21 * 60) return "Evening";
+  return "Night";
+};
+
+const getActivityCategory = (title = "", desc = "") => {
+  const text = `${title} ${desc}`.toLowerCase();
+  
+  if (text.includes("bus") || text.includes("depart") || text.includes("travel") || text.includes("drive") || text.includes("transfer") || text.includes("cab") || text.includes("volvo") || text.includes("ride") || text.includes("road")) {
+    return { icon: "🚌", category: "Travel", duration: "2 hrs", isFeatured: false };
+  }
+  if (text.includes("hotel") || text.includes("check-in") || text.includes("check in") || text.includes("stay") || text.includes("resort")) {
+    return { icon: "🏨", category: "Stay", duration: "45 mins", isFeatured: false };
+  }
+  if (text.includes("breakfast") || text.includes("lunch") || text.includes("dinner") || text.includes("food") || text.includes("meal") || text.includes("pit stop") || text.includes("maggi") || text.includes("restaurant")) {
+    return { icon: "🍽", category: "Meals", duration: "1 hr", isFeatured: false };
+  }
+  if (text.includes("trek") || text.includes("hike") || text.includes("trail") || text.includes("climb") || text.includes("summit") || text.includes("pass") || text.includes("kheerganga") || text.includes("tosh") || text.includes("chalal")) {
+    return { icon: "🥾", category: "Trek", duration: "3 hrs", isFeatured: true };
+  }
+  if (text.includes("cafe") || text.includes("coffee") || text.includes("tea") || text.includes("chill") || text.includes("bakery")) {
+    return { icon: "☕", category: "Cafe", duration: "1.5 hrs", isFeatured: true };
+  }
+  if (text.includes("bonfire") || text.includes("fire") || text.includes("campfire") || text.includes("barbecue") || text.includes("bbq")) {
+    return { icon: "🔥", category: "Bonfire", duration: "2 hrs", isFeatured: true };
+  }
+  if (text.includes("photo") || text.includes("view") || text.includes("scenic") || text.includes("valley") || text.includes("waterfall") || text.includes("sightseeing") || text.includes("river")) {
+    return { icon: "📸", category: "Sightseeing", duration: "1.5 hrs", isFeatured: true };
+  }
+  if (text.includes("sunrise") || text.includes("morning view") || text.includes("sunset")) {
+    return { icon: "🌄", category: "Sunrise", duration: "1 hr", isFeatured: true };
+  }
+  if (text.includes("music") || text.includes("party") || text.includes("dj") || text.includes("dance")) {
+    return { icon: "🎵", category: "Music", duration: "2.5 hrs", isFeatured: true };
+  }
+  if (text.includes("camp") || text.includes("tent")) {
+    return { icon: "🏕", category: "Camping", duration: "Overnight", isFeatured: true };
+  }
+  return { icon: "🌲", category: "Experience", duration: "1 hr", isFeatured: false };
+};
+
+function EditorialItinerary({ trip }) {
+  const [expandedDays, setExpandedDays] = useState({ 1: true });
+  const [activeDayNav, setActiveDayNav] = useState(1);
+
+  let rawItems = trip.itinerary || [];
+  if (rawItems.length === 0 && trip.activities && trip.activities.length > 0) {
+    rawItems = trip.activities.map((actTitle, idx) => ({
+      id: `synth-${idx}`,
+      day: 1,
+      scheduled_time: idx === 0 ? "09:00 AM" : idx === 1 ? "02:00 PM" : "07:00 PM",
+      title: actTitle,
+      description: "Guided group activity part of your Ghumi Ghumi expedition.",
+    }));
+  }
+
+  if (rawItems.length === 0) {
+    return (
+      <div className="text-sm text-muted-foreground p-8 text-center border border-dashed rounded-2xl bg-card shadow-xs">
+        Itinerary is currently being finalised by expedition leaders. Check back shortly!
+      </div>
+    );
+  }
+
+  const sortedItems = sortItineraryItems(rawItems);
+  
+  const dayGroups = {};
+  sortedItems.forEach(item => {
+    const d = item.day || 1;
+    if (!dayGroups[d]) dayGroups[d] = [];
+    dayGroups[d].push(item);
+  });
+
+  const dayNumbers = Object.keys(dayGroups).map(Number).sort((a, b) => a - b);
+
+  const toggleDay = (dayNum) => {
+    setExpandedDays(prev => ({ ...prev, [dayNum]: !prev[dayNum] }));
+    setActiveDayNav(dayNum);
+  };
+
+  const scrollToDay = (dayNum) => {
+    setExpandedDays(prev => ({ ...prev, [dayNum]: true }));
+    setActiveDayNav(dayNum);
+    const el = document.getElementById(`day-card-${dayNum}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* STICKY DAY SELECTOR */}
+      <div className="sticky top-20 z-20 bg-background/95 backdrop-blur-md py-3 border-b border-border/60 mb-4">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
+          {dayNumbers.map(dayNum => {
+            const isActive = activeDayNav === dayNum;
+            const dayDate = getDayDateString(trip.start_date, dayNum);
+            return (
+              <button
+                key={dayNum}
+                type="button"
+                onClick={() => scrollToDay(dayNum)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-250 cursor-pointer ${
+                  isActive
+                    ? "bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white shadow-md scale-102"
+                    : "bg-card border border-border/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <span>Day {dayNum}</span>
+                {dayDate && <span className="text-[10px] opacity-80 font-normal">({dayDate})</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* EXPANDABLE DAY CARDS */}
+      <div className="space-y-6">
+        {dayNumbers.map(dayNum => {
+          const items = dayGroups[dayNum] || [];
+          const isExpanded = Boolean(expandedDays[dayNum]);
+          const dayDate = getDayDateString(trip.start_date, dayNum);
+          
+          const dayImage = (trip.images && trip.images[dayNum - 1])
+            ? trip.images[dayNum - 1]
+            : FEATURED_IMAGES[(dayNum - 1) % FEATURED_IMAGES.length];
+
+          const timeSections = { Morning: [], Afternoon: [], Evening: [], Night: [] };
+          items.forEach(item => {
+            const period = getTimeOfDaySection(item.scheduled_time);
+            timeSections[period].push(item);
+          });
+
+          let treksCount = 0;
+          let cafesCount = 0;
+          let bonfireCount = 0;
+          let scenicCount = 0;
+          let stayCount = 0;
+
+          items.forEach(it => {
+            const cat = getActivityCategory(it.title, it.description).category;
+            if (cat === "Trek") treksCount++;
+            if (cat === "Cafe") cafesCount++;
+            if (cat === "Bonfire") bonfireCount++;
+            if (cat === "Sightseeing" || cat === "Sunrise") scenicCount++;
+            if (cat === "Stay" || cat === "Camping") stayCount++;
+          });
+
+          return (
+            <div
+              key={dayNum}
+              id={`day-card-${dayNum}`}
+              className="bg-card border border-border/80 rounded-2xl overflow-hidden shadow-xs transition-all duration-250 hover:shadow-md"
+            >
+              {/* EXPANDABLE DAY HEADER */}
+              <div
+                onClick={() => toggleDay(dayNum)}
+                className="p-5 sm:p-6 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-muted/20 hover:bg-muted/40 transition-colors duration-200"
+              >
+                <div className="flex-1 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <Badge className="bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white text-xs px-3 py-1 font-display tracking-wider rounded-full">
+                      DAY {dayNum}
+                    </Badge>
+                    {dayDate && (
+                      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        {dayDate}
+                      </span>
+                    )}
+                  </div>
+                  
+                  <h3 className="font-display text-2xl font-bold text-foreground tracking-tight">
+                    {trip.destination ? `${trip.destination} · Day ${dayNum} Journey` : `Day ${dayNum} Expedition`}
+                  </h3>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1 font-medium text-foreground">
+                      <Sparkles className="h-3.5 w-3.5 text-primary" />
+                      {items.length} {items.length === 1 ? "Experience" : "Experiences"}
+                    </span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1">
+                      <Compass className="h-3.5 w-3.5 text-primary" />
+                      {dayNum === 1 ? "Departure & Arrival" : dayNum === dayNumbers.length ? "Final Trek & Return" : "Full Day Exploration"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="h-20 w-32 sm:h-24 sm:w-40 rounded-xl overflow-hidden border border-border/60 shadow-xs flex-shrink-0 relative hidden xs:block">
+                    <img src={dayImage} alt={`Day ${dayNum}`} className="h-full w-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                  </div>
+
+                  <button
+                    type="button"
+                    className="h-10 w-10 rounded-full border border-border/80 bg-background flex items-center justify-center text-foreground hover:bg-muted transition-colors flex-shrink-0"
+                    aria-label="Toggle Day"
+                  >
+                    {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* TIMELINE BODY (EXPANDABLE) */}
+              {isExpanded && (
+                <div className="p-5 sm:p-8 border-t border-border/60 space-y-8 animate-in fade-in duration-200">
+                  {["Morning", "Afternoon", "Evening", "Night"].map(sectionName => {
+                    const sectionItems = timeSections[sectionName];
+                    if (sectionItems.length === 0) return null;
+
+                    return (
+                      <div key={sectionName} className="space-y-4">
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs font-bold uppercase tracking-widest text-primary/80 bg-primary/10 px-3 py-1 rounded-full">
+                            {sectionName === "Morning" ? "🌅 Morning" : sectionName === "Afternoon" ? "☀️ Afternoon" : sectionName === "Evening" ? "🌆 Evening" : "🌙 Night"}
+                          </span>
+                          <div className="flex-1 h-[1px] bg-border/60" />
+                        </div>
+
+                        {/* VERTICAL TIMELINE FOR THIS SECTION */}
+                        <div className="relative pl-6 sm:pl-8 space-y-6 border-l-2 border-primary/20 dark:border-primary/30 ml-2 sm:ml-3">
+                          {sectionItems.map((item) => {
+                            const { icon, category, duration, isFeatured } = getActivityCategory(item.title, item.description);
+                            const featuredImg = isFeatured ? (trip.images?.[1] || dayImage) : null;
+
+                            return (
+                              <div key={item.id} className="relative group">
+                                {/* TIMELINE NODE DOT */}
+                                <div className="absolute -left-[31px] sm:-left-[39px] top-1.5 h-4 w-4 rounded-full border-2 border-primary bg-background group-hover:bg-primary transition-colors duration-250 flex items-center justify-center shadow-xs">
+                                  <div className="h-1.5 w-1.5 rounded-full bg-primary group-hover:bg-white transition-colors" />
+                                </div>
+
+                                {/* CARD CONTENT */}
+                                {isFeatured ? (
+                                  /* FEATURED EXPERIENCE CARD */
+                                  <div className="p-4 sm:p-5 rounded-2xl bg-primary/5 dark:bg-primary/10 border border-primary/20 hover:border-primary/40 shadow-xs hover:shadow-md transition-all duration-250 hover:-translate-y-0.5 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                                        <Clock className="h-3.5 w-3.5 text-primary" />
+                                        <span>{formatTime12h(item.scheduled_time)}</span>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                        <Badge className="bg-primary text-primary-foreground text-[10px] font-semibold rounded-full px-2.5">
+                                          {category}
+                                        </Badge>
+                                        <span className="text-[11px] font-medium text-muted-foreground bg-background px-2.5 py-0.5 rounded-full border border-border/60">
+                                          {duration}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex flex-col xs:flex-row items-start justify-between gap-4">
+                                      <div className="space-y-1 flex-1">
+                                        <h4 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
+                                          <span className="text-xl group-hover:scale-110 transition-transform duration-250">{icon}</span>
+                                          {item.title}
+                                        </h4>
+                                        {item.description && (
+                                          <p className="text-xs sm:text-sm text-foreground/80 leading-relaxed pt-0.5">
+                                            {item.description}
+                                          </p>
+                                        )}
+                                      </div>
+
+                                      {featuredImg && (
+                                        <div className="h-16 w-24 rounded-xl overflow-hidden border border-border/60 flex-shrink-0 hidden xs:block">
+                                          <img src={featuredImg} alt={item.title} className="h-full w-full object-cover" />
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  /* COMPACT TIMELINE NODE */
+                                  <div className="p-3.5 sm:p-4 rounded-xl bg-card border border-border/70 hover:border-primary/30 shadow-2xs hover:shadow-xs transition-all duration-250 flex flex-col xs:flex-row xs:items-center justify-between gap-3">
+                                    <div className="flex items-start xs:items-center gap-3">
+                                      <span className="text-lg group-hover:scale-110 transition-transform duration-250 flex-shrink-0">{icon}</span>
+                                      <div>
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-xs font-semibold text-muted-foreground">{formatTime12h(item.scheduled_time)}</span>
+                                          <span className="text-[10px] text-muted-foreground/60">•</span>
+                                          <h4 className="text-xs sm:text-sm font-bold text-foreground">{item.title}</h4>
+                                        </div>
+                                        {item.description && (
+                                          <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
+                                            {item.description}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <Badge variant="outline" className="text-[10px] font-medium self-start xs:self-center flex-shrink-0">
+                                      {category}
+                                    </Badge>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* DAY SUMMARY FOOTER */}
+                  <div className="pt-4 border-t border-border/60 bg-muted/20 p-4 rounded-xl space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Today's Highlights
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {treksCount > 0 && <span className="bg-background border border-border px-3 py-1 rounded-full font-medium text-foreground">🥾 {treksCount} {treksCount === 1 ? "Trek" : "Treks"}</span>}
+                      {cafesCount > 0 && <span className="bg-background border border-border px-3 py-1 rounded-full font-medium text-foreground">☕ {cafesCount} {cafesCount === 1 ? "Cafe" : "Cafes"}</span>}
+                      {bonfireCount > 0 && <span className="bg-background border border-border px-3 py-1 rounded-full font-medium text-foreground">🔥 Bonfire Night</span>}
+                      {scenicCount > 0 && <span className="bg-background border border-border px-3 py-1 rounded-full font-medium text-foreground">📸 {scenicCount} Scenic Spots</span>}
+                      {stayCount > 0 && <span className="bg-background border border-border px-3 py-1 rounded-full font-medium text-foreground">🏨 Overnight Stay</span>}
+                      {treksCount === 0 && cafesCount === 0 && bonfireCount === 0 && scenicCount === 0 && stayCount === 0 && (
+                        <span className="bg-background border border-border px-3 py-1 rounded-full font-medium text-foreground">🌲 Guided Expedition</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 const isProfileComplete = (prof) => {
@@ -361,35 +710,8 @@ export default function TripDetail() {
                 <TabsTrigger value="travel" data-testid="tab-travel" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Travel</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="itinerary" className="mt-6 space-y-3">
-                {trip.itinerary && trip.itinerary.length > 0 ? (
-                  sortItineraryItems(trip.itinerary).map((item, i) => (
-                    <div key={item.id || i} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-card border border-border rounded-xl shadow-xs transition-all hover:border-primary/40">
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <Badge variant="outline" className="font-mono text-xs font-semibold px-2.5 py-1">Day {item.day}</Badge>
-                        <span className="text-xs font-semibold text-primary flex items-center gap-1 bg-primary/10 px-2.5 py-1 rounded-full">
-                          <Clock className="h-3.5 w-3.5" />
-                          {formatTime12h(item.scheduled_time)}
-                        </span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-sm sm:text-base font-semibold text-foreground">{item.title}</h4>
-                        {item.description && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.description}</p>}
-                      </div>
-                    </div>
-                  ))
-                ) : (trip.activities || []).length > 0 ? (
-                  (trip.activities || []).map((a, i) => (
-                    <div key={i} className="flex items-start gap-3 p-4 bg-card border border-border rounded-md shadow-sm">
-                      <Sparkles className="h-4 w-4 text-primary mt-1 flex-shrink-0"/>
-                      <div className="text-sm text-foreground/90">{a}</div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-sm text-muted-foreground p-6 text-center border border-dashed rounded-lg bg-card">
-                    Itinerary is being finalised by expedition leaders.
-                  </div>
-                )}
+              <TabsContent value="itinerary" className="mt-6">
+                <EditorialItinerary trip={trip} />
               </TabsContent>
 
               <TabsContent value="inclusions" className="mt-6 grid md:grid-cols-2 gap-6">
