@@ -52,13 +52,32 @@ function LocationPicker({ label, value, onChange }) {
   );
 }
 
+export function formatTime12h(timeStr) {
+  if (!timeStr) return "";
+  if (timeStr.includes("AM") || timeStr.includes("PM") || timeStr.includes("am") || timeStr.includes("pm")) {
+    return timeStr;
+  }
+  const parts = timeStr.split(":");
+  if (parts.length >= 2) {
+    let hour = parseInt(parts[0], 10);
+    const minute = parts[1].slice(0, 2);
+    if (isNaN(hour)) return timeStr;
+    const ampm = hour >= 12 ? "PM" : "AM";
+    hour = hour % 12;
+    if (hour === 0) hour = 12;
+    const hourStr = hour < 10 ? `0${hour}` : `${hour}`;
+    return `${hourStr}:${minute} ${ampm}`;
+  }
+  return timeStr;
+}
+
 function TripEditor({ trip, onSaved, onClose }) {
   const [form, setForm] = useState(trip ? {
     ...empty, ...trip,
     sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
     parent_password: "",
   } : { ...empty });
-  const [itnDraft, setItnDraft] = useState({ day: 1, title: "", description: "", scheduled_time: "" });
+  const [itnDraft, setItnDraft] = useState({ day: 1, title: "", description: "", scheduled_time: "09:00" });
   const [itineraryItems, setItineraryItems] = useState([]);
   const [saving, setSaving] = useState(false);
 
@@ -90,42 +109,90 @@ function TripEditor({ trip, onSaved, onClose }) {
   const save = async () => {
     setSaving(true);
     try {
+      let itemsToPublish = [...itineraryItems];
+      if (itnDraft.title.trim()) {
+        const formattedTime = formatTime12h(itnDraft.scheduled_time.trim()) || "09:00 AM";
+        const draftItem = {
+          day: itnDraft.day || 1,
+          title: itnDraft.title.trim(),
+          description: itnDraft.description || "",
+          scheduled_time: formattedTime,
+          id: `tmp-${Date.now()}`
+        };
+        itemsToPublish.push(draftItem);
+        setItineraryItems(itemsToPublish);
+        setItnDraft({ day: itnDraft.day, title: "", description: "", scheduled_time: "09:00" });
+      }
+
       if (trip?.id) {
         const { parent_password, ...rest } = form;
         await api.patch(`/admin/trips/${trip.id}`, rest);
         if (parent_password) {
           await api.post(`/admin/trips/${trip.id}/reset-parent-password`, { password: parent_password });
         }
-        toast.success("Trip updated");
+        for (const it of itemsToPublish) {
+          if (String(it.id).startsWith("tmp-")) {
+            await api.post(`/admin/trips/${trip.id}/itinerary`, {
+              day: it.day,
+              title: it.title,
+              description: it.description || "",
+              scheduled_time: formatTime12h(it.scheduled_time) || "09:00 AM",
+            });
+          }
+        }
+        toast.success("Trip updated and itinerary published");
       } else {
         if (!form.trip_code || !form.parent_password) {
-          toast.error("Trip code and parent password required for parent access"); setSaving(false); return;
+          toast.error("Trip code and parent password required for parent access");
+          setSaving(false);
+          return;
         }
         const { data } = await api.post("/admin/trips", form);
-        // add itinerary items
-        for (const it of itineraryItems) {
+        for (const it of itemsToPublish) {
           await api.post(`/admin/trips/${data.id}/itinerary`, {
-            day: it.day, title: it.title, description: it.description, scheduled_time: it.scheduled_time
+            day: it.day,
+            title: it.title,
+            description: it.description || "",
+            scheduled_time: formatTime12h(it.scheduled_time) || "09:00 AM",
           });
         }
-        toast.success("Trip created");
+        toast.success("Trip and itinerary created successfully!");
       }
       onSaved();
-    } catch (e) { toast.error(formatErr(e)); }
-    finally { setSaving(false); }
+    } catch (e) {
+      toast.error(formatErr(e));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const addItinerary = async () => {
-    if (!itnDraft.title) return;
+    if (!itnDraft.title.trim()) {
+      toast.error("Please enter a title for the itinerary item");
+      return;
+    }
+    const formattedTime = formatTime12h(itnDraft.scheduled_time.trim()) || "09:00 AM";
+    const itemData = {
+      day: itnDraft.day || 1,
+      title: itnDraft.title.trim(),
+      description: itnDraft.description || "",
+      scheduled_time: formattedTime,
+    };
+
     if (trip?.id) {
       try {
-        const { data } = await api.post(`/admin/trips/${trip.id}/itinerary`, itnDraft);
+        const { data } = await api.post(`/admin/trips/${trip.id}/itinerary`, itemData);
         setItineraryItems([...itineraryItems, data]);
-      } catch (e) { toast.error(formatErr(e)); return; }
+        toast.success(`Added Day ${itemData.day} itinerary item`);
+      } catch (e) {
+        toast.error(formatErr(e));
+        return;
+      }
     } else {
-      setItineraryItems([...itineraryItems, { ...itnDraft, id: `tmp-${Date.now()}` }]);
+      setItineraryItems([...itineraryItems, { ...itemData, id: `tmp-${Date.now()}` }]);
+      toast.info(`Added Day ${itemData.day} itinerary item to list`);
     }
-    setItnDraft({ day: itnDraft.day, title: "", description: "", scheduled_time: "" });
+    setItnDraft({ day: itnDraft.day, title: "", description: "", scheduled_time: "09:00" });
   };
 
   const delItinerary = async (id) => {
@@ -233,21 +300,92 @@ function TripEditor({ trip, onSaved, onClose }) {
 
       <div>
         <span className="label-caps flex items-center gap-2"><ClipboardList className="h-4 w-4"/>Itinerary (day-wise)</span>
-        <div className="mt-3 grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-5 gap-2">
-          <Input type="number" placeholder="Day" value={itnDraft.day} onChange={e=>setItnDraft({...itnDraft,day:parseInt(e.target.value||"1")})}/>
-          <Input placeholder="Scheduled (e.g. 09:00)" value={itnDraft.scheduled_time} onChange={e=>setItnDraft({...itnDraft,scheduled_time:e.target.value})}/>
-          <Input className="xs:col-span-2 sm:col-span-2" placeholder="Title" value={itnDraft.title} onChange={e=>setItnDraft({...itnDraft,title:e.target.value})} data-testid="itn-title-input"/>
-          <Button onClick={addItinerary} className="rounded-full xs:col-span-2 sm:col-span-1" data-testid="itn-add"><Plus className="h-4 w-4"/>Add</Button>
-        </div>
-        <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
-          {itineraryItems.sort((a,b)=>a.day-b.day).map(i => (
-            <div key={i.id} className="flex items-center gap-3 p-2 border border-border rounded-md text-sm">
-              <Badge variant="outline">Day {i.day}</Badge>
-              <span className="text-xs text-muted-foreground">{i.scheduled_time}</span>
-              <span className="flex-1 truncate">{i.title}</span>
-              <button onClick={()=>delItinerary(i.id)} className="text-destructive"><Trash2 className="h-3 w-3"/></button>
+        
+        {/* TIME PICKER & ACTIVITY INPUT PANEL */}
+        <div className="mt-3 bg-muted/40 p-3.5 rounded-lg border border-border space-y-3">
+          <div className="text-xs font-semibold text-foreground flex items-center justify-between">
+            <span>Add Schedule Activity</span>
+            <span className="text-[11px] text-muted-foreground">Select time using clock selector or presets</span>
+          </div>
+
+          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-6 gap-2.5 items-end">
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Day No.</Label>
+              <Input type="number" min="1" placeholder="Day" value={itnDraft.day} onChange={e=>setItnDraft({...itnDraft,day:parseInt(e.target.value||"1")})} className="mt-1 text-xs bg-background" />
             </div>
-          ))}
+
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1"><Clock className="h-3 w-3 text-primary" /> Select Time</Label>
+              <Input
+                type="time"
+                value={itnDraft.scheduled_time || "09:00"}
+                onChange={e=>setItnDraft({...itnDraft,scheduled_time:e.target.value})}
+                className="mt-1 text-xs cursor-pointer bg-background"
+                data-testid="itn-time-picker"
+              />
+            </div>
+
+            <div className="xs:col-span-2 sm:col-span-3">
+              <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Activity Title</Label>
+              <Input placeholder="e.g. Reporting at Bus Stand / Trek Launch" value={itnDraft.title} onChange={e=>setItnDraft({...itnDraft,title:e.target.value})} className="mt-1 text-xs bg-background" data-testid="itn-title-input"/>
+            </div>
+
+            <Button onClick={addItinerary} type="button" className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white text-xs h-9" data-testid="itn-add">
+              <Plus className="h-3.5 w-3.5 mr-1"/>Add Item
+            </Button>
+          </div>
+
+          {/* QUICK TIME PRESET BUTTONS */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/40">
+            <span className="text-[10px] text-muted-foreground font-medium mr-1">Quick time presets:</span>
+            {[
+              { label: "6:00 AM", value: "06:00" },
+              { label: "8:00 AM", value: "08:00" },
+              { label: "9:00 AM", value: "09:00" },
+              { label: "10:00 AM", value: "10:00" },
+              { label: "12:00 PM", value: "12:00" },
+              { label: "2:00 PM", value: "14:00" },
+              { label: "4:00 PM", value: "16:00" },
+              { label: "6:00 PM", value: "18:00" },
+              { label: "8:00 PM", value: "20:00" },
+            ].map(preset => (
+              <button
+                key={preset.value}
+                type="button"
+                onClick={() => setItnDraft({ ...itnDraft, scheduled_time: preset.value })}
+                className={`text-[10px] px-2 py-0.5 rounded-full border transition-all ${
+                  itnDraft.scheduled_time === preset.value
+                    ? "bg-primary text-primary-foreground border-primary font-semibold shadow-xs"
+                    : "bg-background text-muted-foreground border-border hover:bg-muted"
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ITINERARY LIST ITEMS */}
+        <div className="mt-3 space-y-2 max-h-60 overflow-y-auto pr-1">
+          {itineraryItems.length === 0 ? (
+            <div className="text-xs text-muted-foreground p-4 text-center border border-dashed rounded-md bg-muted/20">
+              No itinerary items added yet. Use the inputs above to add schedule items.
+            </div>
+          ) : (
+            itineraryItems.sort((a,b)=>a.day-b.day).map(i => (
+              <div key={i.id} className="flex items-center gap-3 p-2.5 border border-border rounded-md text-xs bg-card shadow-xs">
+                <Badge variant="outline" className="font-mono text-[10px]">Day {i.day}</Badge>
+                <span className="text-xs font-medium text-primary flex items-center gap-1 whitespace-nowrap">
+                  <Clock className="h-3 w-3" />
+                  {formatTime12h(i.scheduled_time)}
+                </span>
+                <span className="flex-1 font-semibold text-foreground truncate">{i.title}</span>
+                <button type="button" onClick={()=>delItinerary(i.id)} className="text-destructive hover:bg-destructive/10 p-1 rounded transition-colors" title="Delete item">
+                  <Trash2 className="h-3.5 w-3.5"/>
+                </button>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
