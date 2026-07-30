@@ -52,6 +52,29 @@ function LocationPicker({ label, value, onChange }) {
   );
 }
 
+export function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return 0;
+  const str = timeStr.trim().toLowerCase();
+  let isPm = str.includes("pm");
+  let isAm = str.includes("am");
+  let cleaned = str.replace(/(am|pm)/g, "").trim();
+  const parts = cleaned.split(":");
+  let hours = parseInt(parts[0] || "0", 10);
+  let minutes = parseInt(parts[1] || "0", 10);
+  if (isNaN(hours)) hours = 0;
+  if (isNaN(minutes)) minutes = 0;
+  if (isPm && hours < 12) hours += 12;
+  if (isAm && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+}
+
+export function sortItineraryItems(items) {
+  return [...items].sort((a, b) => {
+    if (a.day !== b.day) return a.day - b.day;
+    return parseTimeToMinutes(a.scheduled_time) - parseTimeToMinutes(b.scheduled_time);
+  });
+}
+
 export function formatTime12h(timeStr) {
   if (!timeStr) return "";
   if (timeStr.includes("AM") || timeStr.includes("PM") || timeStr.includes("am") || timeStr.includes("pm")) {
@@ -372,7 +395,7 @@ function TripEditor({ trip, onSaved, onClose }) {
               No itinerary items added yet. Use the inputs above to add schedule items.
             </div>
           ) : (
-            itineraryItems.sort((a,b)=>a.day-b.day).map(i => (
+            sortItineraryItems(itineraryItems).map(i => (
               <div key={i.id} className="flex items-center gap-3 p-2.5 border border-border rounded-md text-xs bg-card shadow-xs">
                 <Badge variant="outline" className="font-mono text-[10px]">Day {i.day}</Badge>
                 <span className="text-xs font-medium text-primary flex items-center gap-1 whitespace-nowrap">

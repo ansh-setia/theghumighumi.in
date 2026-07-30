@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User } from "lucide-react";
+import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock } from "lucide-react";
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
@@ -28,6 +28,48 @@ const sharingOptions = (trip) => {
   if (s.quad) opts.push({ key: "quad", label: "Quad sharing", amount: s.quad });
   return opts;
 };
+
+function formatTime12h(timeStr) {
+  if (!timeStr) return "";
+  if (timeStr.includes("AM") || timeStr.includes("PM") || timeStr.includes("am") || timeStr.includes("pm")) {
+    return timeStr;
+  }
+  const parts = timeStr.split(":");
+  if (parts.length >= 2) {
+    let hour = parseInt(parts[0], 10);
+    const minute = parts[1].slice(0, 2);
+    if (isNaN(hour)) return timeStr;
+    const ampm = hour >= 12 ? "PM" : "AM";
+    hour = hour % 12;
+    if (hour === 0) hour = 12;
+    const hourStr = hour < 10 ? `0${hour}` : `${hour}`;
+    return `${hourStr}:${minute} ${ampm}`;
+  }
+  return timeStr;
+}
+
+function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return 0;
+  const str = timeStr.trim().toLowerCase();
+  let isPm = str.includes("pm");
+  let isAm = str.includes("am");
+  let cleaned = str.replace(/(am|pm)/g, "").trim();
+  const parts = cleaned.split(":");
+  let hours = parseInt(parts[0] || "0", 10);
+  let minutes = parseInt(parts[1] || "0", 10);
+  if (isNaN(hours)) hours = 0;
+  if (isNaN(minutes)) minutes = 0;
+  if (isPm && hours < 12) hours += 12;
+  if (isAm && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+}
+
+function sortItineraryItems(items) {
+  return [...(items || [])].sort((a, b) => {
+    if (a.day !== b.day) return a.day - b.day;
+    return parseTimeToMinutes(a.scheduled_time) - parseTimeToMinutes(b.scheduled_time);
+  });
+}
 
 const isProfileComplete = (prof) => {
   if (!prof) return false;
@@ -320,15 +362,33 @@ export default function TripDetail() {
               </TabsList>
 
               <TabsContent value="itinerary" className="mt-6 space-y-3">
-                {(trip.activities || []).length === 0 ? (
-                  <div className="text-sm text-muted-foreground">Itinerary is being finalised.</div>
-                ) : (
+                {trip.itinerary && trip.itinerary.length > 0 ? (
+                  sortItineraryItems(trip.itinerary).map((item, i) => (
+                    <div key={item.id || i} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-card border border-border rounded-xl shadow-xs transition-all hover:border-primary/40">
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <Badge variant="outline" className="font-mono text-xs font-semibold px-2.5 py-1">Day {item.day}</Badge>
+                        <span className="text-xs font-semibold text-primary flex items-center gap-1 bg-primary/10 px-2.5 py-1 rounded-full">
+                          <Clock className="h-3.5 w-3.5" />
+                          {formatTime12h(item.scheduled_time)}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-sm sm:text-base font-semibold text-foreground">{item.title}</h4>
+                        {item.description && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.description}</p>}
+                      </div>
+                    </div>
+                  ))
+                ) : (trip.activities || []).length > 0 ? (
                   (trip.activities || []).map((a, i) => (
                     <div key={i} className="flex items-start gap-3 p-4 bg-card border border-border rounded-md shadow-sm">
-                      <Sparkles className="h-4 w-4 text-primary mt-1"/>
+                      <Sparkles className="h-4 w-4 text-primary mt-1 flex-shrink-0"/>
                       <div className="text-sm text-foreground/90">{a}</div>
                     </div>
                   ))
+                ) : (
+                  <div className="text-sm text-muted-foreground p-6 text-center border border-dashed rounded-lg bg-card">
+                    Itinerary is being finalised by expedition leaders.
+                  </div>
                 )}
               </TabsContent>
 

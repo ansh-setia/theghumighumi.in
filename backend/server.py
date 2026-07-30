@@ -1156,8 +1156,10 @@ async def get_trip_public(trip_id: str):
     trip = await db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
     if not trip:
         raise HTTPException(404, "Trip not found")
-    # Attach counts
+    # Attach counts & itinerary items
     trip["enrolled_count"] = await db.students.count_documents({"trip_ids": trip_id})
+    itinerary = await db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).to_list(500)
+    trip["itinerary"] = itinerary
     return trip
 
 @api.post("/admin/trips")
