@@ -442,6 +442,7 @@ export default function TripDetail() {
   const [sharing, setSharing] = useState("single");
   const [paying, setPaying] = useState(false);
   const [enrolledSuccess, setEnrolledSuccess] = useState(false);
+  const [heroImgIdx, setHeroImgIdx] = useState(0);
 
   // Mandatory Profile Completion Modal State
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -671,16 +672,77 @@ export default function TripDetail() {
           </div>
         )}
 
-        {/* HERO */}
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 rounded-2xl overflow-hidden aspect-[16/9] border border-border shadow-sm">
-            <img src={gallery[0]} alt={trip.name} className="h-full w-full object-cover"/>
-          </div>
-          <div className="lg:col-span-4 grid grid-cols-2 gap-3">
-            {gallery.slice(1,5).map((g,i) => (
-              <div key={i} className="rounded-2xl overflow-hidden aspect-square border border-border shadow-sm">
-                <img src={g} className="h-full w-full object-cover" alt={`gallery-${i}`}/>
+        {/* HERO BANNER - FULLY OPTIMIZED FOR ALL DEVICE TYPES */}
+        <div className="mt-4 sm:mt-6 space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+            {/* MAIN FEATURED BANNER */}
+            <div className="lg:col-span-8 rounded-2xl sm:rounded-3xl overflow-hidden aspect-[4/3] xs:aspect-[16/10] sm:aspect-[16/9] lg:aspect-[16/9] border border-border shadow-md relative group bg-muted">
+              <img
+                src={gallery[heroImgIdx] || gallery[0]}
+                alt={trip.name}
+                className="h-full w-full object-cover transition-all duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent pointer-events-none" />
+
+              {/* OVERLAY BADGES & NAV ARROWS */}
+              <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex items-center justify-between z-10 text-white">
+                <Badge className="bg-black/50 backdrop-blur-md border border-white/20 text-white text-xs px-3 py-1 font-sans font-medium">
+                  {trip.destination} Expedition
+                </Badge>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHeroImgIdx(prev => (prev === 0 ? gallery.length - 1 : prev - 1))}
+                    className="h-8 w-8 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-all cursor-pointer"
+                    aria-label="Previous photo"
+                  >
+                    ←
+                  </button>
+                  <span className="text-xs font-semibold bg-black/50 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20">
+                    {heroImgIdx + 1} / {gallery.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHeroImgIdx(prev => (prev === gallery.length - 1 ? 0 : prev + 1))}
+                    className="h-8 w-8 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-md border border-white/20 flex items-center justify-center text-white transition-all cursor-pointer"
+                    aria-label="Next photo"
+                  >
+                    →
+                  </button>
+                </div>
               </div>
+            </div>
+
+            {/* DESKTOP SIDE GALLERY GRID */}
+            <div className="hidden lg:grid lg:col-span-4 grid-cols-2 gap-3">
+              {gallery.slice(0, 4).map((g, i) => (
+                <div
+                  key={i}
+                  onClick={() => setHeroImgIdx(i)}
+                  className={`rounded-2xl overflow-hidden aspect-square border shadow-sm cursor-pointer relative group transition-all duration-300 ${
+                    heroImgIdx === i ? "ring-2 ring-primary border-primary scale-[1.02]" : "border-border hover:opacity-90"
+                  }`}
+                >
+                  <img src={g} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" alt={`gallery-${i}`}/>
+                  <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* MOBILE & TABLET THUMBNAIL STRIP */}
+          <div className="flex lg:hidden items-center gap-2.5 overflow-x-auto scrollbar-none py-1">
+            {gallery.map((g, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setHeroImgIdx(i)}
+                className={`h-16 w-24 sm:h-20 sm:w-28 rounded-xl overflow-hidden flex-shrink-0 border transition-all duration-200 cursor-pointer ${
+                  heroImgIdx === i ? "ring-2 ring-primary border-primary scale-105" : "border-border opacity-70 hover:opacity-100"
+                }`}
+              >
+                <img src={g} alt={`thumb-${i}`} className="h-full w-full object-cover" />
+              </button>
             ))}
           </div>
         </div>

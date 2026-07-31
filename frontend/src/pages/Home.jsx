@@ -104,6 +104,19 @@ export default function Home() {
             </div>
           </div>
 
+          {/* MOBILE TRUST STATS PILLS (FOR VIEWPORTS < 640px) */}
+          <div className="flex sm:hidden flex-wrap items-center justify-center gap-2 relative z-10 pt-2 pb-1">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] text-[#F8F6F2] font-medium shadow-sm">
+              <Star className="h-3 w-3 fill-[#C8A977] text-[#C8A977]" /> 4.7 ★ (100+ Reviews)
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] text-[#F8F6F2] font-medium shadow-sm">
+              <Compass className="h-3 w-3 text-[#C8A977]" /> 50+ Expeditions
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] text-[#F8F6F2] font-medium shadow-sm">
+              <ShieldCheck className="h-3 w-3 text-emerald-300" /> Live GPS & Verified
+            </span>
+          </div>
+
           {/* HERO CONTENT CONTAINER (MOVED UPWARDS & FULLY RESPONSIVE) */}
           <div className="relative z-10 my-auto -translate-y-2 sm:-translate-y-6 md:-translate-y-12 flex flex-col items-center justify-center w-full max-w-4xl mx-auto py-2 sm:py-4">
 
