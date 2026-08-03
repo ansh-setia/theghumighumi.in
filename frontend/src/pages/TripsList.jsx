@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { MapPin, ArrowRight, Clock, Users, Compass, ChevronDown, Check } from "lucide-react";
-import { api, inr } from "@/lib/api";
+import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 
 export default function TripsList() {
@@ -168,14 +168,16 @@ export default function TripsList() {
                 <Link
                   key={t.id}
                   to={`/trips/${t.id}`}
+                  onMouseEnter={() => prefetchTripDetail(t.id)}
                   data-testid={`trip-list-card-${t.id}`}
-                  className="group bg-card border border-border rounded-3xl overflow-hidden flex flex-col hover:-translate-y-1 transition-all duration-300 shadow-[0_8px_32px_rgba(15,47,42,0.03)]"
+                  className="card-lift group bg-card border border-border rounded-3xl overflow-hidden flex flex-col hover:-translate-y-1 transition-all duration-300 shadow-[0_8px_32px_rgba(15,47,42,0.03)]"
                 >
                   {/* Card Image Wrapper */}
                   <div className="aspect-[4/3] relative overflow-hidden">
                     <img
                       src={img}
                       alt={t.name}
+                      loading="lazy"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     {/* Category Label */}

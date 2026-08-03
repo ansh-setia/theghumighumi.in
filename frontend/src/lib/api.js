@@ -35,3 +35,13 @@ export const inr = (n) =>
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(Number(n || 0));
+
+// Memory cache for trip detail prefetching on hover
+const prefetchCache = new Map();
+
+export const prefetchTripDetail = (id) => {
+  if (!id || prefetchCache.has(id)) return;
+  prefetchCache.set(id, true);
+  api.get(`/trips/${id}`).catch(() => prefetchCache.delete(id));
+};
+

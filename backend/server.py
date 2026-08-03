@@ -17,6 +17,7 @@ import jwt as pyjwt
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File
 from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr, ConfigDict
 from emergentintegrations.payments.stripe.checkout import (
@@ -31,11 +32,15 @@ JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_MINUTES = 60 * 24  # 1 day
 STRIPE_API_KEY = os.environ.get('STRIPE_API_KEY', 'sk_test_emergent')
 
-client = AsyncIOMotorClient(MONGO_URL)
+# Motor connection pooling for low-latency DB operations
+client = AsyncIOMotorClient(MONGO_URL, maxPoolSize=50, minPoolSize=10, maxIdleTimeMS=45000)
 db = client[DB_NAME]
 
 app = FastAPI(title="GhumiGhumi API")
 api = APIRouter(prefix="/api")
+
+# Add GZip compression middleware for all JSON payloads > 500 bytes
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ghumighumi")
@@ -1826,6 +1831,24 @@ async def get_photos(trip_id: str, user: dict = Depends(get_current_user)):
 @api.get("/")
 async def root():
     return {"service": "GhumiGhumi API", "status": "ok"}
+
+# ---------- STARTUP INDEX INITIALIZATION ----------
+@app.on_event("startup")
+async def startup_event():
+    try:
+        await db.users.create_index("email")
+        await db.users.create_index("id", unique=True)
+        await db.trips.create_index("id", unique=True)
+        await db.trips.create_index("trip_code")
+        await db.trips.create_index([("start_date", 1), ("status", 1)])
+        await db.payments.create_index([("user_id", 1), ("trip_id", 1)])
+        await db.itinerary.create_index([("trip_id", 1), ("day", 1)])
+        await db.announcements.create_index([("trip_id", 1), ("created_at", -1)])
+        await db.photos.create_index([("trip_id", 1), ("created_at", -1)])
+        await db.student_profiles.create_index("user_id")
+        logger.info("Database indexes successfully initialized.")
+    except Exception as e:
+        logger.warning(f"Index initialization note: {e}")
 
 app.include_router(api)
 

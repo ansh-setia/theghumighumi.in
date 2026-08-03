@@ -4,7 +4,7 @@ import {
   ArrowRight, ArrowUpRight, MapPin, Search, Users, Compass, BookOpen,
   ShieldCheck, Radio, Layers, Check, Star, ChevronRight
 } from "lucide-react";
-import { api, inr } from "@/lib/api";
+import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/Logo";
@@ -63,6 +63,7 @@ export default function Home() {
           <img
             src={HERO_IMG}
             alt="Students trekking through mountains during golden hour"
+            fetchPriority="high"
             className="object-cover w-full h-full absolute inset-0 transition-transform duration-1000 ease-out group-hover:scale-105"
           />
 
@@ -232,13 +233,15 @@ export default function Home() {
             <Link
               key={t.id}
               to={t.id.startsWith("demo") ? "/trips" : `/trips/${t.id}`}
+              onMouseEnter={() => !t.id.startsWith("demo") && prefetchTripDetail(t.id)}
               data-testid={`story-card-${i}`}
-              className="group block"
+              className="group block card-lift"
             >
               <div className="aspect-[16/10] rounded-2xl sm:rounded-3xl overflow-hidden border border-border">
                 <img
                   src={t.images?.[0] || (i === 0 ? STORY_1 : STORY_2)}
                   alt={t.name}
+                  loading="lazy"
                   className="h-full w-full object-cover group-hover:scale-105"
                   style={{ transition: "transform .6s ease" }}
                 />
