@@ -7,6 +7,7 @@ import {
 import { api, inr } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
+import Logo from "@/components/Logo";
 
 const HERO_IMG = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=90";
 const STORY_1 = "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80";
@@ -382,7 +383,8 @@ export default function Home() {
       <footer className="border-t border-border bg-muted">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-sm">
           <div>
-            <div className="font-display text-xl font-bold text-foreground tracking-tight">
+            <div className="font-display text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+              <Logo className="h-7 w-7" />
               Ghumi Ghumi
             </div>
             <p className="mt-3 text-xs text-muted-foreground max-w-xs">Travel curated for students, secured for parents. Redefining the journey.</p>
