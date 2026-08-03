@@ -51,72 +51,107 @@ export default function TopNav() {
       data-testid="top-nav"
       className={`sticky top-0 z-50 transition-all duration-300 backdrop-blur-md border-b border-border/40 ${
         scrolled
-          ? "bg-[#FAF7F2]/95 dark:bg-[#121E16]/95 shadow-xs text-foreground"
-          : "bg-[#FAF7F2]/90 dark:bg-[#121E16]/90 text-foreground"
+          ? "bg-[#FAF7F2]/85 dark:bg-[#121E16]/85 shadow-xs py-2.5 sm:py-3 text-foreground"
+          : "bg-[#FAF7F2]/75 dark:bg-[#121E16]/75 py-3.5 sm:py-4 text-foreground"
       }`}
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 py-3.5 md:py-4 flex items-center justify-between gap-4 md:gap-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 flex items-center justify-between gap-4 md:gap-6">
         
-        {/* BRAND LOGO */}
-        <Link to="/" data-testid="brand-logo" className="flex items-center group shrink-0">
-          <span className="font-serif font-bold text-xl md:text-2xl tracking-tight text-[#0F281E] dark:text-[#F8F6F2] group-hover:text-[#C8A977] transition-colors">
+        {/* BRAND LOGO WITH GLOW ON HOVER */}
+        <Link to="/" data-testid="brand-logo" className="flex items-center group shrink-0 transition-all duration-300">
+          <span className="font-serif font-bold text-xl md:text-2xl tracking-tight text-[#0F281E] dark:text-[#F8F6F2] transition-all duration-300 group-hover:text-[#C8A977] group-hover:drop-shadow-[0_0_12px_rgba(200,169,119,0.45)] dark:group-hover:drop-shadow-[0_0_12px_rgba(245,199,84,0.45)]">
             Ghumi Ghumi
           </span>
         </Link>
 
-        {/* DESKTOP CENTER NAVIGATION LINKS */}
-        <nav className="hidden md:flex items-center gap-6 lg:gap-8 text-sm font-medium">
+        {/* DESKTOP FLOATING PILL NAVIGATION */}
+        <nav className="hidden md:flex items-center gap-1.5 bg-[#1E3A29]/5 dark:bg-white/5 border border-[#1E3A29]/10 dark:border-white/10 rounded-full px-4 py-1.5 backdrop-blur-md shadow-2xs">
           
           <NavLink
             data-testid="nav-trips"
             to="/trips"
             className={({ isActive }) =>
-              isActive
-                ? "text-[#0F281E] dark:text-[#F5C754] font-bold border-b-2 border-[#C8A977] pb-1 transition-all"
-                : "text-foreground/70 dark:text-foreground/80 hover:text-[#0F281E] dark:hover:text-white pb-1 transition-all"
+              `relative px-3.5 py-1 text-sm font-medium transition-all duration-300 group ${
+                isActive
+                  ? "text-[#0F281E] dark:text-[#F5C754] font-bold"
+                  : "text-foreground/75 dark:text-foreground/85 hover:text-[#0F281E] dark:hover:text-white"
+              }`
             }
           >
-            Trips
+            {({ isActive }) => (
+              <>
+                <span>Trips</span>
+                <span
+                  className={`absolute bottom-0 left-3 right-3 h-[2px] bg-[#C8A977] dark:bg-[#F5C754] rounded-full transition-all duration-300 transform origin-center ${
+                    isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-60"
+                  }`}
+                />
+              </>
+            )}
           </NavLink>
 
           <NavLink
             data-testid="nav-parent"
             to="/parent-login"
             className={({ isActive }) =>
-              isActive
-                ? "text-[#0F281E] dark:text-[#F5C754] font-bold border-b-2 border-[#C8A977] pb-1 transition-all"
-                : "text-foreground/70 dark:text-foreground/80 hover:text-[#0F281E] dark:hover:text-white pb-1 transition-all"
+              `relative px-3.5 py-1 text-sm font-medium transition-all duration-300 group ${
+                isActive
+                  ? "text-[#0F281E] dark:text-[#F5C754] font-bold"
+                  : "text-foreground/75 dark:text-foreground/85 hover:text-[#0F281E] dark:hover:text-white"
+              }`
             }
           >
-            For Parents
+            {({ isActive }) => (
+              <>
+                <span>For Parents</span>
+                <span
+                  className={`absolute bottom-0 left-3 right-3 h-[2px] bg-[#C8A977] dark:bg-[#F5C754] rounded-full transition-all duration-300 transform origin-center ${
+                    isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-60"
+                  }`}
+                />
+              </>
+            )}
           </NavLink>
 
           <a
             href="/#how"
             onClick={(e) => scrollToSection(e, "how")}
-            className="text-foreground/70 dark:text-foreground/80 hover:text-[#0F281E] dark:hover:text-white pb-1 transition-all cursor-pointer"
+            className="relative px-3.5 py-1 text-sm font-medium text-foreground/75 dark:text-foreground/85 hover:text-[#0F281E] dark:hover:text-white transition-all duration-300 group cursor-pointer"
           >
-            How It Works
+            <span>How It Works</span>
+            <span className="absolute bottom-0 left-3 right-3 h-[2px] bg-[#C8A977] dark:bg-[#F5C754] rounded-full transition-all duration-300 transform origin-center scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-60" />
           </a>
 
           <a
             href="/#Blogs"
             onClick={(e) => scrollToSection(e, "Blogs")}
-            className="text-foreground/70 dark:text-foreground/80 hover:text-[#0F281E] dark:hover:text-white pb-1 transition-all cursor-pointer"
+            className="relative px-3.5 py-1 text-sm font-medium text-foreground/75 dark:text-foreground/85 hover:text-[#0F281E] dark:hover:text-white transition-all duration-300 group cursor-pointer"
           >
-            Stories
+            <span>Stories</span>
+            <span className="absolute bottom-0 left-3 right-3 h-[2px] bg-[#C8A977] dark:bg-[#F5C754] rounded-full transition-all duration-300 transform origin-center scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-60" />
           </a>
 
           <NavLink
             data-testid="nav-contact"
             to="/contact"
             className={({ isActive }) =>
-              isActive
-                ? "text-[#0F281E] dark:text-[#F5C754] font-bold border-b-2 border-[#C8A977] pb-1 transition-all"
-                : "text-foreground/70 dark:text-foreground/80 hover:text-[#0F281E] dark:hover:text-white pb-1 transition-all"
+              `relative px-3.5 py-1 text-sm font-medium transition-all duration-300 group ${
+                isActive
+                  ? "text-[#0F281E] dark:text-[#F5C754] font-bold"
+                  : "text-foreground/75 dark:text-foreground/85 hover:text-[#0F281E] dark:hover:text-white"
+              }`
             }
           >
-            Contact Us
+            {({ isActive }) => (
+              <>
+                <span>Contact Us</span>
+                <span
+                  className={`absolute bottom-0 left-3 right-3 h-[2px] bg-[#C8A977] dark:bg-[#F5C754] rounded-full transition-all duration-300 transform origin-center ${
+                    isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-60"
+                  }`}
+                />
+              </>
+            )}
           </NavLink>
 
         </nav>
@@ -139,7 +174,7 @@ export default function TopNav() {
                 <button
                   data-testid="nav-[#logout]"
                   onClick={() => { logout(); nav("/"); }}
-                  className="rounded-full bg-[#0F281E] hover:bg-[#162D20] text-white px-5 py-2 text-sm font-semibold shadow-xs transition-all hover:scale-[1.02]"
+                  className="btn-lift rounded-full bg-[#0F281E] hover:bg-[#162D20] text-white px-5 py-2 text-sm font-semibold shadow-xs"
                 >
                   Logout
                 </button>
@@ -157,7 +192,7 @@ export default function TopNav() {
                 <button
                   data-testid="nav-login"
                   onClick={() => nav("/login")}
-                  className="rounded-full bg-[#0F281E] hover:bg-[#162D20] text-white px-5 py-2 text-sm font-semibold shadow-xs transition-all hover:scale-[1.02]"
+                  className="btn-lift rounded-full bg-[#0F281E] hover:bg-[#162D20] text-white px-5 py-2 text-sm font-semibold shadow-xs"
                 >
                   Sign In
                 </button>
