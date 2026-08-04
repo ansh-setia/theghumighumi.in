@@ -19,6 +19,8 @@ const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
   sharing: { double: null, triple: null, quad: null },
   departure_location: null, destination_location: null,
+  departure_data: null, destination_data: null,
+  waypoints: [], route_polyline: "", total_distance: 0, estimated_duration: "",
   checkpoints: [], images: [], inclusions: [], exclusions: [], activities: [],
   hotels: [], travel_details: "", max_students: 30,
   trip_code: "", parent_password: "",
@@ -820,7 +822,7 @@ export default function AdminDashboard() {
                 <DialogTrigger asChild>
                   <Button onClick={()=>{setEditing(null);setEditorOpen(true);}} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors text-xs sm:text-sm" data-testid="admin-create-trip"><Plus className="h-4 w-4 mr-1"/>New trip</Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="max-w-6xl max-h-[92vh] overflow-y-auto">
                   <DialogHeader><DialogTitle className="text-lg sm:text-xl font-semibold text-foreground">{editing ? "Edit trip" : "Publish new trip"}</DialogTitle></DialogHeader>
                   <TripEditor trip={editing} onSaved={()=>{setEditorOpen(false);loadAll();}} onClose={()=>setEditorOpen(false)}/>
                 </DialogContent>
