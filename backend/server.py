@@ -580,6 +580,14 @@ async def single_startup_event():
             "created_at": now_iso(),
         })
 
+    # 5. Automatically backfill slugs for existing trips missing a slug field
+    existing_trips = await db.trips.find({"$or": [{"slug": {"$exists": False}}, {"slug": ""}]}).to_list(500)
+    for trip_doc in existing_trips:
+        if "name" in trip_doc:
+            generated_slug = generate_slug(trip_doc["name"])
+            await db.trips.update_one({"_id": trip_doc["_id"]}, {"$set": {"slug": generated_slug}})
+            logger.info(f"Auto-backfilled slug '{generated_slug}' for trip '{trip_doc['name']}'")
+
     logger.info("GhumiGhumi unified startup initialization complete.")
 
 @app.on_event("shutdown")
@@ -867,17 +875,30 @@ async def get_trip_public(trip_id_or_slug: str):
     if cached:
         return cached
 
-    # Dual lookup: try finding by slug or by UUID id
+    # 1. Direct lookup by slug or id
     trip = await db.trips.find_one(
         {"$or": [{"slug": trip_id_or_slug}, {"id": trip_id_or_slug}]},
         {"_id": 0, "parent_password_hash": 0}
     )
+
+    # 2. Fallback: match computed slug against all trip names (for unmigrated legacy docs)
+    if not trip:
+        all_trips = await db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).to_list(500)
+        for t in all_trips:
+            computed = t.get("slug") or generate_slug(t.get("name", ""))
+            if computed == trip_id_or_slug or t.get("name", "").lower().replace(" ", "-") == trip_id_or_slug.lower():
+                trip = t
+                # Persist slug immediately into database
+                await db.trips.update_one({"id": trip["id"]}, {"$set": {"slug": computed}})
+                break
+
     if not trip:
         raise HTTPException(404, "Trip not found")
 
     real_trip_id = trip["id"]
     if not trip.get("slug"):
         trip["slug"] = generate_slug(trip["name"])
+        await db.trips.update_one({"id": real_trip_id}, {"$set": {"slug": trip["slug"]}})
 
     # Parallelize enrollment count & itinerary fetch using actual trip ID
     enrolled_fut = db.students.count_documents({"trip_ids": real_trip_id})
