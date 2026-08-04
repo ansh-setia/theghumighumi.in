@@ -343,6 +343,186 @@ const isProfileComplete = (prof) => {
   );
 };
 
+function BoutiqueReservationPanel({
+  trip,
+  chosen,
+  opts,
+  sharing,
+  setSharing,
+  paying,
+  enrolledSuccess,
+  startCheckout,
+  user,
+  days,
+  isMobile = false
+}) {
+  const maxSeats = trip.max_students || 30;
+  const enrolled = trip.enrolled_count || 0;
+  const seatsLeft = Math.max(1, maxSeats - enrolled);
+
+  return (
+    <div
+      className="bg-[#FAF8F5] dark:bg-card border border-border/60 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 transition-all duration-300"
+      data-testid={isMobile ? "booking-panel-mobile" : "booking-panel-desktop"}
+    >
+      {/* 1. HEADER & HERO PRICE */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">BOOK YOUR SEAT</span>
+          
+          {/* AVAILABILITY / SEATS REMAINING URGENCY */}
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>{seatsLeft} Seats Left</span>
+          </div>
+        </div>
+
+        <div className="pt-1">
+          <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Starting From</div>
+          <div className="flex items-baseline gap-3 flex-wrap">
+            {/* HERO PRICE 48-56px */}
+            <span className="font-display text-4xl sm:text-5xl font-extrabold text-foreground font-mono tracking-tight transition-all duration-300">
+              {inr(chosen?.amount)}
+            </span>
+
+            {chosen?.isEarlyBird && (
+              <div className="flex items-center gap-2">
+                <span className="text-sm sm:text-base text-muted-foreground line-through font-mono">
+                  {inr(chosen.basePrice)}
+                </span>
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                  Save {chosen.discountPercent}%
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">per person</div>
+        </div>
+
+        {/* 2. TINY TRIP SUMMARY UNDER PRICE */}
+        <div className="pt-3 flex flex-wrap items-center gap-y-1.5 gap-x-3 text-xs text-muted-foreground/90 font-medium">
+          <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> {days} Day Expedition</span>
+          <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Meals Included</span>
+          <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Verified Guide</span>
+        </div>
+      </div>
+
+      {/* 3. ONE ELEGANT STRIP & TYPOGRAPHY COUNTDOWN */}
+      {chosen?.isEarlyBird && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-1.5">
+          <div className="text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-center justify-between">
+            <span>Early Bird Offer • Save {inr(chosen.discountAmount)} ({chosen.discountPercent}%)</span>
+          </div>
+          {trip.offer_end && (
+            <EarlyBirdCountdown offerEnd={trip.offer_end} variant="sentence" className="text-xs text-muted-foreground" />
+          )}
+        </div>
+      )}
+
+      {/* 4. CHOOSE SHARING (CLEAN SELECTABLE ROWS) */}
+      <div className="space-y-2.5">
+        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Choose Sharing</div>
+        <div className="space-y-2">
+          {opts.map((o) => {
+            const isSelected = sharing === o.key;
+            return (
+              <button
+                key={o.key}
+                type="button"
+                data-testid={`${isMobile ? "sharing-mobile-" : "sharing-"}${o.key}`}
+                onClick={() => setSharing(o.key)}
+                className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-200 flex items-center justify-between cursor-pointer ${
+                  isSelected
+                    ? "bg-[hsl(150_25%_18%)] text-white border-[hsl(150_25%_18%)] shadow-sm"
+                    : "bg-card/70 hover:bg-card text-foreground border-border/70 hover:border-border"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`h-4 w-4 rounded-full border flex items-center justify-center transition-colors ${
+                    isSelected ? "border-white bg-white/20" : "border-muted-foreground/60"
+                  }`}>
+                    {isSelected && <span className="h-2 w-2 rounded-full bg-white" />}
+                  </div>
+                  <span className="text-xs sm:text-sm font-semibold">{o.label}</span>
+                </div>
+
+                <div className="flex items-baseline gap-1.5 font-mono text-xs sm:text-sm font-bold">
+                  {o.isEarlyBird && (
+                    <span className={`text-[11px] line-through font-normal ${isSelected ? "text-white/70" : "text-muted-foreground"}`}>
+                      {inr(o.basePrice)}
+                    </span>
+                  )}
+                  <span>{inr(o.amount)}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 5. CTA BUTTON & TRUST STRIP */}
+      <div className="space-y-3 pt-1">
+        <Button
+          data-testid={isMobile ? "book-now-btn-mobile" : "book-now-btn"}
+          disabled={paying || trip.status === "completed" || enrolledSuccess}
+          onClick={startCheckout}
+          size="lg"
+          className="w-full rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-sm transition-all shadow-md hover:-translate-y-0.5 cursor-pointer"
+        >
+          {paying ? "Reserving Seat…" : enrolledSuccess ? "Seat Reserved!" : trip.status === "completed" ? "Trip Completed" : "Reserve Your Seat"}
+          <Route className="h-4 w-4 ml-1.5" />
+        </Button>
+
+        <div className="text-center text-[11px] text-muted-foreground font-medium">
+          Instant Confirmation • Email & WhatsApp Updates
+        </div>
+
+        {/* TRUST STRIP BELOW CTA */}
+        <div className="pt-3 border-t border-border/50 space-y-1.5 text-xs text-muted-foreground/90">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+            <span>Verified Student Expedition</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+            <span>Secure Instant Reservation</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+            <span>Free Cancellation & 24/7 Support</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 6. WHATSAPP & SUPPORT ROW */}
+      <div className="pt-4 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">Questions?</span>
+        <a
+          href="https://wa.me/919149151900"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+        >
+          <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          WhatsApp Trip Expert →
+        </a>
+      </div>
+
+      {/* USER ACCOUNT NOTICE */}
+      {!user && (
+        <p className="text-[11px] text-muted-foreground text-center pt-1">
+          <Link to="/register" className="text-primary font-semibold hover:underline">Create a student account</Link> to reserve your seat.
+        </p>
+      )}
+      {user && user.role !== "student" && (
+        <p className="text-[11px] text-destructive text-center pt-1" data-testid="wrong-role-notice">
+          Signed in as <b>{user.role.replace("_", " ")}</b>. Only student accounts can book. Log out and <Link to="/register" className="text-primary font-semibold hover:underline">register as a student</Link>.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function TripDetail() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -722,110 +902,21 @@ export default function TripDetail() {
             </div>
             <p className="mt-6 text-base leading-relaxed text-foreground/90">{trip.description}</p>
 
-            {/* MOBILE ONLY BOOK & ENROLL PANEL (DISPLAYED FIRST BEFORE ITINERARY ON MOBILE) */}
+            {/* MOBILE ONLY BOOKING PANEL (DISPLAYED FIRST BEFORE ITINERARY ON MOBILE) */}
             <div className="block lg:hidden mt-8">
-              <div className="bg-card border border-border rounded-xl p-5 shadow-xs space-y-4">
-                <div>
-                  <span className="label-caps text-muted-foreground">Book your seat</span>
-                  
-                  {/* EARLY BIRD BADGE & LIVE COUNTDOWN */}
-                  {chosen?.isEarlyBird && (
-                    <div className="mt-2 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge className="bg-[hsl(150_25%_18%)] text-white text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full">
-                          EARLY BIRD
-                        </Badge>
-                        <Badge variant="outline" className="text-[10px] font-semibold text-emerald-600 border-emerald-500/30">
-                          Save {inr(chosen.discountAmount)} ({chosen.discountPercent}% OFF)
-                        </Badge>
-                      </div>
-                      <EarlyBirdCountdown offerEnd={trip.offer_end} />
-                    </div>
-                  )}
-
-                  <div className="flex items-baseline gap-2.5 mt-2">
-                    {chosen?.isEarlyBird ? (
-                      <>
-                        <span className="text-sm text-muted-foreground line-through font-mono">
-                          {inr(chosen.basePrice)}
-                        </span>
-                        <span className="stat-num text-3xl font-extrabold text-foreground font-mono">
-                          {inr(chosen.amount)}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="stat-num text-3xl font-extrabold text-foreground font-mono">
-                        {inr(chosen?.amount)}
-                      </span>
-                    )}
-                    <span className="text-xs text-muted-foreground">per person</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <span className="label-caps text-[10px] text-muted-foreground">Sharing option</span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {opts.map(o => (
-                      <button
-                        key={o.key}
-                        data-testid={`sharing-mobile-${o.key}`}
-                        onClick={() => setSharing(o.key)}
-                        className={`rounded-lg border p-3 text-left text-xs transition-all duration-200 ${sharing===o.key?"border-primary bg-primary/10 text-foreground font-semibold shadow-2xs":"border-border bg-card text-foreground hover:border-[hsl(150_25%_18%)]"}`}
-                      >
-                        <div className="font-semibold text-foreground">{o.label}</div>
-                        <div className="mt-1 flex items-center gap-1.5">
-                          {o.isEarlyBird ? (
-                            <>
-                              <span className="text-[10px] text-muted-foreground line-through">{inr(o.basePrice)}</span>
-                              <span className="font-bold text-foreground font-mono text-xs">{inr(o.amount)}</span>
-                            </>
-                          ) : (
-                            <span className="text-muted-foreground font-mono">{inr(o.amount)}</span>
-                          )}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <Button
-                  data-testid="book-now-btn-mobile"
-                  disabled={paying || trip.status === "completed" || enrolledSuccess}
-                  onClick={startCheckout}
-                  size="lg"
-                  className="w-full mt-4 rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors"
-                >
-                  {paying ? "Enrolling…" : enrolledSuccess ? "Enrolled Successfully!" : trip.status === "completed" ? "Trip Completed" : "Book & Enroll"}
-                  <Route className="h-4 w-4 ml-2"/>
-                </Button>
-
-                {/* Direct Contact & WhatsApp Notice */}
-                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-950 dark:text-emerald-200 space-y-1.5">
-                  <div className="font-medium leading-tight text-[11px]">
-                    📞 Once you book & enroll, <strong>you will be contacted shortly</strong> by our team.
-                  </div>
-                  <a
-                    href="https://wa.me/919149151900"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:underline text-xs"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Connect on WhatsApp: +91 9149151900
-                  </a>
-                </div>
-
-                {!user && (
-                  <p className="text-[11px] text-muted-foreground mt-2">
-                    <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">Create a student account</Link> to book.
-                  </p>
-                )}
-                {user && user.role !== "student" && (
-                  <p className="text-[11px] text-destructive mt-2">
-                    Signed in as <b>{user.role.replace("_"," ")}</b>. Only student accounts can book. Log out and <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">register as a student</Link>.
-                  </p>
-                )}
-              </div>
+              <BoutiqueReservationPanel
+                trip={trip}
+                chosen={chosen}
+                opts={opts}
+                sharing={sharing}
+                setSharing={setSharing}
+                paying={paying}
+                enrolledSuccess={enrolledSuccess}
+                startCheckout={startCheckout}
+                user={user}
+                days={days}
+                isMobile={true}
+              />
             </div>
 
             {/* TABS */}
@@ -890,109 +981,22 @@ export default function TripDetail() {
             </Tabs>
           </div>
 
-          {/* DESKTOP SIDEBAR BOOKING PANEL */}
+          {/* DESKTOP STICKY SIDEBAR BOOKING PANEL */}
           <aside className="hidden lg:block lg:col-span-4">
-            <div className="bg-card border border-border rounded-xl p-6 sticky top-24 shadow-sm space-y-4">
-              <div>
-                <span className="label-caps text-muted-foreground">Book your seat</span>
-                
-                {/* EARLY BIRD BADGE & LIVE COUNTDOWN */}
-                {chosen?.isEarlyBird && (
-                  <div className="mt-2 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge className="bg-[hsl(150_25%_18%)] text-white text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full">
-                        EARLY BIRD
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px] font-semibold text-emerald-600 border-emerald-500/30">
-                        Save {inr(chosen.discountAmount)} ({chosen.discountPercent}% OFF)
-                      </Badge>
-                    </div>
-                    <EarlyBirdCountdown offerEnd={trip.offer_end} />
-                  </div>
-                )}
-
-                <div className="flex items-baseline gap-2.5 mt-2">
-                  {chosen?.isEarlyBird ? (
-                    <>
-                      <span className="text-sm text-muted-foreground line-through font-mono">
-                        {inr(chosen.basePrice)}
-                      </span>
-                      <span className="stat-num text-3xl sm:text-4xl font-extrabold text-foreground font-mono">
-                        {inr(chosen.amount)}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="stat-num text-3xl sm:text-4xl font-extrabold text-foreground font-mono">
-                      {inr(chosen?.amount)}
-                    </span>
-                  )}
-                  <span className="text-xs text-muted-foreground">per person</span>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <span className="label-caps text-[10px] text-muted-foreground">Sharing option</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {opts.map(o => (
-                    <button
-                      key={o.key}
-                      data-testid={`sharing-${o.key}`}
-                      onClick={() => setSharing(o.key)}
-                      className={`rounded-lg border p-3 text-left text-xs transition-all duration-200 ${sharing===o.key?"border-primary bg-primary/10 text-foreground font-semibold shadow-2xs":"border-border bg-card text-foreground hover:border-[hsl(150_25%_18%)]"}`}
-                    >
-                      <div className="font-semibold text-foreground">{o.label}</div>
-                      <div className="mt-1 flex items-center gap-1.5">
-                        {o.isEarlyBird ? (
-                          <>
-                            <span className="text-[10px] text-muted-foreground line-through">{inr(o.basePrice)}</span>
-                            <span className="font-bold text-foreground font-mono text-xs">{inr(o.amount)}</span>
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground font-mono">{inr(o.amount)}</span>
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <Button
-                data-testid="book-now-btn"
-                disabled={paying || trip.status === "completed" || enrolledSuccess}
-                onClick={startCheckout}
-                size="lg"
-                className="w-full mt-5 rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors"
-              >
-                {paying ? "Enrolling…" : enrolledSuccess ? "Enrolled Successfully!" : trip.status === "completed" ? "Trip Completed" : "Book & Enroll"}
-                <Route className="h-4 w-4 ml-2"/>
-              </Button>
-
-              {/* Direct Contact & WhatsApp Notice */}
-              <div className="mt-4 p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-950 dark:text-emerald-200 space-y-2">
-                <div className="font-medium leading-tight">
-                  📞 Once you book & enroll, <strong>you will be contacted shortly</strong> by our team.
-                </div>
-                <a
-                  href="https://wa.me/919149151900"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
-                >
-                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Connect on WhatsApp: +91 9149151900
-                </a>
-              </div>
-
-              {!user && (
-                <p className="text-[11px] text-muted-foreground mt-3">
-                  <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">Create a student account</Link> to book.
-                </p>
-              )}
-              {user && user.role !== "student" && (
-                <p className="text-[11px] text-destructive mt-2" data-testid="wrong-role-notice">
-                  Signed in as <b>{user.role.replace("_"," ")}</b>. Only student accounts can book. Log out and <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">register as a student</Link>.
-                </p>
-              )}
+            <div className="sticky top-24">
+              <BoutiqueReservationPanel
+                trip={trip}
+                chosen={chosen}
+                opts={opts}
+                sharing={sharing}
+                setSharing={setSharing}
+                paying={paying}
+                enrolledSuccess={enrolledSuccess}
+                startCheckout={startCheckout}
+                user={user}
+                days={days}
+                isMobile={false}
+              />
             </div>
           </aside>
         </div>
