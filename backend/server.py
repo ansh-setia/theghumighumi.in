@@ -1614,10 +1614,12 @@ async def stripe_webhook(request: Request):
         raise HTTPException(400, "Webhook processing failed")
     return {"ok": True}
 
-# ---------- ROOT & CORSMIDDLEWARE ----------
+# ---------- ROOT & HEALTHCHECK ENDPOINTS ----------
+@app.get("/")
+@app.head("/")
 @api.get("/")
-async def root():
-    return {"service": "GhumiGhumi API", "status": "ok"}
+async def app_root_healthcheck():
+    return {"service": "GhumiGhumi API", "status": "ok", "uptime": "healthy"}
 
 app.include_router(api)
 

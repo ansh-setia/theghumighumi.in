@@ -27,7 +27,7 @@ async def init_indexes():
         logger.warning("MongoDB db instance not available for index initialization.")
         return
     try:
-        await db.users.create_index("email")
+        await db.users.create_index("email", unique=True)
         await db.users.create_index("id", unique=True)
         await db.trips.create_index("id", unique=True)
         await db.trips.create_index("slug", sparse=True)
