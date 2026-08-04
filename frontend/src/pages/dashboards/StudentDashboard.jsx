@@ -47,19 +47,42 @@ export default function StudentDashboard() {
   const [itinerary, setItinerary] = useState([]);
   const [attendance, setAttendance] = useState([]);
 
+  const [loading, setLoading] = useState(true);
+
   const load = async () => {
-    const [t, p] = await Promise.all([api.get("/me/trips"), api.get("/me/student-profile")]);
-    setTrips(t.data); setProfile(p.data);
-    if (t.data[0]) {
-      setPhotoTripId(t.data[0].id);
-      const [af, itn, att] = await Promise.all([
-        api.get(`/announcements/${t.data[0].id}`).catch(()=>({data:[]})),
-        api.get(`/trips/${t.data[0].id}/full`).catch(()=>({data:{itinerary:[]}})),
-        api.get(`/attendance/${t.data[0].id}`).catch(()=>({data:[]})),
+    setLoading(true);
+    try {
+      const [tRes, pRes] = await Promise.all([
+        api.get("/me/trips").catch(() => ({ data: [] })),
+        api.get("/me/student-profile").catch(() => ({ data: { full_name: user?.full_name || "" } }))
       ]);
-      setAnn(af.data); setItinerary(itn.data.itinerary || []); setAttendance(att.data);
+
+      const tripsData = Array.isArray(tRes.data) ? tRes.data : [];
+      const profileData = pRes.data || { full_name: user?.full_name || "" };
+
+      setTrips(tripsData);
+      setProfile(profileData);
+
+      if (tripsData[0]) {
+        setPhotoTripId(tripsData[0].id);
+        const [af, itn, att] = await Promise.all([
+          api.get(`/announcements/${tripsData[0].id}`).catch(()=>({data:[]})),
+          api.get(`/trips/${tripsData[0].id}/full`).catch(()=>({data:{itinerary:[]}})),
+          api.get(`/attendance/${tripsData[0].id}`).catch(()=>({data:[]})),
+        ]);
+        setAnn(af.data || []);
+        setItinerary(itn.data?.itinerary || []);
+        setAttendance(att.data || []);
+      }
+    } catch (err) {
+      toast.error(formatErr(err));
+      setProfile({ full_name: user?.full_name || "" });
+      setTrips([]);
+    } finally {
+      setLoading(false);
     }
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
 
   const saveProfile = async (e) => {
@@ -87,7 +110,7 @@ export default function StudentDashboard() {
     } catch(e){ toast.error(formatErr(e)); }
   };
 
-  if (!profile) return <div className="p-10 text-center text-muted-foreground">Loading…</div>;
+  if (loading || !profile) return <div className="p-10 text-center text-muted-foreground animate-pulse font-medium">Loading student workspace…</div>;
 
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-6 sm:py-10">

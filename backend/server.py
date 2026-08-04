@@ -1383,6 +1383,23 @@ async def update_student_profile(body: dict, user: dict = Depends(require_roles(
     prof = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
     return prof
 
+@api.get("/me/trips")
+async def get_my_trips(user: dict = Depends(require_roles("student"))):
+    student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
+    trip_ids = list(student.get("trip_ids", [])) if student else []
+
+    # Include any trips enrolled via payments
+    payments = await db.payments.find({"user_id": user["id"], "status": "paid"}, {"_id": 0}).to_list(100)
+    for p in payments:
+        if p.get("trip_id") and p["trip_id"] not in trip_ids:
+            trip_ids.append(p["trip_id"])
+
+    if not trip_ids:
+        return []
+
+    trips = await db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "parent_password_hash": 0}).to_list(100)
+    return trips
+
 @api.get("/student/dashboard")
 async def get_student_dashboard(user: dict = Depends(require_roles("student"))):
     # Execute profile, enrollments, and upcoming trips concurrently
