@@ -14,10 +14,15 @@ import { Plus, Trash2, Edit, MapPin, Image as ImageIcon, Calendar, Users, Clipbo
 import MapView from "@/components/MapView";
 import PlacesAutocomplete from "@/components/PlacesAutocomplete";
 import RoutePlanner from "@/components/RoutePlanner";
+import EarlyBirdAdminSection from "@/components/EarlyBirdAdminSection";
 
 const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
   sharing: { double: null, triple: null, quad: null },
+  early_bird_enabled: false,
+  early_bird_price: null,
+  early_bird_sharing: { double: null, triple: null, quad: null },
+  offer_start: "", offer_end: "",
   departure_location: null, destination_location: null,
   departure_data: null, destination_data: null,
   waypoints: [], route_polyline: "", total_distance: 0, estimated_duration: "",
@@ -304,6 +309,8 @@ function TripEditor({ trip, onSaved, onClose }) {
           <div><Label>Quad sharing</Label><Input type="number" value={form.sharing?.quad||""} onChange={e=>patch("sharing",{...form.sharing,quad: e.target.value ? parseFloat(e.target.value) : null})} data-testid="tf-quad"/></div>
         </div>
       </div>
+
+      <EarlyBirdAdminSection form={form} patch={patch} />
 
       <div>
         <span className="label-caps flex items-center gap-2"><ImageIcon className="h-4 w-4"/>Trip images (base64)</span>

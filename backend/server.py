@@ -442,6 +442,11 @@ class TripCreate(BaseModel):
     description: str
     price: float
     sharing: TripSharing = TripSharing()
+    early_bird_enabled: Optional[bool] = False
+    early_bird_price: Optional[float] = None
+    early_bird_sharing: Optional[TripSharing] = TripSharing()
+    offer_start: Optional[str] = ""
+    offer_end: Optional[str] = ""
     departure_location: Optional[LocationPoint] = None
     destination_location: Optional[LocationPoint] = None
     checkpoints: List[LocationPoint] = []
@@ -470,6 +475,11 @@ class TripUpdate(BaseModel):
     description: Optional[str] = None
     price: Optional[float] = None
     sharing: Optional[TripSharing] = None
+    early_bird_enabled: Optional[bool] = None
+    early_bird_price: Optional[float] = None
+    early_bird_sharing: Optional[TripSharing] = None
+    offer_start: Optional[str] = None
+    offer_end: Optional[str] = None
     departure_location: Optional[LocationPoint] = None
     destination_location: Optional[LocationPoint] = None
     checkpoints: Optional[List[LocationPoint]] = None
@@ -970,6 +980,11 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
         "description": req.description,
         "price": req.price,
         "sharing": req.sharing.model_dump(),
+        "early_bird_enabled": bool(req.early_bird_enabled),
+        "early_bird_price": req.early_bird_price,
+        "early_bird_sharing": req.early_bird_sharing.model_dump() if req.early_bird_sharing else {},
+        "offer_start": req.offer_start or "",
+        "offer_end": req.offer_end or "",
         "departure_location": req.departure_location.model_dump() if req.departure_location else None,
         "destination_location": req.destination_location.model_dump() if req.destination_location else None,
         "checkpoints": [c.model_dump() for c in req.checkpoints],
@@ -1011,6 +1026,8 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
 
     if "sharing" in data and data["sharing"] is not None:
         data["sharing"] = req.sharing.model_dump(exclude_unset=True)
+    if "early_bird_sharing" in data and data["early_bird_sharing"] is not None:
+        data["early_bird_sharing"] = req.early_bird_sharing.model_dump(exclude_unset=True)
 
     if "departure_data" in data and data["departure_data"] is not None:
         data["departure_data"] = req.departure_data.model_dump()
@@ -1401,6 +1418,49 @@ def is_student_profile_complete(prof: dict) -> bool:
         return False
     return True
 
+def is_early_bird_active(trip: dict) -> bool:
+    if not trip.get("early_bird_enabled"):
+        return False
+    now = datetime.now(timezone.utc)
+    start_str = trip.get("offer_start")
+    end_str = trip.get("offer_end")
+
+    if start_str:
+        try:
+            start_dt = datetime.fromisoformat(start_str.replace("Z", "+00:00"))
+            if now < start_dt:
+                return False
+        except Exception:
+            pass
+
+    if end_str:
+        try:
+            end_dt = datetime.fromisoformat(end_str.replace("Z", "+00:00"))
+            if now > end_dt:
+                return False
+        except Exception:
+            pass
+
+    return True
+
+def get_effective_price(trip: dict, sharing_type: str = "single") -> float:
+    base_price = float(trip.get("price", 0))
+    sh = trip.get("sharing") or {}
+    if sharing_type in sh and sh[sharing_type] is not None:
+        base_price = float(sh[sharing_type])
+
+    if is_early_bird_active(trip):
+        eb_price = trip.get("early_bird_price")
+        eb_sh = trip.get("early_bird_sharing") or {}
+        if sharing_type == "single" and eb_price is not None:
+            return float(eb_price)
+        elif sharing_type in eb_sh and eb_sh[sharing_type] is not None:
+            return float(eb_sh[sharing_type])
+        elif eb_price is not None and sharing_type == "single":
+            return float(eb_price)
+
+    return base_price
+
 @api.post("/payments/checkout")
 async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles("student"))):
     prof = await db.students.find_one({"user_id": user["id"]})
@@ -1411,10 +1471,7 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     if not trip:
         raise HTTPException(404, "Trip not found")
 
-    amount = trip["price"]
-    sh = trip.get("sharing", {})
-    if req.sharing_type in sh and sh[req.sharing_type]:
-        amount = sh[req.sharing_type]
+    amount = get_effective_price(trip, req.sharing_type)
 
     origin = req.origin_url.rstrip("/")
     success_url = f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}&trip_id={req.trip_id}"

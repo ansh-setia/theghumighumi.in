@@ -12,6 +12,8 @@ import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCi
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
+import { getPricingDetails } from "@/lib/earlyBird";
+import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
 
 const GALLERY_FALLBACK = [
   "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg",
@@ -30,12 +32,28 @@ const FEATURED_IMAGES = [
 ];
 
 const sharingOptions = (trip) => {
-  const s = trip.sharing || {};
-  const opts = [{ key: "single", label: "Single (per head)", amount: trip.price }];
-  if (s.double) opts.push({ key: "double", label: "Double sharing", amount: s.double });
-  if (s.triple) opts.push({ key: "triple", label: "Triple sharing", amount: s.triple });
-  if (s.quad) opts.push({ key: "quad", label: "Quad sharing", amount: s.quad });
-  return opts;
+  if (!trip) return [];
+  const keys = [
+    { key: "single", label: "Single (per head)" },
+    { key: "double", label: "Double sharing" },
+    { key: "triple", label: "Triple sharing" },
+    { key: "quad", label: "Quad sharing" },
+  ];
+
+  return keys
+    .filter(k => k.key === "single" || (trip.sharing && trip.sharing[k.key]))
+    .map(k => {
+      const details = getPricingDetails(trip, k.key);
+      return {
+        key: k.key,
+        label: k.label,
+        amount: details.effectivePrice,
+        basePrice: details.basePrice,
+        isEarlyBird: details.isEarlyBird,
+        discountAmount: details.discountAmount,
+        discountPercent: details.discountPercent,
+      };
+    });
 };
 
 function formatTime12h(timeStr) {
@@ -768,23 +786,65 @@ export default function TripDetail() {
 
           {/* BOOKING SIDE PANEL */}
           <aside className="lg:col-span-4">
-            <div className="bg-card border border-border rounded-md p-6 sticky top-24 shadow-sm">
-              <span className="label-caps text-muted-foreground">Book your seat</span>
-              <div className="mt-3 stat-num text-4xl font-semibold text-foreground">{inr(chosen?.amount)}</div>
-              <div className="text-xs text-muted-foreground mt-1">per person · {chosen?.label}</div>
+            <div className="bg-card border border-border rounded-xl p-6 sticky top-24 shadow-sm space-y-4">
+              <div>
+                <span className="label-caps text-muted-foreground">Book your seat</span>
+                
+                {/* EARLY BIRD BADGE & LIVE COUNTDOWN */}
+                {chosen?.isEarlyBird && (
+                  <div className="mt-2 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className="bg-[hsl(150_25%_18%)] text-white text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full">
+                        EARLY BIRD
+                      </Badge>
+                      <Badge variant="outline" className="text-[10px] font-semibold text-emerald-600 border-emerald-500/30">
+                        Save {inr(chosen.discountAmount)} ({chosen.discountPercent}% OFF)
+                      </Badge>
+                    </div>
+                    <EarlyBirdCountdown offerEnd={trip.offer_end} />
+                  </div>
+                )}
 
-              <div className="mt-5 space-y-2">
-                <span className="label-caps text-10px text-muted-foreground">Sharing option</span>
+                <div className="flex items-baseline gap-2.5 mt-2">
+                  {chosen?.isEarlyBird ? (
+                    <>
+                      <span className="text-sm text-muted-foreground line-through font-mono">
+                        {inr(chosen.basePrice)}
+                      </span>
+                      <span className="stat-num text-3xl sm:text-4xl font-extrabold text-foreground font-mono">
+                        {inr(chosen.amount)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="stat-num text-3xl sm:text-4xl font-extrabold text-foreground font-mono">
+                      {inr(chosen?.amount)}
+                    </span>
+                  )}
+                  <span className="text-xs text-muted-foreground">per person</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="label-caps text-[10px] text-muted-foreground">Sharing option</span>
                 <div className="grid grid-cols-2 gap-2">
                   {opts.map(o => (
                     <button
                       key={o.key}
                       data-testid={`sharing-${o.key}`}
                       onClick={() => setSharing(o.key)}
-                      className={`rounded-md border p-3 text-left text-xs transition-all duration-200 ${sharing===o.key?"border-primary bg-primary/10 text-foreground hover:bg-primary/15":"border-border bg-card text-foreground hover:border-[hsl(150_25%_18%)] dark:hover:border-[hsl(150_25%_25%)]"}`}
+                      className={`rounded-lg border p-3 text-left text-xs transition-all duration-200 ${sharing===o.key?"border-primary bg-primary/10 text-foreground font-semibold shadow-2xs":"border-border bg-card text-foreground hover:border-[hsl(150_25%_18%)]"}`}
                     >
                       <div className="font-semibold text-foreground">{o.label}</div>
-                      <div className="text-muted-foreground mt-1">{inr(o.amount)}</div>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        {o.isEarlyBird ? (
+                          <>
+                            <span className="text-[10px] text-muted-foreground line-through">{inr(o.basePrice)}</span>
+                            <span className="font-bold text-foreground font-mono text-xs">{inr(o.amount)}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground font-mono">{inr(o.amount)}</span>
+                        )}
+                      </div>
                     </button>
                   ))}
                 </div>

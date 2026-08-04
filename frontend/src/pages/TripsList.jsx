@@ -4,6 +4,8 @@ import { MapPin, ArrowRight, Clock, Users, Compass, ChevronDown, Check } from "l
 import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 
+import { isEarlyBirdActive, getPricingDetails } from "@/lib/earlyBird";
+
 export default function TripsList() {
   const [trips, setTrips] = useState([]);
   const [q, setQ] = useState("");
@@ -209,11 +211,24 @@ export default function TripsList() {
                     </div>
 
                     {/* Price and Dates */}
-                    <div className="mb-6">
-                      <div className="text-lg font-bold text-foreground">
-                        From {inr(t.price)}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
+                    <div className="mb-6 space-y-1">
+                      {isEarlyBirdActive(t) ? (
+                        <div className="flex flex-col">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground font-semibold">From</span>
+                            <span className="text-xs text-muted-foreground line-through font-mono">{inr(t.price)}</span>
+                            <span className="text-[10px] font-bold text-white bg-[hsl(150_25%_18%)] px-2 py-0.5 rounded-full uppercase tracking-wider">Early Bird</span>
+                          </div>
+                          <div className="text-xl font-extrabold text-foreground font-mono">
+                            {inr(getPricingDetails(t).effectivePrice)}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-lg font-bold text-foreground">
+                          From {inr(t.price)}
+                        </div>
+                      )}
+                      <div className="text-xs text-muted-foreground">
                         {start.toLocaleDateString("en-IN", { month: "short", day: "numeric" })} - {end.toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
                       </div>
                     </div>
