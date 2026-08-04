@@ -443,13 +443,19 @@ export default function AdminDashboard() {
 
   const loadAll = async () => {
     const [s, t, st, tl, al, en] = await Promise.all([
-      api.get("/admin/stats"), api.get("/trips"),
-      api.get("/admin/students"), api.get("/admin/trek-leaders"),
-      api.get("/admin/emergency-alerts"),
+      api.get("/admin/stats").catch(() => ({ data: {} })),
+      api.get("/trips").catch(() => ({ data: [] })),
+      api.get("/admin/students").catch(() => ({ data: [] })),
+      api.get("/admin/trek-leaders").catch(() => ({ data: [] })),
+      api.get("/admin/emergency-alerts").catch(() => ({ data: [] })),
       api.get("/admin/enrollments").catch(() => ({ data: [] })),
     ]);
-    setStats(s.data); setTrips(t.data); setStudents(st.data); setLeaders(tl.data); setAlerts(al.data);
-    setEnrollments(en.data || []);
+    setStats(s.data || {});
+    setTrips(Array.isArray(t.data) ? t.data : []);
+    setStudents(Array.isArray(st.data) ? st.data : []);
+    setLeaders(Array.isArray(tl.data) ? tl.data : []);
+    setAlerts(Array.isArray(al.data) ? al.data : []);
+    setEnrollments(Array.isArray(en.data) ? en.data : []);
   };
   useEffect(() => { loadAll(); }, []);
 

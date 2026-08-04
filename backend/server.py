@@ -516,6 +516,11 @@ class AnnouncementCreate(BaseModel):
     title: str
     message: str
 
+class EmergencyAlertCreate(BaseModel):
+    trip_id: str
+    message: str
+    severity: Literal["low", "medium", "high"] = "high"
+
 # ---------- SINGLE STARTUP INITIALIZATION ----------
 @app.on_event("startup")
 async def single_startup_event():
@@ -1100,6 +1105,112 @@ async def create_trek_leader(req: TrekLeaderCreate, admin: dict = Depends(requir
     await db.trek_leaders.insert_one(leader)
     leader.pop("_id", None)
     return leader
+
+@api.patch("/admin/trek-leaders/{leader_id}")
+async def update_trek_leader(leader_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
+    allowed = ["full_name", "contact_number", "years_experience", "treks_completed", "certifications", "bio", "emergency_contact", "profile_photo", "instagram"]
+    updates = {k: v for k, v in body.items() if k in allowed}
+    if updates:
+        await db.trek_leaders.update_one({"id": leader_id}, {"$set": updates})
+    updated = await db.trek_leaders.find_one({"id": leader_id}, {"_id": 0})
+    return updated
+
+@api.delete("/admin/trek-leaders/{leader_id}")
+async def delete_trek_leader(leader_id: str, admin: dict = Depends(require_roles("admin"))):
+    leader = await db.trek_leaders.find_one({"id": leader_id})
+    if leader:
+        await asyncio.gather(
+            db.trek_leaders.delete_one({"id": leader_id}),
+            db.users.delete_one({"id": leader["user_id"]})
+        )
+    return {"ok": True}
+
+@api.post("/admin/trips/{trip_id}/assign-trek-leader/{tl_id}")
+async def assign_trek_leader(trip_id: str, tl_id: str, admin: dict = Depends(require_roles("admin"))):
+    await db.trips.update_one({"id": trip_id}, {"$addToSet": {"assigned_leader_ids": tl_id}})
+    invalidate_cache("public_trips")
+    invalidate_cache(f"trip_detail:{trip_id}")
+    return {"ok": True}
+
+@api.delete("/admin/trips/{trip_id}/assign-trek-leader/{tl_id}")
+async def unassign_trek_leader(trip_id: str, tl_id: str, admin: dict = Depends(require_roles("admin"))):
+    await db.trips.update_one({"id": trip_id}, {"$pull": {"assigned_leader_ids": tl_id}})
+    invalidate_cache("public_trips")
+    invalidate_cache(f"trip_detail:{trip_id}")
+    return {"ok": True}
+
+@api.get("/trips/{trip_id}/full")
+async def get_trip_full(trip_id: str, user: dict = Depends(get_current_user)):
+    trip_fut = db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
+    itinerary_fut = db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).sort([("day", 1), ("scheduled_time", 1)]).to_list(500)
+    trip, itinerary = await asyncio.gather(trip_fut, itinerary_fut)
+    if not trip:
+        raise HTTPException(404, "Trip not found")
+    trip["itinerary"] = itinerary
+    return trip
+
+# ---------- EMERGENCY ALERTS ----------
+@api.get("/admin/emergency-alerts")
+async def get_emergency_alerts(admin: dict = Depends(require_roles("admin", "trek_leader"))):
+    return await db.emergency_alerts.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+
+@api.post("/admin/emergency-alerts")
+async def create_emergency_alert(req: EmergencyAlertCreate, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    trip = await db.trips.find_one({"id": req.trip_id}, {"_id": 0})
+    trip_name = trip.get("name", "Unknown Trip") if trip else "Unknown Trip"
+    doc = {
+        "id": new_id(),
+        "trip_id": req.trip_id,
+        "trip_name": trip_name,
+        "message": req.message,
+        "severity": req.severity,
+        "sender_name": user.get("full_name", "Trek Leader"),
+        "status": "open",
+        "created_at": now_iso()
+    }
+    await db.emergency_alerts.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.patch("/admin/emergency-alerts/{alert_id}")
+async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
+    status = body.get("status", "resolved")
+    await db.emergency_alerts.update_one({"id": alert_id}, {"$set": {"status": status, "resolved_at": now_iso()}})
+    return {"ok": True}
+
+# ---------- ENROLLMENTS ----------
+@api.get("/admin/enrollments")
+async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
+    payments = await db.payments.find({"status": "paid"}, {"_id": 0}).sort("paid_at", -1).to_list(200)
+    enrollments = []
+    for p in payments:
+        student_fut = db.students.find_one({"user_id": p["user_id"]}, {"_id": 0})
+        trip_fut = db.trips.find_one({"id": p["trip_id"]}, {"_id": 0})
+        student, trip = await asyncio.gather(student_fut, trip_fut)
+        enrollments.append({
+            "id": p["id"],
+            "session_id": p.get("session_id", p["id"]),
+            "user_id": p["user_id"],
+            "trip_id": p["trip_id"],
+            "student_name": student.get("full_name", "Student") if student else "Student",
+            "contact_number": student.get("contact_number", "") if student else "",
+            "parent_contact_number": student.get("parent_contact_number", "") if student else "",
+            "trip_name": trip.get("name", "Trip") if trip else "Trip",
+            "amount": p.get("amount", 0),
+            "sharing_type": p.get("sharing_type", "single"),
+            "contact_status": p.get("contact_status", "pending"),
+            "paid_at": p.get("paid_at", p.get("created_at", "")),
+        })
+    return enrollments
+
+@api.patch("/admin/enrollments/{enrollment_id}/contact-status")
+async def update_enrollment_contact_status(enrollment_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
+    status = body.get("contact_status", "contacted")
+    await db.payments.update_one(
+        {"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]},
+        {"$set": {"contact_status": status}}
+    )
+    return {"ok": True}
 
 @api.get("/me/student-profile")
 async def get_student_profile(user: dict = Depends(require_roles("student"))):
