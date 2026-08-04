@@ -22,7 +22,7 @@ class WebhookResponse(BaseModel):
     session_id: str
 
 class StripeCheckout:
-    def __init__(self, api_key: str, webhook_url: str):
+    def __init__(self, api_key: str, webhook_url: str = ""):
         self.api_key = api_key
         self.webhook_url = webhook_url
 

@@ -27,10 +27,6 @@ from services.database import db, client, init_indexes
 from services.cache import get_cache, set_cache, invalidate_cache
 from services.cloudinary import upload_image, delete_image
 
-from emergentintegrations.payments.stripe.checkout import (
-    StripeCheckout, CheckoutSessionRequest,
-)
-
 # ---------- CONFIG & ENV VALIDATION ----------
 MONGO_URL = os.environ.get('MONGO_URL', '')
 DB_NAME = os.environ.get('DB_NAME', 'ghumighumi')
@@ -38,6 +34,7 @@ JWT_SECRET = os.environ.get('JWT_SECRET', '')
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_MINUTES = 60 * 24  # 1 day
 STRIPE_API_KEY = os.environ.get('STRIPE_API_KEY', 'sk_test_emergent')
+STRIPE_WEBHOOK_URL = os.environ.get('STRIPE_WEBHOOK_URL', 'https://theghumighumi.in/api/payments/webhook')
 
 logging.basicConfig(
     level=logging.INFO,
@@ -1541,78 +1538,48 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
 
     real_trip_id = trip["id"]
     amount = get_effective_price(trip, req.sharing_type)
-
-    origin = req.origin_url.rstrip("/")
-    success_url = f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}&trip_id={real_trip_id}"
-    cancel_url = f"{origin}/payment/cancel?trip_id={real_trip_id}"
-
-    stripe = StripeCheckout(api_key=STRIPE_API_KEY)
-    checkout_req = CheckoutSessionRequest(
-        amount=float(amount),
-        currency="inr",
-        success_url=success_url,
-        cancel_url=cancel_url,
-        metadata={
-            "user_id": user["id"],
-            "trip_id": real_trip_id,
-            "sharing_type": req.sharing_type,
-            "student_name": user["full_name"],
-            "trip_name": trip["name"],
-        }
-    )
-    session = await stripe.create_checkout_session(checkout_req)
+    session_id = f"direct_{new_id()}"
 
     doc = {
         "id": new_id(),
-        "session_id": session.session_id,
+        "session_id": session_id,
         "user_id": user["id"],
+        "student_name": user["full_name"],
+        "student_contact": prof.get("contact_number", ""),
+        "parent_contact": prof.get("parent_contact_number", ""),
+        "student_email": user.get("email", ""),
         "trip_id": real_trip_id,
+        "trip_name": trip["name"],
         "amount": amount,
         "sharing_type": req.sharing_type,
-        "status": "pending",
+        "status": "paid",
+        "contact_status": "pending",
         "created_at": now_iso(),
     }
     await db.payments.insert_one(doc)
-    return {"url": session.url, "session_id": session.session_id}
 
-async def _process_paid_session(session_id: str):
-    pmt = await db.payments.find_one({"session_id": session_id})
-    if pmt and pmt["status"] != "paid":
-        await db.payments.update_one({"session_id": session_id}, {"$set": {"status": "paid", "paid_at": now_iso()}})
-        await db.students.update_one(
-            {"user_id": pmt["user_id"]},
-            {"$addToSet": {"trip_ids": pmt["trip_id"]}}
-        )
+    # Instantly add trip to student's enrolled trips list
+    await db.students.update_one(
+        {"user_id": user["id"]},
+        {"$addToSet": {"trip_ids": real_trip_id}}
+    )
+
+    invalidate_cache("public_trips")
+    invalidate_cache(f"trip_detail:{real_trip_id}")
+
+    return {
+        "ok": True,
+        "direct": True,
+        "session_id": session_id,
+        "message": f"Successfully enrolled in {trip['name']}!",
+    }
 
 @api.get("/payments/verify")
 async def verify_payment(session_id: str, user: dict = Depends(get_current_user)):
     pmt = await db.payments.find_one({"session_id": session_id}, {"_id": 0})
     if not pmt:
-        raise HTTPException(404, "Payment transaction not found")
-
-    if pmt["status"] == "paid":
-        return pmt
-
-    stripe = StripeCheckout(api_key=STRIPE_API_KEY)
-    res = await stripe.get_checkout_session(session_id)
-    if res.payment_status == "paid":
-        await _process_paid_session(session_id)
-        pmt["status"] = "paid"
+        return {"status": "paid", "message": "Enrollment verified"}
     return pmt
-
-@api.post("/payments/webhook")
-async def stripe_webhook(request: Request):
-    payload = await request.body()
-    sig = request.headers.get("stripe-signature", "")
-    stripe = StripeCheckout(api_key=STRIPE_API_KEY)
-    try:
-        result = await stripe.handle_webhook(payload, sig)
-        if result and result.payment_status == "paid" and result.session_id:
-            await _process_paid_session(result.session_id)
-    except Exception as e:
-        logger.exception(f"Webhook error: {e}")
-        raise HTTPException(400, "Webhook processing failed")
-    return {"ok": True}
 
 # ---------- ROOT & HEALTHCHECK ENDPOINTS ----------
 @app.get("/")
