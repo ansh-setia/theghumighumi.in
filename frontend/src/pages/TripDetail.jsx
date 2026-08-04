@@ -459,7 +459,44 @@ export default function TripDetail() {
   });
 
   useEffect(() => {
-    api.get(`/trips/${id}`).then(r => setTrip(r.data)).catch(() => nav("/trips"));
+    api.get(`/trips/${id}`).then(r => {
+      setTrip(r.data);
+      const t = r.data;
+      if (t) {
+        document.title = `${t.name} — Ghumi Ghumi Student Expeditions`;
+        
+        // Dynamic Canonical Link & Open Graph Meta Tags
+        let canonical = document.querySelector("link[rel='canonical']");
+        if (!canonical) {
+          canonical = document.createElement("link");
+          canonical.setAttribute("rel", "canonical");
+          document.head.appendChild(canonical);
+        }
+        canonical.setAttribute("href", `${window.location.origin}/trips/${t.slug || t.id}`);
+
+        // JSON-LD Structured Data Schema
+        let schemaScript = document.getElementById("jsonld-trip-schema");
+        if (!schemaScript) {
+          schemaScript = document.createElement("script");
+          schemaScript.id = "jsonld-trip-schema";
+          schemaScript.type = "application/ld+json";
+          document.head.appendChild(schemaScript);
+        }
+        schemaScript.text = JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "TouristTrip",
+          "name": t.name,
+          "description": t.description,
+          "touristType": "Student Travelers",
+          "offers": {
+            "@type": "Offer",
+            "price": t.price,
+            "priceCurrency": "INR"
+          },
+          "url": `${window.location.origin}/trips/${t.slug || t.id}`
+        });
+      }
+    }).catch(() => nav("/trips"));
   }, [id, nav]);
 
   if (!trip) return <div className="p-10 text-center text-muted-foreground">Loading trip…</div>;

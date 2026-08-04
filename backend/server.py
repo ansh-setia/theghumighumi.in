@@ -813,9 +813,18 @@ async def parent_login(req: ParentLoginRequest):
     }}
 
 # ---------- TRIP ROUTES (PARALLELIZED & CACHED) ----------
+import re
+
+def generate_slug(name: str) -> str:
+    s = name.lower()
+    s = re.sub(r'[^a-z0-9]+', '-', s)
+    return s.strip('-') or "expedition"
+
 def _sanitize_trip(t: dict) -> dict:
     t.pop("_id", None)
     t.pop("parent_password_hash", None)
+    if "name" in t and "slug" not in t:
+        t["slug"] = generate_slug(t["name"])
     return t
 
 @api.get("/trips")
@@ -830,26 +839,41 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
         q["status"] = status
     
     skip = (max(1, page) - 1) * min(100, max(1, limit))
-    trips = await db.trips.find(q, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).skip(skip).limit(min(100, max(1, limit))).to_list(100)
+    raw_trips = await db.trips.find(q, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).skip(skip).limit(min(100, max(1, limit))).to_list(100)
+    
+    trips = []
+    for t in raw_trips:
+        if not t.get("slug"):
+            t["slug"] = generate_slug(t["name"])
+        trips.append(t)
     
     set_cache(cache_key, trips, ttl_seconds=300)
     return trips
 
-@api.get("/trips/{trip_id}")
-async def get_trip_public(trip_id: str):
-    cache_key = f"trip_detail:{trip_id}"
+@api.get("/trips/{trip_id_or_slug}")
+async def get_trip_public(trip_id_or_slug: str):
+    cache_key = f"trip_detail:{trip_id_or_slug}"
     cached = get_cache(cache_key)
     if cached:
         return cached
 
-    # Parallelize trip query, enrollment count, and itinerary fetch
-    trip_fut = db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
-    enrolled_fut = db.students.count_documents({"trip_ids": trip_id})
-    itinerary_fut = db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).to_list(500)
-
-    trip, enrolled_count, itinerary = await asyncio.gather(trip_fut, enrolled_fut, itinerary_fut)
+    # Dual lookup: try finding by slug or by UUID id
+    trip = await db.trips.find_one(
+        {"$or": [{"slug": trip_id_or_slug}, {"id": trip_id_or_slug}]},
+        {"_id": 0, "parent_password_hash": 0}
+    )
     if not trip:
         raise HTTPException(404, "Trip not found")
+
+    real_trip_id = trip["id"]
+    if not trip.get("slug"):
+        trip["slug"] = generate_slug(trip["name"])
+
+    # Parallelize enrollment count & itinerary fetch using actual trip ID
+    enrolled_fut = db.students.count_documents({"trip_ids": real_trip_id})
+    itinerary_fut = db.itinerary.find({"trip_id": real_trip_id}, {"_id": 0}).to_list(500)
+
+    enrolled_count, itinerary = await asyncio.gather(enrolled_fut, itinerary_fut)
 
     trip["enrolled_count"] = enrolled_count
     trip["itinerary"] = itinerary
@@ -867,8 +891,13 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
         res = await upload_image(img, folder="trips")
         uploaded_images.append(res["secure_url"])
 
+    slug = generate_slug(req.name)
+    if await db.trips.find_one({"slug": slug}):
+        slug = f"{slug}-{new_id()[:6]}"
+
     trip = {
         "id": new_id(),
+        "slug": slug,
         "name": req.name,
         "destination": req.destination,
         "start_date": req.start_date,

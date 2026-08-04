@@ -232,8 +232,8 @@ export default function Home() {
           ]).map((t, i) => (
             <Link
               key={t.id}
-              to={t.id.startsWith("demo") ? "/trips" : `/trips/${t.id}`}
-              onMouseEnter={() => !t.id.startsWith("demo") && prefetchTripDetail(t.id)}
+              to={t.id.startsWith("demo") ? "/trips" : `/trips/${t.slug || t.id}`}
+              onMouseEnter={() => !t.id.startsWith("demo") && prefetchTripDetail(t.slug || t.id)}
               data-testid={`story-card-${i}`}
               className="group block card-lift"
             >

@@ -167,8 +167,8 @@ export default function TripsList() {
               return (
                 <Link
                   key={t.id}
-                  to={`/trips/${t.id}`}
-                  onMouseEnter={() => prefetchTripDetail(t.id)}
+                  to={`/trips/${t.slug || t.id}`}
+                  onMouseEnter={() => prefetchTripDetail(t.slug || t.id)}
                   data-testid={`trip-list-card-${t.id}`}
                   className="card-lift group bg-card border border-border rounded-3xl overflow-hidden flex flex-col hover:-translate-y-1 transition-all duration-300 shadow-[0_8px_32px_rgba(15,47,42,0.03)]"
                 >
