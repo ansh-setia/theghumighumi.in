@@ -996,6 +996,7 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
     return _sanitize_trip(trip)
 
 @api.put("/admin/trips/{trip_id}")
+@api.patch("/admin/trips/{trip_id}")
 async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(require_roles("admin"))):
     existing = await db.trips.find_one({"id": trip_id})
     if not existing:
@@ -1025,6 +1026,16 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
     invalidate_cache(f"trip_detail:{trip_id}")
     updated = await db.trips.find_one({"id": trip_id}, {"_id": 0})
     return _sanitize_trip(updated)
+
+@api.post("/admin/trips/{trip_id}/reset-parent-password")
+async def reset_parent_password(trip_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
+    pw = body.get("password")
+    if not pw:
+        raise HTTPException(400, "Password required")
+    await db.trips.update_one({"id": trip_id}, {"$set": {"parent_password_hash": hash_password(pw)}})
+    invalidate_cache("public_trips")
+    invalidate_cache(f"trip_detail:{trip_id}")
+    return {"ok": True}
 
 @api.delete("/admin/trips/{trip_id}")
 async def delete_trip(trip_id: str, admin: dict = Depends(require_roles("admin"))):

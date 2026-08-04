@@ -109,8 +109,18 @@ function TripEditor({ trip, onSaved, onClose }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setForm(trip ? {
+      ...empty, ...trip,
+      sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
+      parent_password: "",
+    } : { ...empty });
+
     if (trip?.id) {
-      api.get(`/trips/${trip.id}/full`).then(r => setItineraryItems(r.data.itinerary || []));
+      api.get(`/trips/${trip.id}/full`)
+        .then(r => setItineraryItems(r.data.itinerary || []))
+        .catch(() => setItineraryItems([]));
+    } else {
+      setItineraryItems([]);
     }
   }, [trip]);
 
