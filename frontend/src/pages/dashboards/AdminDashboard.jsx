@@ -15,6 +15,7 @@ import MapView from "@/components/MapView";
 import PlacesAutocomplete from "@/components/PlacesAutocomplete";
 import RoutePlanner from "@/components/RoutePlanner";
 import EarlyBirdAdminSection from "@/components/EarlyBirdAdminSection";
+import AdminFeaturedPromoManager from "@/components/AdminFeaturedPromoManager";
 
 const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
@@ -849,7 +850,9 @@ export default function AdminDashboard() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="trips" className="mt-6 space-y-4">
+          <TabsContent value="trips" className="mt-6 space-y-6">
+            <AdminFeaturedPromoManager trips={trips} />
+
             <div className="flex justify-end">
               <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
                 <DialogTrigger asChild>

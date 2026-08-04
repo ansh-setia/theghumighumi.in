@@ -1054,6 +1054,64 @@ async def reset_parent_password(trip_id: str, body: dict, admin: dict = Depends(
     invalidate_cache(f"trip_detail:{trip_id}")
     return {"ok": True}
 
+# ---------- FEATURED TRIP PROMOTION ENDPOINTS ----------
+@api.get("/featured-promo")
+async def get_public_featured_promo():
+    config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
+    if not config or not config.get("enabled"):
+        return {"active": False, "promo": None}
+    
+    now = now_iso()
+    start = config.get("promo_start")
+    end = config.get("promo_end")
+    if start and now < start:
+        return {"active": False, "promo": None}
+    if end and now > end:
+        return {"active": False, "promo": None}
+    
+    trip_id = config.get("trip_id")
+    if not trip_id:
+        return {"active": False, "promo": None}
+        
+    trip = await db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
+    if not trip:
+        return {"active": False, "promo": None}
+        
+    return {
+        "active": True,
+        "config": config,
+        "trip": trip
+    }
+
+@api.get("/admin/featured-promo")
+async def get_admin_featured_promo(admin: dict = Depends(require_roles("admin"))):
+    config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
+    if not config:
+        config = {
+            "id": "featured_promo",
+            "enabled": False,
+            "trip_id": "",
+            "promo_start": "",
+            "promo_end": "",
+            "priority": 1,
+        }
+    return config
+
+@api.put("/admin/featured-promo")
+async def update_admin_featured_promo(body: dict, admin: dict = Depends(require_roles("admin"))):
+    doc = {
+        "id": "featured_promo",
+        "enabled": bool(body.get("enabled", False)),
+        "trip_id": body.get("trip_id", ""),
+        "promo_start": body.get("promo_start", ""),
+        "promo_end": body.get("promo_end", ""),
+        "priority": int(body.get("priority", 1)),
+        "updated_at": now_iso()
+    }
+    await db.promotions.update_one({"id": "featured_promo"}, {"$set": doc}, upsert=True)
+    invalidate_cache("public_trips")
+    return {"ok": True, "config": doc}
+
 @api.delete("/admin/trips/{trip_id}")
 async def delete_trip(trip_id: str, admin: dict = Depends(require_roles("admin"))):
     await asyncio.gather(

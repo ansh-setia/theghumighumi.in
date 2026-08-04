@@ -8,6 +8,7 @@ import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/Logo";
+import FeaturedPromoModal from "@/components/FeaturedPromoModal";
 
 const HERO_IMG = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=90";
 const STORY_1 = "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80";
@@ -27,6 +28,7 @@ function SectionLabel({ children }) {
 export default function Home() {
   const { user, logout } = useAuth();
   const [trips, setTrips] = useState([]);
+  const [promoData, setPromoData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [destIndex, setDestIndex] = useState(0);
   const [selectedSearchDest, setSelectedSearchDest] = useState("");
@@ -40,6 +42,7 @@ export default function Home() {
 
   useEffect(() => {
     api.get("/trips").then(r => setTrips(r.data)).finally(() => setLoading(false));
+    api.get("/featured-promo").then(r => setPromoData(r.data)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -420,6 +423,9 @@ export default function Home() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-4 text-xs text-muted-foreground">© 2026 Ghumi Ghumi. All rights reserved.</div>
         </div>
       </footer>
+
+      {/* FEATURED TRIP HOMEPAGE PROMOTION MODAL & FLOATING WIDGET */}
+      <FeaturedPromoModal promoData={promoData} />
     </div>
   );
 }
