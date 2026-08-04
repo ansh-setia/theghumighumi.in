@@ -4,8 +4,7 @@ import { inr } from "@/lib/api";
 import { getPricingDetails } from "@/lib/earlyBird";
 import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { X, Sparkles, ArrowRight, MapPin, Users, Flame } from "lucide-react";
+import { X, ArrowRight, MapPin } from "lucide-react";
 
 export default function FeaturedPromoModal({ promoData, isPreview = false, onClosePreview }) {
   const nav = useNavigate();
@@ -13,7 +12,6 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
   const [floating, setFloating] = useState(false);
 
   const trip = promoData?.trip;
-  const config = promoData?.config;
   const isActive = promoData?.active || isPreview;
 
   useEffect(() => {
@@ -76,9 +74,6 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
 
   const pricing = getPricingDetails(trip, "single");
   const img = trip.images?.[0] || "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg";
-  const enrolled = trip.enrolled_count || 0;
-  const maxSeats = trip.max_students || 30;
-  const seatsLeft = Math.max(1, maxSeats - enrolled);
 
   return (
     <>
@@ -88,144 +83,135 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex items-center gap-3 p-3.5 pr-5 rounded-full bg-[hsl(150_25%_18%)] text-white shadow-2xl border border-emerald-500/30 hover:scale-105 hover:bg-[hsl(150_25%_22%)] transition-all cursor-pointer group"
+            className="flex items-center gap-3 p-3 pr-4 rounded-full bg-[hsl(150_25%_18%)] text-white shadow-xl border border-emerald-500/20 hover:-translate-y-1 hover:bg-[hsl(150_25%_22%)] transition-all cursor-pointer group"
           >
-            <div className="h-9 w-9 rounded-full overflow-hidden border border-white/20 flex-shrink-0">
+            <div className="h-8 w-8 rounded-full overflow-hidden border border-white/20 flex-shrink-0">
               <img src={img} alt={trip.name} className="h-full w-full object-cover" />
             </div>
             <div className="text-left space-y-0.5 min-w-0">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-300 uppercase tracking-wider">
-                <Sparkles className="h-3 w-3" /> Featured Expedition
+              <div className="text-[10px] font-medium text-emerald-300 uppercase tracking-wider">
+                Featured Expedition
               </div>
-              <div className="text-xs font-bold truncate max-w-[140px] text-white">
+              <div className="text-xs font-semibold truncate max-w-[130px] text-white">
                 {trip.name}
               </div>
             </div>
-            <ArrowRight className="h-4 w-4 text-emerald-300 group-hover:translate-x-1 transition-transform ml-1" />
+            <ArrowRight className="h-3.5 w-3.5 text-emerald-300 group-hover:translate-x-1 transition-transform ml-0.5" />
           </button>
         </div>
       )}
 
-      {/* FULL FEATURED TRIP PROMOTIONAL MODAL */}
+      {/* LUXURY EDITORIAL PROMOTIONAL MODAL */}
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
           <div
-            className="relative w-full max-w-lg bg-card border border-border/80 rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-300 space-y-0"
+            className="relative w-full max-w-3xl bg-card border border-border/60 rounded-2xl md:rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 grid grid-cols-1 md:grid-cols-12 group"
             role="dialog"
             aria-modal="true"
             aria-labelledby="promo-title"
           >
-            {/* CLOSE BUTTON */}
+            {/* ELEGANT CLOSE BUTTON */}
             <button
               type="button"
               onClick={dismissModal}
-              className="absolute top-4 right-4 z-20 h-9 w-9 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-md text-white flex items-center justify-center border border-white/20 transition-all cursor-pointer"
-              aria-label="Close Promotion"
+              className="absolute top-3.5 right-3.5 z-20 h-8 w-8 rounded-full bg-black/30 hover:bg-black/60 backdrop-blur-xs text-white flex items-center justify-center border border-white/10 transition-all cursor-pointer"
+              aria-label="Close"
             >
               <X className="h-4 w-4" />
             </button>
 
-            {/* FEATURED DESTINATION BANNER */}
-            <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
+            {/* LEFT COLUMN: EDGE-TO-EDGE DESTINATION IMAGE WITH 2 SUBTLE OVERLAYS */}
+            <div className="md:col-span-6 relative aspect-[16/10] md:aspect-auto md:h-full w-full overflow-hidden bg-muted">
               <img
                 src={img}
                 alt={trip.name}
-                className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
+                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
 
-              {/* OVERLAY BADGES */}
-              <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between z-10 text-white">
-                <Badge className="bg-[hsl(150_25%_18%)] text-white text-xs px-3 py-1 font-semibold tracking-wider rounded-full border border-emerald-400/30 flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300" /> FEATURED PROMOTION
-                </Badge>
+              {/* OVERLAY 1: TOP LEFT - EARLY BIRD ONLY */}
+              {pricing.isEarlyBird && (
+                <div className="absolute top-4 left-4 z-10 text-[10px] font-medium tracking-wider uppercase text-white/90 bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/15">
+                  Early Bird
+                </div>
+              )}
 
-                {seatsLeft <= 15 && (
-                  <Badge variant="outline" className="bg-black/60 backdrop-blur-md text-white border-amber-400/50 text-[11px] font-semibold flex items-center gap-1">
-                    <Flame className="h-3.5 w-3.5 text-amber-400 fill-amber-400" /> Only {seatsLeft} Seats Left
-                  </Badge>
-                )}
-              </div>
+              {/* OVERLAY 2: BOTTOM LEFT - DESTINATION LOCATION */}
+              {trip.destination && (
+                <div className="absolute bottom-4 left-4 z-10 text-xs font-semibold text-white tracking-wide flex items-center gap-1 drop-shadow-xs">
+                  <MapPin className="h-3.5 w-3.5 text-emerald-300" />
+                  <span>{trip.destination}</span>
+                </div>
+              )}
             </div>
 
-            {/* MODAL CONTENT */}
-            <div className="p-6 sm:p-8 space-y-5">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  <MapPin className="h-3.5 w-3.5 text-primary" /> {trip.destination} Expedition
-                </div>
-                <h2 id="promo-title" className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground leading-tight">
+            {/* RIGHT COLUMN: BOUTIQUE EDITORIAL CONTENT */}
+            <div className="md:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-6 bg-card">
+              <div className="space-y-4">
+                {/* 1. TRIP NAME */}
+                <h2 id="promo-title" className="font-display text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-snug">
                   {trip.name}
                 </h2>
+
+                {/* 2. SHORT EDITORIAL DESCRIPTION (MAX 2 LINES) */}
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed line-clamp-2">
-                  {trip.description}
+                  {trip.description || `One unforgettable day in the hills. Cafés • Breakfast • Activities • Sunset`}
                 </p>
               </div>
 
-              {/* PRICING & EARLY BIRD ENGINE */}
-              <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 space-y-3">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="space-y-0.5">
-                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Special Expedition Rate</div>
-                    <div className="flex items-baseline gap-2.5">
-                      {pricing.isEarlyBird ? (
-                        <>
-                          <span className="text-sm text-muted-foreground line-through font-mono">
-                            {inr(pricing.basePrice)}
-                          </span>
-                          <span className="text-2xl sm:text-3xl font-extrabold text-foreground font-mono">
-                            {inr(pricing.effectivePrice)}
-                          </span>
-                          <Badge variant="outline" className="text-[10px] font-semibold text-emerald-600 border-emerald-500/30">
-                            {pricing.discountPercent}% OFF
-                          </Badge>
-                        </>
-                      ) : (
-                        <span className="text-2xl sm:text-3xl font-extrabold text-foreground font-mono">
+              <div className="space-y-4 pt-2">
+                {/* 3. CLEAN EDITORIAL PRICING */}
+                <div className="space-y-1">
+                  <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">From</div>
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    {pricing.isEarlyBird ? (
+                      <>
+                        <span className="text-2xl sm:text-3xl font-extrabold text-foreground font-mono tracking-tight">
+                          {inr(pricing.effectivePrice)}
+                        </span>
+                        <span className="text-xs text-muted-foreground line-through font-mono">
                           {inr(pricing.basePrice)}
                         </span>
-                      )}
-                      <span className="text-xs text-muted-foreground font-medium">per person</span>
-                    </div>
+                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          Save {pricing.discountPercent}%
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-2xl sm:text-3xl font-extrabold text-foreground font-mono tracking-tight">
+                        {inr(pricing.basePrice)}
+                      </span>
+                    )}
                   </div>
-
-                  {pricing.isEarlyBird && (
-                    <Badge className="bg-[hsl(150_25%_18%)] text-white text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full">
-                      EARLY BIRD
-                    </Badge>
-                  )}
+                  <div className="text-xs text-muted-foreground">per person</div>
                 </div>
 
-                {/* LIVE COUNTDOWN TIMER */}
+                {/* 4. COUNTDOWN TYPOGRAPHY SENTENCE (NO CONTAINERS/GLOWS) */}
                 {pricing.isEarlyBird && trip.offer_end && (
-                  <div className="pt-2 border-t border-border/40">
-                    <EarlyBirdCountdown offerEnd={trip.offer_end} className="w-full justify-center py-2" />
-                  </div>
+                  <EarlyBirdCountdown offerEnd={trip.offer_end} variant="sentence" className="text-xs text-muted-foreground font-medium pt-1" />
                 )}
-              </div>
 
-              {/* TWO ACTION BUTTONS: VIEW TRIP & MAYBE LATER */}
-              <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
-                <Button
-                  type="button"
-                  onClick={handleViewTrip}
-                  size="lg"
-                  className="w-full sm:flex-1 rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white font-semibold shadow-md transition-all text-sm"
-                  data-testid="promo-view-trip-btn"
-                >
-                  View Trip Details <ArrowRight className="h-4 w-4 ml-1.5" />
-                </Button>
+                {/* 5. CTA BUTTON: EXPLORE JOURNEY → */}
+                <div className="space-y-2 pt-2">
+                  <Button
+                    type="button"
+                    onClick={handleViewTrip}
+                    className="w-full rounded-full h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-xs sm:text-sm transition-all shadow-xs hover:-translate-y-0.5 cursor-pointer"
+                    data-testid="promo-view-trip-btn"
+                  >
+                    Explore Journey <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                  </Button>
 
-                <Button
-                  type="button"
-                  onClick={dismissModal}
-                  variant="ghost"
-                  size="lg"
-                  className="w-full sm:w-auto rounded-full h-12 text-muted-foreground hover:text-foreground font-medium text-xs cursor-pointer"
-                  data-testid="promo-maybe-later-btn"
-                >
-                  Maybe Later
-                </Button>
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={dismissModal}
+                      className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      data-testid="promo-maybe-later-btn"
+                    >
+                      Maybe Later
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

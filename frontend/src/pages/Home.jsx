@@ -243,73 +243,82 @@ export default function Home() {
                 to={t.id.startsWith("demo") ? "/trips" : `/trips/${t.slug || t.id}`}
                 onMouseEnter={() => !t.id.startsWith("demo") && prefetchTripDetail(t.slug || t.id)}
                 data-testid={`story-card-${i}`}
-                className="group block card-lift bg-card border border-border/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 hover:border-primary/40 transition-all shadow-xs"
+                className="group block card-lift bg-card border border-border/60 rounded-2xl sm:rounded-3xl p-5 hover:border-primary/40 transition-all duration-200 shadow-xs hover:-translate-y-1"
               >
-                {/* IMAGE BANNER WITH OVERLAY BADGES */}
-                <div className="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-border/60 relative bg-muted">
+                {/* 16:10 ASPECT RATIO IMAGE BANNER WITH 2 SUBTLE OVERLAYS */}
+                <div className="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-border/40 relative bg-muted">
                   <img
                     src={t.images?.[0] || (i === 0 ? STORY_1 : STORY_2)}
                     alt={t.name}
                     loading="lazy"
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                   />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+
+                  {/* OVERLAY 1: TOP LEFT - EARLY BIRD */}
                   {pricing.isEarlyBird && (
-                    <Badge className="absolute top-3 left-3 bg-[hsl(150_25%_18%)] text-white text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full shadow-md">
-                      EARLY BIRD
-                    </Badge>
+                    <div className="absolute top-3.5 left-3.5 z-10 text-[10px] font-medium tracking-wider uppercase text-white/90 bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/15">
+                      Early Bird
+                    </div>
                   )}
+
+                  {/* OVERLAY 2: BOTTOM LEFT - DESTINATION */}
                   {t.destination && (
-                    <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md text-white text-[11px] font-medium px-2.5 py-1 rounded-full border border-white/20 flex items-center gap-1">
-                      <MapPin className="h-3 w-3 text-amber-300" /> {t.destination}
+                    <div className="absolute bottom-3.5 left-3.5 z-10 text-xs font-semibold text-white tracking-wide flex items-center gap-1 drop-shadow-xs">
+                      <MapPin className="h-3.5 w-3.5 text-emerald-300" />
+                      <span>{t.destination}</span>
                     </div>
                   )}
                 </div>
 
                 {/* CARD DETAILS */}
-                <div className="mt-4 space-y-2.5">
+                <div className="mt-5 space-y-3">
                   <h3 className="font-display text-lg sm:text-xl font-bold text-foreground tracking-tight group-hover:text-primary transition-colors">
                     {t.name}
                   </h3>
 
-                  {/* SHORT 1-2 LINE DESCRIPTION */}
+                  {/* SHORT EDITORIAL DESCRIPTION (MAX 2 LINES) */}
                   <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 leading-relaxed">
-                    {t.description || `${t.name} expedition in ${t.destination}. Experience curated mountain adventures with verified student peers.`}
+                    {t.description || `One unforgettable day in the hills. Cafés • Breakfast • Activities • Sunset`}
                   </p>
 
                   {/* PRICING & EARLY BIRD DETAILS */}
-                  <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-baseline gap-2">
-                      {pricing.isEarlyBird ? (
-                        <>
-                          <span className="text-xs text-muted-foreground line-through font-mono">
-                            {inr(pricing.basePrice)}
-                          </span>
-                          <span className="text-lg sm:text-xl font-extrabold text-foreground font-mono">
-                            {inr(pricing.effectivePrice)}
-                          </span>
-                          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            Save {pricing.discountPercent}%
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-lg sm:text-xl font-extrabold text-foreground font-mono">
-                          {inr(pricing.basePrice)}
-                        </span>
-                      )}
-                      <span className="text-[11px] text-muted-foreground">/ person</span>
+                  <div className="pt-3 border-t border-border/50 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="space-y-0.5">
+                        <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">From</div>
+                        <div className="flex items-baseline gap-2">
+                          {pricing.isEarlyBird ? (
+                            <>
+                              <span className="text-xl sm:text-2xl font-extrabold text-foreground font-mono tracking-tight">
+                                {inr(pricing.effectivePrice)}
+                              </span>
+                              <span className="text-xs text-muted-foreground line-through font-mono">
+                                {inr(pricing.basePrice)}
+                              </span>
+                              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                Save {pricing.discountPercent}%
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-xl sm:text-2xl font-extrabold text-foreground font-mono tracking-tight">
+                              {inr(pricing.basePrice)}
+                            </span>
+                          )}
+                          <span className="text-xs text-muted-foreground">/ person</span>
+                        </div>
+                      </div>
+
+                      <div className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[hsl(150_25%_18%)] group-hover:bg-[hsl(150_25%_24%)] text-white text-xs font-semibold transition-all shadow-xs group-hover:-translate-y-0.5">
+                        Explore Journey <ArrowRight className="h-3.5 w-3.5 ml-0.5" />
+                      </div>
                     </div>
 
-                    <div className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors inline-flex items-center gap-1">
-                      Explore Trip <ArrowRight className="h-3.5 w-3.5" />
-                    </div>
+                    {/* COUNTDOWN TYPOGRAPHY SENTENCE (NO CONTAINERS/GLOWS) */}
+                    {pricing.isEarlyBird && t.offer_end && (
+                      <EarlyBirdCountdown offerEnd={t.offer_end} variant="sentence" className="text-xs text-muted-foreground font-medium pt-1" />
+                    )}
                   </div>
-
-                  {/* TIME LEFT / LIVE COUNTDOWN TIMER */}
-                  {pricing.isEarlyBird && t.offer_end && (
-                    <div className="pt-1">
-                      <EarlyBirdCountdown offerEnd={t.offer_end} className="text-[11px] py-1 bg-amber-500/5 rounded-lg px-2.5 border border-amber-500/20" />
-                    </div>
-                  )}
                 </div>
               </Link>
             );
