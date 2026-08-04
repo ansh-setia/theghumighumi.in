@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import PlacesAutocomplete from "@/components/PlacesAutocomplete";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Plus, Trash2, ArrowUp, ArrowDown, Navigation, Clock, Route, Compass, CheckCircle2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ArrowDown, ArrowUp, CheckCircle2, Compass, Plus, Trash2 } from "lucide-react";
 import MapView from "@/components/MapView";
 
 const STOP_TYPES = [
@@ -29,10 +28,10 @@ export default function RoutePlanner({
   onChange,
 }) {
   const [dep, setDep] = useState(
-    departureData || { name: "Chandigarh University", latitude: 30.77, longitude: 76.57, formattedAddress: "Chandigarh" }
+    departureData || { name: "Chandigarh University", latitude: 30.77, longitude: 76.57, formattedAddress: "Chandigarh, India" }
   );
   const [dest, setDest] = useState(
-    destinationData || { name: "Kasol", latitude: 32.01, longitude: 77.31, formattedAddress: "Kasol, HP" }
+    destinationData || { name: "Kasol", latitude: 32.01, longitude: 77.31, formattedAddress: "Kasol, Himachal Pradesh, India" }
   );
   const [pts, setPts] = useState(waypoints || []);
   const [distance, setDistance] = useState(totalDistance || 0);
@@ -41,66 +40,86 @@ export default function RoutePlanner({
   const [newStopName, setNewStopName] = useState("");
   const [newStopType, setNewStopType] = useState("stop");
 
-  // Calculate Driving Route via Google DirectionsService if Google JS API is present
+  // Keep internal state aligned when props change (e.g. switching trips)
+  useEffect(() => {
+    if (departureData) setDep(departureData);
+    if (destinationData) setDest(destinationData);
+    if (waypoints) setPts(waypoints);
+    if (totalDistance) setDistance(totalDistance);
+    if (estimatedDuration) setDuration(estimatedDuration);
+    if (routePolyline) setPolyline(routePolyline);
+  }, [departureData, destinationData, waypoints, totalDistance, estimatedDuration, routePolyline]);
+
+  // Calculate driving route safely when locations change
   useEffect(() => {
     if (!window.google?.maps?.DirectionsService) return;
-
     if (!dep || !dep.latitude || !dest || !dest.latitude) return;
 
-    const directionsService = new window.google.maps.DirectionsService();
-    const origin = { lat: dep.latitude, lng: dep.longitude };
-    const destination = { lat: dest.latitude, lng: dest.longitude };
-    const waypts = pts.map((p) => ({
-      location: { lat: p.latitude, lng: p.longitude },
-      stopover: true,
-    }));
+    try {
+      const directionsService = new window.google.maps.DirectionsService();
+      const origin = { lat: dep.latitude, lng: dep.longitude };
+      const destination = { lat: dest.latitude, lng: dest.longitude };
+      const waypts = pts.map((p) => ({
+        location: { lat: p.latitude, lng: p.longitude },
+        stopover: true,
+      }));
 
-    directionsService.route(
-      {
-        origin,
-        destination,
-        waypoints: waypts,
-        travelMode: window.google.maps.TravelMode.DRIVING,
-      },
-      (result, status) => {
-        if (status === window.google.maps.DirectionsStatus.OK && result.routes[0]) {
-          const route = result.routes[0];
-          let meters = 0;
-          let seconds = 0;
-          route.legs.forEach((leg) => {
-            meters += leg.distance ? leg.distance.value : 0;
-            seconds += leg.duration ? leg.duration.value : 0;
-          });
+      directionsService.route(
+        {
+          origin,
+          destination,
+          waypoints: waypts,
+          travelMode: window.google.maps.TravelMode.DRIVING,
+        },
+        (result, status) => {
+          if (status === window.google.maps.DirectionsStatus.OK && result.routes[0]) {
+            const route = result.routes[0];
+            let meters = 0;
+            let seconds = 0;
+            route.legs.forEach((leg) => {
+              meters += leg.distance ? leg.distance.value : 0;
+              seconds += leg.duration ? leg.duration.value : 0;
+            });
 
-          const totalKm = Math.round(meters / 1000);
-          const hrs = Math.floor(seconds / 3600);
-          const mins = Math.round((seconds % 3600) / 60);
-          const durationStr = hrs > 0 ? `${hrs} hr ${mins} min` : `${mins} min`;
+            const totalKm = Math.round(meters / 1000);
+            const hrs = Math.floor(seconds / 3600);
+            const mins = Math.round((seconds % 3600) / 60);
+            const durationStr = hrs > 0 ? `${hrs} hr ${mins} min` : `${mins} min`;
+            const poly = route.overview_polyline || "";
 
-          setDistance(totalKm);
-          setDuration(durationStr);
-          if (route.overview_polyline) {
-            setPolyline(route.overview_polyline);
+            setDistance(totalKm);
+            setDuration(durationStr);
+            if (poly) setPolyline(poly);
           }
         }
-      }
-    );
+      );
+    } catch (err) {
+      console.warn("Route calculation note:", err);
+    }
   }, [dep, dest, pts]);
 
-  // Sync back to parent form whenever state changes
-  useEffect(() => {
+  const notifyChange = (updatedDep, updatedDest, updatedPts, updatedPoly, updatedDist, updatedDur) => {
     if (onChange) {
       onChange({
-        departure_data: dep,
-        destination_data: dest,
-        waypoints: pts,
-        route_polyline: polyline,
-        total_distance: distance,
-        estimated_duration: duration,
+        departure_data: updatedDep,
+        destination_data: updatedDest,
+        waypoints: updatedPts,
+        route_polyline: updatedPoly,
+        total_distance: updatedDist,
+        estimated_duration: updatedDur,
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dep, dest, pts, polyline, distance, duration]);
+  };
+
+  const handleDepSelect = (place) => {
+    setDep(place);
+    notifyChange(place, dest, pts, polyline, distance, duration);
+  };
+
+  const handleDestSelect = (place) => {
+    setDest(place);
+    notifyChange(dep, place, pts, polyline, distance, duration);
+  };
 
   const addWaypoint = (ptData) => {
     const nextOrder = pts.length + 1;
@@ -114,12 +133,16 @@ export default function RoutePlanner({
       description: ptData.description || "",
       formattedAddress: ptData.formattedAddress || ptData.name || "",
     };
-    setPts((prev) => [...prev, newPt]);
+    const nextPts = [...pts, newPt];
+    setPts(nextPts);
     setNewStopName("");
+    notifyChange(dep, dest, nextPts, polyline, distance, duration);
   };
 
   const removeWaypoint = (idx) => {
-    setPts((prev) => prev.filter((_, i) => i !== idx).map((p, i) => ({ ...p, order: i + 1 })));
+    const nextPts = pts.filter((_, i) => i !== idx).map((p, i) => ({ ...p, order: i + 1 }));
+    setPts(nextPts);
+    notifyChange(dep, dest, nextPts, polyline, distance, duration);
   };
 
   const moveWaypoint = (idx, direction) => {
@@ -129,13 +152,15 @@ export default function RoutePlanner({
     const temp = updated[idx];
     updated[idx] = updated[targetIdx];
     updated[targetIdx] = temp;
-    setPts(updated.map((p, i) => ({ ...p, order: i + 1 })));
+    const nextPts = updated.map((p, i) => ({ ...p, order: i + 1 }));
+    setPts(nextPts);
+    notifyChange(dep, dest, nextPts, polyline, distance, duration);
   };
 
   const updateWaypoint = (idx, field, val) => {
-    setPts((prev) =>
-      prev.map((p, i) => (i === idx ? { ...p, [field]: val } : p))
-    );
+    const nextPts = pts.map((p, i) => (i === idx ? { ...p, [field]: val } : p));
+    setPts(nextPts);
+    notifyChange(dep, dest, nextPts, polyline, distance, duration);
   };
 
   const mapMarkers = [
@@ -168,7 +193,7 @@ export default function RoutePlanner({
               </Label>
               <PlacesAutocomplete
                 value={dep.name}
-                onPlaceSelect={(place) => setDep(place)}
+                onPlaceSelect={handleDepSelect}
                 placeholder="Search departure city (e.g. Chandigarh, Delhi...)"
                 dataTestId="dep-places-input"
               />
@@ -182,7 +207,7 @@ export default function RoutePlanner({
               </Label>
               <PlacesAutocomplete
                 value={dest.name}
-                onPlaceSelect={(place) => setDest(place)}
+                onPlaceSelect={handleDestSelect}
                 placeholder="Search destination (e.g. Kasol, Spiti...)"
                 dataTestId="dest-places-input"
               />
@@ -222,7 +247,7 @@ export default function RoutePlanner({
         <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground px-1">
             <span>Route Sequence ({pts.length} Stops)</span>
-            <span>Drag / Click map to add</span>
+            <span>Click map to add</span>
           </div>
 
           {/* DEPARTURE NODE */}

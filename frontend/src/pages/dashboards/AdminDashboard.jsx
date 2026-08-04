@@ -98,6 +98,36 @@ export function formatTime12h(timeStr) {
   return timeStr;
 }
 
+import { Component } from "react";
+
+class SafeErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error, errorInfo) {
+    console.error("Dashboard caught error:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 text-center space-y-4 bg-muted/40 rounded-lg border border-border my-4">
+          <AlertTriangle className="h-10 w-10 text-amber-500 mx-auto" />
+          <h3 className="text-base font-semibold text-foreground">Something went wrong rendering the editor</h3>
+          <p className="text-xs text-muted-foreground">{this.state.error?.message || "An unexpected rendering error occurred."}</p>
+          <Button size="sm" onClick={() => this.setState({ hasError: false, error: null })} className="rounded-full">
+            Reset & Try Again
+          </Button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function TripEditor({ trip, onSaved, onClose }) {
   const [form, setForm] = useState(trip ? {
     ...empty, ...trip,
@@ -834,7 +864,9 @@ export default function AdminDashboard() {
                 </DialogTrigger>
                 <DialogContent className="max-w-6xl max-h-[92vh] overflow-y-auto">
                   <DialogHeader><DialogTitle className="text-lg sm:text-xl font-semibold text-foreground">{editing ? "Edit trip" : "Publish new trip"}</DialogTitle></DialogHeader>
-                  <TripEditor trip={editing} onSaved={()=>{setEditorOpen(false);loadAll();}} onClose={()=>setEditorOpen(false)}/>
+                  <SafeErrorBoundary>
+                    <TripEditor trip={editing} onSaved={()=>{setEditorOpen(false);loadAll();}} onClose={()=>setEditorOpen(false)}/>
+                  </SafeErrorBoundary>
                 </DialogContent>
               </Dialog>
             </div>
