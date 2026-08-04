@@ -36,12 +36,23 @@ export const inr = (n) =>
     maximumFractionDigits: 0,
   }).format(Number(n || 0));
 
-// Memory cache for trip detail prefetching on hover
-const prefetchCache = new Map();
+// Response Promise cache for trip detail prefetching on hover & instant loads
+const tripDetailCache = new Map();
 
-export const prefetchTripDetail = (id) => {
-  if (!id || prefetchCache.has(id)) return;
-  prefetchCache.set(id, true);
-  api.get(`/trips/${id}`).catch(() => prefetchCache.delete(id));
+export const prefetchTripDetail = (idOrSlug) => {
+  if (!idOrSlug || tripDetailCache.has(idOrSlug)) return;
+  const promise = api.get(`/trips/${idOrSlug}`).then((r) => r.data);
+  tripDetailCache.set(idOrSlug, promise);
+  promise.catch(() => tripDetailCache.delete(idOrSlug));
+};
+
+export const fetchTripDetail = (idOrSlug) => {
+  if (tripDetailCache.has(idOrSlug)) {
+    return tripDetailCache.get(idOrSlug);
+  }
+  const promise = api.get(`/trips/${idOrSlug}`).then((r) => r.data);
+  tripDetailCache.set(idOrSlug, promise);
+  promise.catch(() => tripDetailCache.delete(idOrSlug));
+  return promise;
 };
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { api, formatErr, inr } from "@/lib/api";
+import { api, formatErr, inr, fetchTripDetail } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -459,9 +459,8 @@ export default function TripDetail() {
   });
 
   useEffect(() => {
-    api.get(`/trips/${id}`).then(r => {
-      setTrip(r.data);
-      const t = r.data;
+    fetchTripDetail(id).then(t => {
+      setTrip(t);
       if (t) {
         document.title = `${t.name} — Ghumi Ghumi Student Expeditions`;
         
