@@ -1,0 +1,42 @@
+import os
+import logging
+from motor.motor_asyncio import AsyncIOMotorClient
+
+logger = logging.getLogger("ghumighumi.database")
+
+MONGO_URL = os.environ.get('MONGO_URL', '')
+DB_NAME = os.environ.get('DB_NAME', 'ghumighumi')
+
+# Render-optimized MongoDB Motor connection pool (single client instance)
+# maxPoolSize=20, minPoolSize=1, maxIdleTimeMS=45000
+client = AsyncIOMotorClient(
+    MONGO_URL,
+    maxPoolSize=20,
+    minPoolSize=1,
+    maxIdleTimeMS=45000
+) if MONGO_URL else None
+
+db = client[DB_NAME] if client else None
+
+def get_db():
+    return db
+
+async def init_indexes():
+    """Verify and create required database indexes on startup."""
+    if db is None:
+        logger.warning("MongoDB db instance not available for index initialization.")
+        return
+    try:
+        await db.users.create_index("email")
+        await db.users.create_index("id", unique=True)
+        await db.trips.create_index("id", unique=True)
+        await db.trips.create_index("trip_code")
+        await db.trips.create_index([("start_date", 1), ("status", 1)])
+        await db.payments.create_index([("user_id", 1), ("trip_id", 1)])
+        await db.itinerary.create_index([("trip_id", 1), ("day", 1)])
+        await db.announcements.create_index([("trip_id", 1), ("created_at", -1)])
+        await db.photos.create_index([("trip_id", 1), ("created_at", -1)])
+        await db.student_profiles.create_index("user_id")
+        logger.info("MongoDB indexes verified successfully.")
+    except Exception as e:
+        logger.warning(f"Index initialization note: {e}")
