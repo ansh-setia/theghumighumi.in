@@ -758,8 +758,20 @@ export default function AdminDashboard() {
             <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1 scrollbar-none">
               {enrollments.slice(0, 10).map((item) => {
                 const isContacted = item.contact_status === "contacted";
-                const cleanPhone = (item.student_contact || "").replace(/\D/g, "");
+                const phoneNum = item.student_contact || item.contact_number || item.parent_contact_number || item.parent_contact || "";
+                const cleanPhone = phoneNum.replace(/\D/g, "");
                 const enrollmentKey = item.id || item.session_id;
+
+                let dateDisplay = "Recently";
+                if (item.created_at || item.paid_at) {
+                  try {
+                    const d = new Date(item.created_at || item.paid_at);
+                    if (!isNaN(d.getTime())) {
+                      dateDisplay = d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+                    }
+                  } catch (e) {}
+                }
+
                 return (
                   <div
                     key={enrollmentKey}
@@ -784,7 +796,7 @@ export default function AdminDashboard() {
                         <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2 mt-0.5">
                           <span className="font-semibold text-foreground">{item.trip_name}</span>
                           {item.trip_destination && <span>· {item.trip_destination}</span>}
-                          <span>· Enrolled {new Date(item.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                          <span>· Enrolled {dateDisplay}</span>
                         </div>
                       </div>
                     </div>
@@ -991,8 +1003,21 @@ export default function AdminDashboard() {
                     .filter(e => enrollmentFilter === "all" ? true : enrollmentFilter === "pending" ? e.contact_status !== "contacted" : e.contact_status === "contacted")
                     .map((item) => {
                       const isContacted = item.contact_status === "contacted";
-                      const cleanPhone = (item.student_contact || "").replace(/\D/g, "");
+                      const phoneNum = item.student_contact || item.contact_number || item.parent_contact_number || item.parent_contact || "";
+                      const cleanPhone = phoneNum.replace(/\D/g, "");
+                      const parentPhoneNum = item.parent_contact || item.parent_contact_number || "";
                       const enrollmentKey = item.id || item.session_id;
+
+                      let dateDisplay = "Recently";
+                      if (item.created_at || item.paid_at) {
+                        try {
+                          const d = new Date(item.created_at || item.paid_at);
+                          if (!isNaN(d.getTime())) {
+                            dateDisplay = d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+                          }
+                        } catch (e) {}
+                      }
+
                       return (
                         <tr key={enrollmentKey} className="border-b border-border/50 text-foreground/90 hover:bg-muted/30 transition-colors">
                           <td className="p-3 font-semibold">
@@ -1004,11 +1029,11 @@ export default function AdminDashboard() {
                             <div className="text-xs text-muted-foreground">{item.trip_destination} {item.trip_code && `(${item.trip_code})`}</div>
                           </td>
                           <td className="p-3 text-xs">
-                            <div>{item.student_contact || "No phone"}</div>
-                            {item.parent_contact && <div className="text-muted-foreground">Parent: {item.parent_contact}</div>}
+                            <div>{phoneNum || "No phone"}</div>
+                            {parentPhoneNum && <div className="text-muted-foreground">Parent: {parentPhoneNum}</div>}
                           </td>
                           <td className="p-3 text-xs whitespace-nowrap">
-                            {new Date(item.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                            {dateDisplay}
                           </td>
                           <td className="p-3">
                             <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 text-xs" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 text-xs"}>

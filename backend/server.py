@@ -1306,25 +1306,43 @@ async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depend
 # ---------- ENROLLMENTS ----------
 @api.get("/admin/enrollments")
 async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
-    payments = await db.payments.find({"status": "paid"}, {"_id": 0}).sort("paid_at", -1).to_list(200)
+    raw_payments = await db.payments.find({"status": "paid"}, {"_id": 0}).to_list(300)
+    # Sort by created_at or paid_at descending
+    raw_payments.sort(key=lambda x: x.get("created_at") or x.get("paid_at") or "", reverse=True)
+
     enrollments = []
-    for p in payments:
-        student_fut = db.students.find_one({"user_id": p["user_id"]}, {"_id": 0})
-        trip_fut = db.trips.find_one({"id": p["trip_id"]}, {"_id": 0})
-        student, trip = await asyncio.gather(student_fut, trip_fut)
+    for p in raw_payments:
+        student_fut = db.students.find_one({"user_id": p.get("user_id")}, {"_id": 0})
+        user_fut = db.users.find_one({"id": p.get("user_id")}, {"_id": 0})
+        trip_fut = db.trips.find_one({"id": p.get("trip_id")}, {"_id": 0})
+        student, user, trip = await asyncio.gather(student_fut, user_fut, trip_fut)
+
+        student_name = p.get("student_name") or (student.get("full_name") if student else None) or (user.get("full_name") if user else "Student")
+        student_phone = p.get("student_contact") or p.get("contact_number") or (student.get("contact_number") if student else None) or ""
+        parent_phone = p.get("parent_contact") or p.get("parent_contact_number") or (student.get("parent_contact_number") if student else None) or ""
+        student_email = p.get("student_email") or (user.get("email") if user else "")
+        trip_name = p.get("trip_name") or (trip.get("name") if trip else "Trip")
+        trip_dest = trip.get("destination", "") if trip else ""
+        date_val = p.get("created_at") or p.get("paid_at") or now_iso()
+
         enrollments.append({
-            "id": p["id"],
-            "session_id": p.get("session_id", p["id"]),
-            "user_id": p["user_id"],
-            "trip_id": p["trip_id"],
-            "student_name": student.get("full_name", "Student") if student else "Student",
-            "contact_number": student.get("contact_number", "") if student else "",
-            "parent_contact_number": student.get("parent_contact_number", "") if student else "",
-            "trip_name": trip.get("name", "Trip") if trip else "Trip",
+            "id": p.get("id") or p.get("session_id", new_id()),
+            "session_id": p.get("session_id") or p.get("id", new_id()),
+            "user_id": p.get("user_id", ""),
+            "trip_id": p.get("trip_id", ""),
+            "student_name": student_name,
+            "student_contact": student_phone,
+            "contact_number": student_phone,
+            "parent_contact": parent_phone,
+            "parent_contact_number": parent_phone,
+            "student_email": student_email,
+            "trip_name": trip_name,
+            "trip_destination": trip_dest,
             "amount": p.get("amount", 0),
             "sharing_type": p.get("sharing_type", "single"),
             "contact_status": p.get("contact_status", "pending"),
-            "paid_at": p.get("paid_at", p.get("created_at", "")),
+            "created_at": date_val,
+            "paid_at": date_val,
         })
     return enrollments
 
