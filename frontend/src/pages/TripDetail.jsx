@@ -722,6 +722,112 @@ export default function TripDetail() {
             </div>
             <p className="mt-6 text-base leading-relaxed text-foreground/90">{trip.description}</p>
 
+            {/* MOBILE ONLY BOOK & ENROLL PANEL (DISPLAYED FIRST BEFORE ITINERARY ON MOBILE) */}
+            <div className="block lg:hidden mt-8">
+              <div className="bg-card border border-border rounded-xl p-5 shadow-xs space-y-4">
+                <div>
+                  <span className="label-caps text-muted-foreground">Book your seat</span>
+                  
+                  {/* EARLY BIRD BADGE & LIVE COUNTDOWN */}
+                  {chosen?.isEarlyBird && (
+                    <div className="mt-2 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className="bg-[hsl(150_25%_18%)] text-white text-[10px] font-bold tracking-wider px-2.5 py-0.5 rounded-full">
+                          EARLY BIRD
+                        </Badge>
+                        <Badge variant="outline" className="text-[10px] font-semibold text-emerald-600 border-emerald-500/30">
+                          Save {inr(chosen.discountAmount)} ({chosen.discountPercent}% OFF)
+                        </Badge>
+                      </div>
+                      <EarlyBirdCountdown offerEnd={trip.offer_end} />
+                    </div>
+                  )}
+
+                  <div className="flex items-baseline gap-2.5 mt-2">
+                    {chosen?.isEarlyBird ? (
+                      <>
+                        <span className="text-sm text-muted-foreground line-through font-mono">
+                          {inr(chosen.basePrice)}
+                        </span>
+                        <span className="stat-num text-3xl font-extrabold text-foreground font-mono">
+                          {inr(chosen.amount)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="stat-num text-3xl font-extrabold text-foreground font-mono">
+                        {inr(chosen?.amount)}
+                      </span>
+                    )}
+                    <span className="text-xs text-muted-foreground">per person</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="label-caps text-[10px] text-muted-foreground">Sharing option</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {opts.map(o => (
+                      <button
+                        key={o.key}
+                        data-testid={`sharing-mobile-${o.key}`}
+                        onClick={() => setSharing(o.key)}
+                        className={`rounded-lg border p-3 text-left text-xs transition-all duration-200 ${sharing===o.key?"border-primary bg-primary/10 text-foreground font-semibold shadow-2xs":"border-border bg-card text-foreground hover:border-[hsl(150_25%_18%)]"}`}
+                      >
+                        <div className="font-semibold text-foreground">{o.label}</div>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          {o.isEarlyBird ? (
+                            <>
+                              <span className="text-[10px] text-muted-foreground line-through">{inr(o.basePrice)}</span>
+                              <span className="font-bold text-foreground font-mono text-xs">{inr(o.amount)}</span>
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground font-mono">{inr(o.amount)}</span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Button
+                  data-testid="book-now-btn-mobile"
+                  disabled={paying || trip.status === "completed" || enrolledSuccess}
+                  onClick={startCheckout}
+                  size="lg"
+                  className="w-full mt-4 rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors"
+                >
+                  {paying ? "Enrolling…" : enrolledSuccess ? "Enrolled Successfully!" : trip.status === "completed" ? "Trip Completed" : "Book & Enroll"}
+                  <Route className="h-4 w-4 ml-2"/>
+                </Button>
+
+                {/* Direct Contact & WhatsApp Notice */}
+                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-950 dark:text-emerald-200 space-y-1.5">
+                  <div className="font-medium leading-tight text-[11px]">
+                    📞 Once you book & enroll, <strong>you will be contacted shortly</strong> by our team.
+                  </div>
+                  <a
+                    href="https://wa.me/919149151900"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 hover:underline text-xs"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Connect on WhatsApp: +91 9149151900
+                  </a>
+                </div>
+
+                {!user && (
+                  <p className="text-[11px] text-muted-foreground mt-2">
+                    <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">Create a student account</Link> to book.
+                  </p>
+                )}
+                {user && user.role !== "student" && (
+                  <p className="text-[11px] text-destructive mt-2">
+                    Signed in as <b>{user.role.replace("_"," ")}</b>. Only student accounts can book. Log out and <Link to="/register" className="text-primary font-semibold hover:text-primary/85 hover:underline transition-colors">register as a student</Link>.
+                  </p>
+                )}
+              </div>
+            </div>
+
             {/* TABS */}
             <Tabs defaultValue="itinerary" className="mt-10">
               <TabsList data-testid="trip-tabs" className="rounded-full bg-muted border border-border p-1 h-auto">
@@ -784,8 +890,8 @@ export default function TripDetail() {
             </Tabs>
           </div>
 
-          {/* BOOKING SIDE PANEL */}
-          <aside className="lg:col-span-4">
+          {/* DESKTOP SIDEBAR BOOKING PANEL */}
+          <aside className="hidden lg:block lg:col-span-4">
             <div className="bg-card border border-border rounded-xl p-6 sticky top-24 shadow-sm space-y-4">
               <div>
                 <span className="label-caps text-muted-foreground">Book your seat</span>
