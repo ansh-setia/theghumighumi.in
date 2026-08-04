@@ -1132,62 +1132,30 @@ async def reset_parent_password(trip_id: str, body: dict, admin: dict = Depends(
 @api.get("/featured-promo")
 async def get_public_featured_promo():
     config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
-    
-    # Auto-initialize default config if none exists or if unconfigured in DB
-    if not config or (config.get("enabled") is None and not config.get("trip_id")):
-        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0})
-        if not first_trip:
-            first_trip = await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
-        
-        if first_trip:
-            config = {
-                "id": "featured_promo",
-                "enabled": True,
-                "trip_id": first_trip["id"],
-                "badge_text": "FEATURED EXPEDITION",
-                "headline": "Limited Early Bird Rates Available",
-                "promo_start": None,
-                "promo_end": None,
-                "redisplay_hours": 24,
-            }
-            await db.promotions.update_one({"id": "featured_promo"}, {"$set": config}, upsert=True)
-            return {"active": True, "config": config, "trip": first_trip}
+    if not config:
+        config = {"id": "featured_promo", "enabled": True}
+
+    # If promo is explicitly disabled by admin for a configured trip
+    if config.get("enabled") is False and config.get("trip_id"):
         return {"active": False, "promo": None}
 
-    # If config exists but enabled is False and trip_id was unconfigured, enable default trip
-    if config.get("enabled") is False:
-        if not config.get("trip_id"):
-            first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0}) or await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
-            if first_trip:
-                config["enabled"] = True
-                config["trip_id"] = first_trip["id"]
-                await db.promotions.update_one({"id": "featured_promo"}, {"$set": {"enabled": True, "trip_id": first_trip["id"]}}, upsert=True)
-                return {"active": True, "config": config, "trip": first_trip}
-        return {"active": False, "promo": None}
-
-    # Check date window if configured
-    now = now_iso()
-    start = config.get("promo_start")
-    end = config.get("promo_end")
-    if start and now < start:
-        return {"active": False, "promo": None}
-    if end and now > end:
-        return {"active": False, "promo": None}
-
+    # Fetch configured trip or fallback to first active/upcoming trip
     trip_id = config.get("trip_id")
     trip = None
     if trip_id:
         trip = await db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
         
     if not trip:
-        trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0}) or await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
+        trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0})
+    if not trip:
+        trip = await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
 
     if not trip:
         return {"active": False, "promo": None}
 
     return {
         "active": True,
-        "config": config,
+        "config": {**config, "enabled": True, "trip_id": trip["id"]},
         "trip": trip
     }
 
