@@ -1525,15 +1525,26 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     if not is_student_profile_complete(prof):
         raise HTTPException(400, "Please complete your student profile before enrolling for a trip.")
 
-    trip = await db.trips.find_one({"id": req.trip_id})
+    # 1. Direct lookup by id or slug
+    trip = await db.trips.find_one({"$or": [{"id": req.trip_id}, {"slug": req.trip_id}]})
     if not trip:
-        raise HTTPException(404, "Trip not found")
+        # 2. Fallback scan for computed slug
+        all_trips = await db.trips.find({}, {"_id": 0}).to_list(500)
+        for t in all_trips:
+            computed = t.get("slug") or generate_slug(t.get("name", ""))
+            if computed == req.trip_id or t.get("name", "").lower().replace(" ", "-") == req.trip_id.lower():
+                trip = t
+                break
 
+    if not trip:
+        raise HTTPException(404, f"Trip '{req.trip_id}' not found")
+
+    real_trip_id = trip["id"]
     amount = get_effective_price(trip, req.sharing_type)
 
     origin = req.origin_url.rstrip("/")
-    success_url = f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}&trip_id={req.trip_id}"
-    cancel_url = f"{origin}/payment/cancel?trip_id={req.trip_id}"
+    success_url = f"{origin}/payment/success?session_id={{CHECKOUT_SESSION_ID}}&trip_id={real_trip_id}"
+    cancel_url = f"{origin}/payment/cancel?trip_id={real_trip_id}"
 
     stripe = StripeCheckout(api_key=STRIPE_API_KEY)
     checkout_req = CheckoutSessionRequest(
@@ -1543,7 +1554,7 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         cancel_url=cancel_url,
         metadata={
             "user_id": user["id"],
-            "trip_id": req.trip_id,
+            "trip_id": real_trip_id,
             "sharing_type": req.sharing_type,
             "student_name": user["full_name"],
             "trip_name": trip["name"],
@@ -1555,7 +1566,7 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "id": new_id(),
         "session_id": session.session_id,
         "user_id": user["id"],
-        "trip_id": req.trip_id,
+        "trip_id": real_trip_id,
         "amount": amount,
         "sharing_type": req.sharing_type,
         "status": "pending",

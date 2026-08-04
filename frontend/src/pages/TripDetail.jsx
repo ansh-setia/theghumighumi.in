@@ -447,7 +447,7 @@ export default function TripDetail() {
     setPaying(true);
     try {
       const { data } = await api.post("/payments/checkout", {
-        trip_id: id,
+        trip_id: trip?.id || id,
         sharing_type: sharing,
         origin_url: window.location.origin,
       });
