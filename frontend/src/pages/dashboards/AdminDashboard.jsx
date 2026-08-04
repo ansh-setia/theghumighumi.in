@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2, Edit, MapPin, Image as ImageIcon, Calendar, Users, ClipboardList, DollarSign, KeyRound, Bell, CheckCircle2, AlertTriangle, MessageCircle, Clock } from "lucide-react";
 import MapView from "@/components/MapView";
+import PlacesAutocomplete from "@/components/PlacesAutocomplete";
+import RoutePlanner from "@/components/RoutePlanner";
 
 const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
@@ -233,7 +235,19 @@ function TripEditor({ trip, onSaved, onClose }) {
     <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-1 sm:pr-2">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div><Label>Trip name</Label><Input value={form.name} onChange={e=>patch("name",e.target.value)} data-testid="tf-name"/></div>
-        <div><Label>Destination</Label><Input value={form.destination} onChange={e=>patch("destination",e.target.value)} data-testid="tf-dest"/></div>
+        <div>
+          <Label>Destination (Google Places Search)</Label>
+          <PlacesAutocomplete
+            value={form.destination}
+            onChange={(val) => patch("destination", val)}
+            onPlaceSelect={(place) => {
+              patch("destination", place.name);
+              patch("destination_data", place);
+            }}
+            placeholder="Search destination in India (e.g. Kasol, Spiti...)"
+            dataTestId="tf-dest"
+          />
+        </div>
         <div><Label>Start date</Label><Input type="date" value={form.start_date?.slice(0,10)||""} onChange={e=>patch("start_date",e.target.value)} data-testid="tf-start"/></div>
         <div><Label>End date</Label><Input type="date" value={form.end_date?.slice(0,10)||""} onChange={e=>patch("end_date",e.target.value)} data-testid="tf-end"/></div>
         <div><Label>Trip code (parent login username)</Label><Input value={form.trip_code} onChange={e=>patch("trip_code",e.target.value.toUpperCase())} placeholder="MANALI2027" disabled={!!trip?.id} data-testid="tf-code"/></div>
@@ -295,6 +309,24 @@ function TripEditor({ trip, onSaved, onClose }) {
             <Button size="icon" variant="ghost" onClick={()=>patch("checkpoints",form.checkpoints.filter((_,idx)=>idx!==i))}><Trash2 className="h-4 w-4"/></Button>
           </div>
         ))}
+      </div>
+
+      <div className="pt-4 border-t border-border space-y-3">
+        <span className="label-caps flex items-center gap-2 text-primary font-bold">
+          <Route className="h-4 w-4" /> Google Maps Route & Waypoint Planner
+        </span>
+        <p className="text-xs text-muted-foreground">
+          Define full departure, destination, stops, distance, and duration.
+        </p>
+        <RoutePlanner
+          departureData={form.departure_data}
+          destinationData={form.destination_data}
+          waypoints={form.waypoints || []}
+          routePolyline={form.route_polyline || ""}
+          totalDistance={form.total_distance || 0}
+          estimatedDuration={form.estimated_duration || ""}
+          onChange={(routeData) => setForm((f) => ({ ...f, ...routeData }))}
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">

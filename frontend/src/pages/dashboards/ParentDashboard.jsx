@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import MapView from "@/components/MapView";
-import { Phone, MapPin, Calendar, Users, CheckCircle2, Circle, LogOut, ShieldCheck, Ambulance, Building2, Award, Info } from "lucide-react";
+import { Phone, MapPin, Calendar, Users, CheckCircle2, Circle, LogOut, ShieldCheck, Ambulance, Building2, Award, Info, Route } from "lucide-react";
 
 const COMPANY = {
   name: "GhumiGhumi Adventures Pvt. Ltd.",
@@ -245,11 +245,44 @@ export default function ParentDashboard() {
             </div>
           ) : (
             <>
-              <div className="rounded-lg overflow-hidden border border-border">
+              {/* WAYPOINTS ROUTE PROGRESS CHECKLIST */}
+              {trip?.waypoints && trip.waypoints.length > 0 && (
+                <div className="bg-card border border-border rounded-lg p-4 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-primary flex items-center gap-1.5"><Route className="h-4 w-4" /> Planned Route Progress</span>
+                    <Badge variant="outline" className="font-mono text-[10px]">{trip.total_distance ? `${trip.total_distance} km` : ""} {trip.estimated_duration ? `• ${trip.estimated_duration}` : ""}</Badge>
+                  </div>
+
+                  <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-600 text-xs font-semibold whitespace-nowrap border border-emerald-500/20">
+                      <span>🛫</span> {trip.departure_data?.name || "Departure"} <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 ml-1" />
+                    </div>
+                    {trip.waypoints.map((w, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-muted-foreground/50 text-xs">➔</span>
+                        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-muted text-foreground text-xs font-medium whitespace-nowrap border border-border">
+                          <span>📍</span> {w.name} {w.arrivalTime ? `(${w.arrivalTime})` : ""}
+                        </div>
+                      </div>
+                    ))}
+                    <span className="text-muted-foreground/50 text-xs">➔</span>
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold whitespace-nowrap border border-primary/20">
+                      <span>⛰️</span> {trip.destination_data?.name || trip.destination || "Destination"}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-lg overflow-hidden border border-border shadow-sm">
                 <MapView
-                  markers={[{lat:latestLoc.lat,lng:latestLoc.lng,type:"current",name:"Trek leader",description:latestLoc.updated_by}]}
+                  markers={[
+                    { lat: latestLoc.lat, lng: latestLoc.lng, type: "current", name: "Trek Leader (Live)", description: latestLoc.updated_by },
+                    ...(trip?.departure_data?.latitude ? [{ lat: trip.departure_data.latitude, lng: trip.departure_data.longitude, type: "departure", name: `Departure: ${trip.departure_data.name}` }] : []),
+                    ...(trip?.destination_data?.latitude ? [{ lat: trip.destination_data.latitude, lng: trip.destination_data.longitude, type: "destination", name: `Destination: ${trip.destination_data.name}` }] : []),
+                    ...(trip?.waypoints || []).map((w) => ({ lat: w.latitude, lng: w.longitude, type: w.type || "stop", name: w.name })),
+                  ]}
                   polylinePoints={polyline}
-                  height="420px"
+                  height="440px"
                 />
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">

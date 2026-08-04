@@ -417,6 +417,23 @@ class LocationPoint(BaseModel):
     name: Optional[str] = None
     address: Optional[str] = None
 
+class LocationData(BaseModel):
+    name: str
+    placeId: Optional[str] = ""
+    latitude: float
+    longitude: float
+    formattedAddress: Optional[str] = ""
+
+class WaypointItem(BaseModel):
+    order: int
+    name: str
+    latitude: float
+    longitude: float
+    type: Optional[str] = "stop"
+    arrivalTime: Optional[str] = ""
+    description: Optional[str] = ""
+    formattedAddress: Optional[str] = ""
+
 class TripCreate(BaseModel):
     name: str
     destination: str
@@ -428,6 +445,12 @@ class TripCreate(BaseModel):
     departure_location: Optional[LocationPoint] = None
     destination_location: Optional[LocationPoint] = None
     checkpoints: List[LocationPoint] = []
+    departure_data: Optional[LocationData] = None
+    destination_data: Optional[LocationData] = None
+    waypoints: List[WaypointItem] = []
+    route_polyline: Optional[str] = ""
+    total_distance: Optional[float] = 0
+    estimated_duration: Optional[str] = ""
     images: List[str] = []
     inclusions: List[str] = []
     exclusions: List[str] = []
@@ -450,6 +473,12 @@ class TripUpdate(BaseModel):
     departure_location: Optional[LocationPoint] = None
     destination_location: Optional[LocationPoint] = None
     checkpoints: Optional[List[LocationPoint]] = None
+    departure_data: Optional[LocationData] = None
+    destination_data: Optional[LocationData] = None
+    waypoints: Optional[List[WaypointItem]] = None
+    route_polyline: Optional[str] = None
+    total_distance: Optional[float] = None
+    estimated_duration: Optional[str] = None
     images: Optional[List[str]] = None
     inclusions: Optional[List[str]] = None
     exclusions: Optional[List[str]] = None
@@ -944,6 +973,12 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
         "departure_location": req.departure_location.model_dump() if req.departure_location else None,
         "destination_location": req.destination_location.model_dump() if req.destination_location else None,
         "checkpoints": [c.model_dump() for c in req.checkpoints],
+        "departure_data": req.departure_data.model_dump() if req.departure_data else None,
+        "destination_data": req.destination_data.model_dump() if req.destination_data else None,
+        "waypoints": [w.model_dump() for w in req.waypoints],
+        "route_polyline": req.route_polyline or "",
+        "total_distance": req.total_distance or 0,
+        "estimated_duration": req.estimated_duration or "",
         "images": uploaded_images,
         "inclusions": req.inclusions,
         "exclusions": req.exclusions,
@@ -975,6 +1010,13 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
 
     if "sharing" in data and data["sharing"] is not None:
         data["sharing"] = req.sharing.model_dump(exclude_unset=True)
+
+    if "departure_data" in data and data["departure_data"] is not None:
+        data["departure_data"] = req.departure_data.model_dump()
+    if "destination_data" in data and data["destination_data"] is not None:
+        data["destination_data"] = req.destination_data.model_dump()
+    if "waypoints" in data and data["waypoints"] is not None:
+        data["waypoints"] = [w.model_dump() for w in req.waypoints]
 
     if data:
         await db.trips.update_one({"id": trip_id}, {"$set": data})
