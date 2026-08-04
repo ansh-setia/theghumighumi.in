@@ -489,6 +489,16 @@ class ItineraryItemCreate(BaseModel):
     description: str = ""
     scheduled_time: str = ""
 
+class ItineraryUpdate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    day: Optional[int] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    scheduled_time: Optional[str] = None
+    status: Optional[Literal["pending", "completed", "delayed"]] = None
+    notes: Optional[str] = None
+    photos: Optional[List[str]] = None
+
 class LocationUpdate(BaseModel):
     trip_id: str
     lat: float
