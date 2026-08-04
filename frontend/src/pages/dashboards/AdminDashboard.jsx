@@ -277,25 +277,12 @@ function TripEditor({ trip, onSaved, onClose }) {
     <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-1 sm:pr-2">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div><Label>Trip name</Label><Input value={form.name} onChange={e=>patch("name",e.target.value)} data-testid="tf-name"/></div>
-        <div>
-          <Label>Destination (Google Places Search)</Label>
-          <PlacesAutocomplete
-            value={form.destination}
-            onChange={(val) => patch("destination", val)}
-            onPlaceSelect={(place) => {
-              patch("destination", place.name);
-              patch("destination_data", place);
-            }}
-            placeholder="Search destination in India (e.g. Kasol, Spiti...)"
-            dataTestId="tf-dest"
-          />
-        </div>
         <div><Label>Start date</Label><Input type="date" value={form.start_date?.slice(0,10)||""} onChange={e=>patch("start_date",e.target.value)} data-testid="tf-start"/></div>
         <div><Label>End date</Label><Input type="date" value={form.end_date?.slice(0,10)||""} onChange={e=>patch("end_date",e.target.value)} data-testid="tf-end"/></div>
         <div><Label>Trip code (parent login username)</Label><Input value={form.trip_code} onChange={e=>patch("trip_code",e.target.value.toUpperCase())} placeholder="MANALI2027" disabled={!!trip?.id} data-testid="tf-code"/></div>
         <div><Label>Parent password {trip?.id && "(leave blank to keep)"}</Label><Input value={form.parent_password} onChange={e=>patch("parent_password",e.target.value)} placeholder="TREK@2027" data-testid="tf-pw"/></div>
         <div><Label>Max students</Label><Input type="number" value={form.max_students} onChange={e=>patch("max_students",parseInt(e.target.value||"0"))} data-testid="tf-max"/></div>
-        <div><Label>Status</Label>
+        <div className="sm:col-span-2"><Label>Status</Label>
           <Select value={form.status||"upcoming"} onValueChange={v=>patch("status",v)}>
             <SelectTrigger data-testid="tf-status"><SelectValue/></SelectTrigger>
             <SelectContent>
@@ -333,11 +320,6 @@ function TripEditor({ trip, onSaved, onClose }) {
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <LocationPicker label="Departure" value={form.departure_location} onChange={v=>patch("departure_location",v)}/>
-        <LocationPicker label="Destination" value={form.destination_location} onChange={v=>patch("destination_location",v)}/>
-      </div>
-
       <div>
         <div className="flex items-center justify-between">
           <span className="label-caps">Checkpoints on route</span>
@@ -367,7 +349,11 @@ function TripEditor({ trip, onSaved, onClose }) {
           routePolyline={form.route_polyline || ""}
           totalDistance={form.total_distance || 0}
           estimatedDuration={form.estimated_duration || ""}
-          onChange={(routeData) => setForm((f) => ({ ...f, ...routeData }))}
+          onChange={(routeData) => setForm((f) => ({
+            ...f,
+            ...routeData,
+            destination: routeData.destination_data?.name || f.destination,
+          }))}
         />
       </div>
 

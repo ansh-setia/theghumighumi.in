@@ -507,15 +507,29 @@ export default function TripDetail() {
 
   const mapMarkers = [];
   const polyline = [];
-  if (trip.departure_location) {
+
+  if (trip.departure_data?.latitude) {
+    mapMarkers.push({ lat: trip.departure_data.latitude, lng: trip.departure_data.longitude, type: "departure", name: `Departure: ${trip.departure_data.name}` });
+    polyline.push({ lat: trip.departure_data.latitude, lng: trip.departure_data.longitude });
+  } else if (trip.departure_location) {
     mapMarkers.push({ ...trip.departure_location, type: "departure", name: `Departure · ${trip.departure_location.name || ""}` });
     polyline.push(trip.departure_location);
   }
+
+  (trip.waypoints || []).forEach((w) => {
+    mapMarkers.push({ lat: w.latitude, lng: w.longitude, type: w.type || "stop", name: w.name });
+    polyline.push({ lat: w.latitude, lng: w.longitude });
+  });
+
   (trip.checkpoints || []).forEach((c, i) => {
     mapMarkers.push({ ...c, type: "checkpoint", name: c.name || `Checkpoint ${i+1}` });
     polyline.push(c);
   });
-  if (trip.destination_location) {
+
+  if (trip.destination_data?.latitude) {
+    mapMarkers.push({ lat: trip.destination_data.latitude, lng: trip.destination_data.longitude, type: "destination", name: `Destination: ${trip.destination_data.name}` });
+    polyline.push({ lat: trip.destination_data.latitude, lng: trip.destination_data.longitude });
+  } else if (trip.destination_location) {
     mapMarkers.push({ ...trip.destination_location, type: "current", name: `Destination · ${trip.destination_location.name || ""}` });
     polyline.push(trip.destination_location);
   }

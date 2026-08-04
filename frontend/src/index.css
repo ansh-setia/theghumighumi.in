@@ -59,6 +59,36 @@
   }
 }
 
+/* Google Places Autocomplete Dropdown in Modals */
+.pac-container {
+  z-index: 999999 !important;
+  pointer-events: auto !important;
+  border-radius: 0.5rem !important;
+  border: 1px solid hsl(var(--border)) !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2) !important;
+  background-color: hsl(var(--card)) !important;
+  font-family: inherit !important;
+  margin-top: 4px !important;
+}
+
+.pac-item {
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+  cursor: pointer !important;
+  color: hsl(var(--foreground)) !important;
+  border-top: 1px solid hsl(var(--border) / 0.5) !important;
+}
+
+.pac-item:hover, .pac-item-selected {
+  background-color: hsl(var(--muted)) !important;
+}
+
+.pac-item-query {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: hsl(var(--primary)) !important;
+}
+
 @layer base {
   * {
     @apply border-border;
