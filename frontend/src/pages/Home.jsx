@@ -5,7 +5,10 @@ import {
   ShieldCheck, Radio, Layers, Check, Star, ChevronRight
 } from "lucide-react";
 import { api, inr, prefetchTripDetail } from "@/lib/api";
+import { getPricingDetails } from "@/lib/earlyBird";
+import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/Logo";
 import FeaturedPromoModal from "@/components/FeaturedPromoModal";
@@ -230,34 +233,87 @@ export default function Home() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {(featured.length > 0 ? featured : [
-            { id: "demo-1", name: "The High Altitudes of Spiti", destination: "Spiti Valley", images: [STORY_1], description: "A 12-day meditation on space and spirit in the middle land." },
-            { id: "demo-2", name: "Backwaters & Biodiversity", destination: "Kerala", images: [STORY_2], description: "Exploring the delicate ecosystem of Kerala's lush coast." },
-          ]).map((t, i) => (
-            <Link
-              key={t.id}
-              to={t.id.startsWith("demo") ? "/trips" : `/trips/${t.slug || t.id}`}
-              onMouseEnter={() => !t.id.startsWith("demo") && prefetchTripDetail(t.slug || t.id)}
-              data-testid={`story-card-${i}`}
-              className="group block card-lift"
-            >
-              <div className="aspect-[16/10] rounded-2xl sm:rounded-3xl overflow-hidden border border-border">
-                <img
-                  src={t.images?.[0] || (i === 0 ? STORY_1 : STORY_2)}
-                  alt={t.name}
-                  loading="lazy"
-                  className="h-full w-full object-cover group-hover:scale-105"
-                  style={{ transition: "transform .6s ease" }}
-                />
-              </div>
-              <div className="mt-3 sm:mt-4">
-                <h3 className="font-display text-lg sm:text-xl text-foreground tracking-tight">{t.name}</h3>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-md">{t.description || t.destination}</p>
-                <div className="mt-2 sm:mt-3 text-xs sm:text-sm font-medium text-foreground group-hover:text-primary transition-colors inline-flex items-center gap-1">
-                  Explore Trip <ArrowRight className="h-3.5 w-3.5" />
+            { id: "demo-1", name: "The High Altitudes of Spiti", destination: "Spiti Valley", images: [STORY_1], description: "A 12-day meditation on space and spirit in the middle land.", price: 18500 },
+            { id: "demo-2", name: "Backwaters & Biodiversity", destination: "Kerala", images: [STORY_2], description: "Exploring the delicate ecosystem of Kerala's lush coast.", price: 14500 },
+          ]).map((t, i) => {
+            const pricing = getPricingDetails(t, "single");
+            return (
+              <Link
+                key={t.id}
+                to={t.id.startsWith("demo") ? "/trips" : `/trips/${t.slug || t.id}`}
+                onMouseEnter={() => !t.id.startsWith("demo") && prefetchTripDetail(t.slug || t.id)}
+                data-testid={`story-card-${i}`}
+                className="group block card-lift bg-card border border-border/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 hover:border-primary/40 transition-all shadow-xs"
+              >
+                {/* IMAGE BANNER WITH OVERLAY BADGES */}
+                <div className="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-border/60 relative bg-muted">
+                  <img
+                    src={t.images?.[0] || (i === 0 ? STORY_1 : STORY_2)}
+                    alt={t.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  {pricing.isEarlyBird && (
+                    <Badge className="absolute top-3 left-3 bg-[hsl(150_25%_18%)] text-white text-[10px] font-bold tracking-wider px-2.5 py-1 rounded-full shadow-md">
+                      EARLY BIRD
+                    </Badge>
+                  )}
+                  {t.destination && (
+                    <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md text-white text-[11px] font-medium px-2.5 py-1 rounded-full border border-white/20 flex items-center gap-1">
+                      <MapPin className="h-3 w-3 text-amber-300" /> {t.destination}
+                    </div>
+                  )}
                 </div>
-              </div>
-            </Link>
-          ))}
+
+                {/* CARD DETAILS */}
+                <div className="mt-4 space-y-2.5">
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-foreground tracking-tight group-hover:text-primary transition-colors">
+                    {t.name}
+                  </h3>
+
+                  {/* SHORT 1-2 LINE DESCRIPTION */}
+                  <p className="text-xs sm:text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+                    {t.description || `${t.name} expedition in ${t.destination}. Experience curated mountain adventures with verified student peers.`}
+                  </p>
+
+                  {/* PRICING & EARLY BIRD DETAILS */}
+                  <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-2">
+                      {pricing.isEarlyBird ? (
+                        <>
+                          <span className="text-xs text-muted-foreground line-through font-mono">
+                            {inr(pricing.basePrice)}
+                          </span>
+                          <span className="text-lg sm:text-xl font-extrabold text-foreground font-mono">
+                            {inr(pricing.effectivePrice)}
+                          </span>
+                          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            Save {pricing.discountPercent}%
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-lg sm:text-xl font-extrabold text-foreground font-mono">
+                          {inr(pricing.basePrice)}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-muted-foreground">/ person</span>
+                    </div>
+
+                    <div className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors inline-flex items-center gap-1">
+                      Explore Trip <ArrowRight className="h-3.5 w-3.5" />
+                    </div>
+                  </div>
+
+                  {/* TIME LEFT / LIVE COUNTDOWN TIMER */}
+                  {pricing.isEarlyBird && t.offer_end && (
+                    <div className="pt-1">
+                      <EarlyBirdCountdown offerEnd={t.offer_end} className="text-[11px] py-1 bg-amber-500/5 rounded-lg px-2.5 border border-amber-500/20" />
+                    </div>
+                  )}
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
