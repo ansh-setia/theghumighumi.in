@@ -22,12 +22,13 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
 
     if (!isActive || !trip) return;
 
-    // Check localStorage for 24h dismissal
+    // Check localStorage for dismissal re-display interval
     const dismissedAt = localStorage.getItem("ghumi_promo_dismissed_at");
     const now = Date.now();
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+    const redisplayHours = promoData?.config?.redisplay_hours || 24;
+    const redisplayMs = redisplayHours * 60 * 60 * 1000;
 
-    if (dismissedAt && now - parseInt(dismissedAt, 10) < TWENTY_FOUR_HOURS) {
+    if (dismissedAt && now - parseInt(dismissedAt, 10) < redisplayMs) {
       setFloating(true);
       return;
     }
@@ -38,7 +39,7 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [isActive, trip, isPreview]);
+  }, [isActive, trip, isPreview, promoData]);
 
   const dismissModal = () => {
     setOpen(false);

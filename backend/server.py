@@ -1055,9 +1055,34 @@ async def reset_parent_password(trip_id: str, body: dict, admin: dict = Depends(
 @api.get("/featured-promo")
 async def get_public_featured_promo():
     config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
-    if not config or not config.get("enabled"):
-        return {"active": False, "promo": None}
     
+    # Auto-initialize default config if none exists in DB
+    if not config:
+        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0})
+        if not first_trip:
+            first_trip = await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
+        
+        if first_trip:
+            config = {
+                "id": "featured_promo",
+                "enabled": True,
+                "trip_id": first_trip["id"],
+                "badge_text": "FEATURED EXPEDITION",
+                "headline": "Limited Early Bird Rates Available",
+                "promo_start": None,
+                "promo_end": None,
+                "redisplay_hours": 24,
+            }
+            await db.promotions.insert_one(dict(config))
+            config.pop("_id", None)
+            return {"active": True, "config": config, "trip": first_trip}
+        return {"active": False, "promo": None}
+
+    # If promo is explicitly disabled by admin
+    if config.get("enabled") is False:
+        return {"active": False, "promo": None}
+
+    # Check date window if configured
     now = now_iso()
     start = config.get("promo_start")
     end = config.get("promo_end")
@@ -1065,15 +1090,21 @@ async def get_public_featured_promo():
         return {"active": False, "promo": None}
     if end and now > end:
         return {"active": False, "promo": None}
-    
+
     trip_id = config.get("trip_id")
-    if not trip_id:
-        return {"active": False, "promo": None}
+    trip = None
+    if trip_id:
+        trip = await db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
         
-    trip = await db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
+    if not trip:
+        # Fallback to first upcoming trip if specified trip_id was deleted or empty
+        trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0})
+        if not trip:
+            trip = await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
+
     if not trip:
         return {"active": False, "promo": None}
-        
+
     return {
         "active": True,
         "config": config,
