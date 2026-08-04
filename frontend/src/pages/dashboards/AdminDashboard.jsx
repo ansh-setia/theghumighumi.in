@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Edit, MapPin, Image as ImageIcon, Calendar, Users, ClipboardList, DollarSign, KeyRound, Bell, CheckCircle2, AlertTriangle, MessageCircle, Clock } from "lucide-react";
+import { Plus, Trash2, Edit, MapPin, Image as ImageIcon, Calendar, Users, ClipboardList, DollarSign, KeyRound, Bell, CheckCircle2, AlertTriangle, MessageCircle, Clock, Route } from "lucide-react";
 import MapView from "@/components/MapView";
 import PlacesAutocomplete from "@/components/PlacesAutocomplete";
 import RoutePlanner from "@/components/RoutePlanner";
