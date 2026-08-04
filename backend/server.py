@@ -142,73 +142,98 @@ def render_verification_email(
     otp_code: str,
     expiry_minutes: int = 5
 ) -> str:
-    spaced_code = " ".join(list(str(otp_code)))
+    clean_code = str(otp_code).strip()
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="x-apple-disable-message-reformatting">
   <title>Ghumi Ghumi Verification</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+    @media only screen and (max-width: 600px) {{
+      .email-container {{ width: 100% !important; padding: 10px !important; }}
+      .hero-title {{ font-size: 22px !important; }}
+      .content-padding {{ padding: 24px 18px !important; }}
+      .otp-box {{ font-size: 28px !important; letter-spacing: 0.2em !important; padding: 14px 12px !important; }}
+    }}
   </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #FAF7F2; font-family: 'Plus Jakarta Sans', sans-serif;">
-  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #FAF7F2; padding: 20px 0;">
+<body style="margin: 0; padding: 0; background-color: #FAF7F2; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #FAF7F2; width: 100% !important; padding: 16px 0;">
     <tr>
-      <td align="center">
-        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #FAF7F2; margin: 0 auto; text-align: left;">
+      <td align="center" style="padding: 0 8px;">
+        <table role="presentation" class="email-container" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; background-color: #FFFFFF; border-radius: 20px; border: 1px solid #E5E0D8; overflow: hidden; margin: 0 auto; text-align: left; box-shadow: 0 4px 14px rgba(0,0,0,0.03);">
+          
+          <!-- HEADER LOGO STRIP -->
           <tr>
-            <td align="center" style="padding: 30px 20px 18px 20px;">
-              <div style="font-size: 14px; color: #7B8B7B; margin-bottom: 6px;">✦</div>
-              <div style="font-family: 'Playfair Display', serif; font-size: 21px; font-weight: 600; letter-spacing: 0.28em; color: #1E3A29; text-transform: uppercase;">
+            <td align="center" style="padding: 24px 20px 18px 20px; background-color: #FAF7F2; border-bottom: 1px solid #EAE5DC;">
+              <div style="font-size: 13px; color: #7B8B7B; margin-bottom: 4px;">✦</div>
+              <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 700; letter-spacing: 0.25em; color: #1E3A29; text-transform: uppercase;">
                 GHUMI GHUMI
+              </div>
+              <div style="font-size: 9.5px; font-weight: 600; letter-spacing: 0.15em; color: #667568; text-transform: uppercase; margin-top: 4px;">
+                STUDENT EXPEDITIONS
               </div>
             </td>
           </tr>
+
+          <!-- HERO BANNER SECTION -->
           <tr>
-            <td style="padding: 0;">
-              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
-                <tr>
-                  <td width="55%" style="vertical-align: middle; padding: 32px 24px 32px 36px; background-color: #F5EFDF;">
-                    <h1 style="font-family: 'Playfair Display', serif; font-size: 28px; line-height: 1.2; font-weight: 600; color: #1E3A29; margin: 0 0 2px 0;">
-                      {title_line1}
-                    </h1>
-                    <h1 style="font-family: 'Playfair Display', serif; font-size: 28px; line-height: 1.2; font-weight: 400; font-style: italic; color: #1E3A29; margin: 0 0 18px 0;">
-                      {title_line2}
-                    </h1>
-                    <p style="font-size: 13px; line-height: 1.55; color: #4B564E; margin: 0;">
-                      {subtext}
-                    </p>
-                  </td>
-                  <td width="45%" style="vertical-align: top;">
-                    <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=700&q=80" alt="Mountains" style="width: 100%; height: 100%; min-height: 220px; object-fit: cover; display: block;" />
-                  </td>
-                </tr>
-              </table>
+            <td style="padding: 28px 20px; background-color: #F5EFDF; text-align: center;">
+              <h1 class="hero-title" style="font-family: Georgia, 'Times New Roman', serif; font-size: 25px; line-height: 1.3; font-weight: 700; color: #1E3A29; margin: 0 0 6px 0;">
+                {title_line1} {title_line2}
+              </h1>
+              <p style="font-size: 13px; line-height: 1.5; color: #4B564E; margin: 0; max-width: 420px; display: inline-block;">
+                {subtext}
+              </p>
             </td>
           </tr>
+
+          <!-- CONTENT SECTION -->
           <tr>
-            <td style="padding: 36px 36px 20px 36px;">
-              <p style="font-size: 16px; color: #2A2A2A; margin: 0 0 6px 0;">
+            <td class="content-padding" style="padding: 30px 28px 26px 28px; background-color: #FFFFFF;">
+              <p style="font-size: 15px; color: #2A2A2A; margin: 0 0 6px 0; font-weight: 500;">
                 Hi <strong style="color: #1E3A29;">{formatted_name}</strong>,
               </p>
-              <p style="font-size: 15px; color: #4A4A4A; margin: 0 0 24px 0;">
-                Welcome to Ghumi Ghumi.
+              <p style="font-size: 13.5px; color: #555555; margin: 0 0 22px 0; line-height: 1.5;">
+                Use the verification code below to confirm your account.
               </p>
-              <p style="font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #5C635D; text-transform: uppercase; margin: 0 0 14px 0;">
-                YOUR VERIFICATION CODE
-              </p>
-              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 24px;">
+
+              <div style="text-align: center; margin-bottom: 10px;">
+                <span style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; color: #667568; text-transform: uppercase;">
+                  YOUR VERIFICATION CODE
+                </span>
+              </div>
+
+              <!-- GUARANTEED SINGLE-LINE NO-WRAP OTP CODE BOX -->
+              <table role="presentation" align="center" border="0" cellspacing="0" cellpadding="0" style="margin: 0 auto 22px auto; max-width: 100%;">
                 <tr>
-                  <td align="center" style="background-color: #E4EAE1; border-radius: 6px; padding: 22px 10px;">
-                    <div style="font-size: 38px; font-weight: 700; color: #1E3A29; text-align: center; letter-spacing: 0.35em;">
-                      {spaced_code}
-                    </div>
+                  <td align="center" class="otp-box" style="background-color: #EBF1EA; border-radius: 12px; padding: 16px 24px; border: 1px solid #D2E0D0; white-space: nowrap !important; text-align: center;">
+                    <span style="font-family: 'Courier New', Courier, monospace, sans-serif; font-size: 32px; font-weight: 800; color: #1E3A29; text-align: center; letter-spacing: 0.22em; white-space: nowrap !important; display: inline-block; word-break: keep-all !important;">
+                      {clean_code}
+                    </span>
                   </td>
                 </tr>
               </table>
-              <p style="font-size: 13.5px; color: #3A3D3A;">
-                This code expires in <strong>{expiry_minutes} minutes</strong>.
+
+              <div style="text-align: center;">
+                <p style="font-size: 13px; color: #555555; margin: 0; line-height: 1.5;">
+                  ⏱️ This code expires in <strong>{expiry_minutes} minutes</strong>.
+                </p>
+                <p style="font-size: 11.5px; color: #888888; margin: 12px 0 0 0;">
+                  If you did not request this email, please ignore this message.
+                </p>
+              </div>
+            </td>
+          </tr>
+
+          <!-- FOOTER -->
+          <tr>
+            <td align="center" style="padding: 18px 20px; background-color: #FAF7F2; border-top: 1px solid #EAE5DC; text-align: center;">
+              <p style="font-size: 11px; color: #888888; margin: 0; line-height: 1.5;">
+                © Ghumi Ghumi Student Expeditions. All rights reserved.<br>
+                Curated expeditions for verified university students.
               </p>
             </td>
           </tr>
@@ -224,30 +249,82 @@ def render_welcome_membership_email(formatted_name: str) -> str:
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Welcome to Ghumi Ghumi Membership</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="x-apple-disable-message-reformatting">
+  <title>Welcome to Ghumi Ghumi</title>
+  <style>
+    @media only screen and (max-width: 600px) {{
+      .email-container {{ width: 100% !important; padding: 10px !important; }}
+      .hero-title {{ font-size: 22px !important; }}
+      .content-padding {{ padding: 24px 18px !important; }}
+    }}
+  </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #FAF7F2; font-family: 'Plus Jakarta Sans', sans-serif;">
-  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="padding: 20px 0;">
+<body style="margin: 0; padding: 0; background-color: #FAF7F2; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #FAF7F2; width: 100% !important; padding: 16px 0;">
     <tr>
-      <td align="center">
-        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #FAF7F2; text-align: left;">
+      <td align="center" style="padding: 0 8px;">
+        <table role="presentation" class="email-container" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; background-color: #FFFFFF; border-radius: 20px; border: 1px solid #E5E0D8; overflow: hidden; margin: 0 auto; text-align: left; box-shadow: 0 4px 14px rgba(0,0,0,0.03);">
+          
+          <!-- HEADER LOGO STRIP -->
           <tr>
-            <td align="center" style="padding: 30px 20px 18px 20px;">
-              <div style="font-family: 'Playfair Display', serif; font-size: 21px; font-weight: 600; letter-spacing: 0.28em; color: #1E3A29; text-transform: uppercase;">
+            <td align="center" style="padding: 24px 20px 18px 20px; background-color: #FAF7F2; border-bottom: 1px solid #EAE5DC;">
+              <div style="font-size: 13px; color: #7B8B7B; margin-bottom: 4px;">✦</div>
+              <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 700; letter-spacing: 0.25em; color: #1E3A29; text-transform: uppercase;">
                 GHUMI GHUMI
+              </div>
+              <div style="font-size: 9.5px; font-weight: 600; letter-spacing: 0.15em; color: #667568; text-transform: uppercase; margin-top: 4px;">
+                STUDENT EXPEDITIONS
               </div>
             </td>
           </tr>
+
+          <!-- HERO BANNER SECTION -->
           <tr>
-            <td style="padding: 36px; background-color: #FAF7F2;">
-              <p style="font-size: 16px; color: #2A2A2A; margin: 0 0 12px 0;">
-                Dear <strong>{formatted_name}</strong>,
+            <td style="padding: 30px 20px; background-color: #1E3A29; text-align: center; color: #FFFFFF;">
+              <div style="font-size: 26px; margin-bottom: 6px;">🏔️</div>
+              <h1 class="hero-title" style="font-family: Georgia, 'Times New Roman', serif; font-size: 25px; line-height: 1.3; font-weight: 700; color: #FFFFFF; margin: 0 0 6px 0;">
+                Welcome to Ghumi Ghumi
+              </h1>
+              <p style="font-size: 13px; line-height: 1.5; color: #D1E0D5; margin: 0;">
+                Your student membership account is now verified and active.
               </p>
-              <p style="font-size: 14px; color: #4A4A4A; line-height: 1.65; margin: 0 0 18px 0;">
-                Thank you for applying for Ghumi Ghumi Membership. Your profile has been received and verified.
+            </td>
+          </tr>
+
+          <!-- CONTENT SECTION -->
+          <tr>
+            <td class="content-padding" style="padding: 30px 28px 26px 28px; background-color: #FFFFFF;">
+              <p style="font-size: 15px; color: #2A2A2A; margin: 0 0 10px 0; font-weight: 500;">
+                Dear <strong style="color: #1E3A29;">{formatted_name}</strong>,
               </p>
-              <p style="font-size: 14px; color: #2A2A2A; font-weight: 600;">
-                We look forward to welcoming you on our upcoming expeditions!
+              <p style="font-size: 13.5px; color: #4A4A4A; line-height: 1.65; margin: 0 0 20px 0;">
+                Thank you for joining <strong>Ghumi Ghumi Student Expeditions</strong>. Your profile has been verified, giving you access to curated mountain adventures with verified university student peers.
+              </p>
+              
+              <div style="background-color: #F5EFDF; border-radius: 12px; padding: 18px; margin-bottom: 22px; border: 1px solid #E8DFCE;">
+                <div style="font-weight: 700; font-size: 13px; color: #1E3A29; margin-bottom: 6px;">
+                  ✨ What you can do next:
+                </div>
+                <ul style="font-size: 12.5px; color: #4B564E; margin: 0; padding-left: 18px; line-height: 1.65;">
+                  <li>Explore upcoming student expeditions</li>
+                  <li>Reserve your seats with early bird discounts</li>
+                  <li>Access live GPS trip updates and parent portal tracking</li>
+                </ul>
+              </div>
+
+              <p style="font-size: 13.5px; color: #2A2A2A; font-weight: 600; margin: 0;">
+                We look forward to welcoming you on our upcoming journeys!
+              </p>
+            </td>
+          </tr>
+
+          <!-- FOOTER -->
+          <tr>
+            <td align="center" style="padding: 18px 20px; background-color: #FAF7F2; border-top: 1px solid #EAE5DC; text-align: center;">
+              <p style="font-size: 11px; color: #888888; margin: 0; line-height: 1.5;">
+                © Ghumi Ghumi Student Expeditions. All rights reserved.<br>
+                Curated expeditions for verified university students.
               </p>
             </td>
           </tr>
