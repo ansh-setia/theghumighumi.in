@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { api, formatErr, inr } from "@/lib/api";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -67,7 +67,7 @@ export default function AdminReferralsManager() {
   // View Mode: 'table' or 'analytics'
   const [viewTab, setViewTab] = useState("table");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const params = new URLSearchParams();
@@ -87,12 +87,11 @@ export default function AdminReferralsManager() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, selectedCategory, selectedStatus]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     loadData();
-  }, [search, selectedCategory, selectedStatus]);
+  }, [loadData]);
 
   const autoGenerateCode = () => {
     if (!form.name.trim()) {
