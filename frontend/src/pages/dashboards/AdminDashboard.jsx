@@ -16,6 +16,7 @@ import PlacesAutocomplete from "@/components/PlacesAutocomplete";
 import RoutePlanner from "@/components/RoutePlanner";
 import EarlyBirdAdminSection from "@/components/EarlyBirdAdminSection";
 import AdminFeaturedPromoManager from "@/components/AdminFeaturedPromoManager";
+import AdminReferralsManager from "@/components/AdminReferralsManager";
 
 const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
@@ -860,6 +861,9 @@ export default function AdminDashboard() {
                 </span>
               )}
             </TabsTrigger>
+            <TabsTrigger value="referrals" data-testid="admin-tab-referrals" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
+              Marketing → Referral Codes
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="trips" className="mt-6 space-y-6">
@@ -1214,6 +1218,10 @@ export default function AdminDashboard() {
                 </div>
               </div>
             ))}
+          </TabsContent>
+
+          <TabsContent value="referrals" className="mt-6">
+            <AdminReferralsManager />
           </TabsContent>
         </Tabs>
       </div>

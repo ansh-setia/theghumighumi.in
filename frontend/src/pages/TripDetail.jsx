@@ -354,6 +354,12 @@ function BoutiqueReservationPanel({
   startCheckout,
   user,
   days,
+  referralCodeInput,
+  setReferralCodeInput,
+  referralStatus,
+  setReferralStatus,
+  validatingRef,
+  handleApplyReferralCode,
   isMobile = false
 }) {
   const maxSeats = trip.max_students || 30;
@@ -460,6 +466,53 @@ function BoutiqueReservationPanel({
         </div>
       </div>
 
+      {/* REFERRAL CODE SECTION (OPTIONAL - ATTRIBUTION ONLY) */}
+      <div className="pt-2 pb-1 space-y-2 border-t border-border/50">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+          <span>Referral Code (Optional)</span>
+        </div>
+        <p className="text-[11px] text-muted-foreground/80">
+          Have a referral code? If someone invited you or shared this trip, enter their code.
+        </p>
+        <div className="flex items-center gap-2">
+          <Input
+            placeholder="Enter Referral Code"
+            value={referralCodeInput || ""}
+            onChange={(e) => {
+              if (setReferralCodeInput) setReferralCodeInput(e.target.value.toUpperCase());
+              if (setReferralStatus) setReferralStatus(null);
+            }}
+            className="h-9 text-xs rounded-xl font-mono uppercase tracking-wider bg-card border-border"
+            data-testid="checkout-referral-input"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleApplyReferralCode}
+            disabled={validatingRef || !(referralCodeInput || "").trim()}
+            className="h-9 px-3.5 text-xs font-semibold rounded-xl border-border hover:bg-muted"
+            data-testid="checkout-apply-referral-btn"
+          >
+            {validatingRef ? "Validating..." : "Apply"}
+          </Button>
+        </div>
+
+        {referralStatus && (
+          <div className="text-xs pt-1 flex items-center gap-1.5 font-medium">
+            {referralStatus.valid ? (
+              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold" data-testid="referral-success-msg">
+                <CheckCircle2 className="h-3.5 w-3.5" /> ✅ Referral code applied
+              </span>
+            ) : (
+              <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1 font-semibold" data-testid="referral-error-msg">
+                <X className="h-3.5 w-3.5 text-rose-500" /> ❌ Invalid referral code
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* 5. CTA BUTTON & TRUST STRIP */}
       <div className="space-y-3 pt-1">
         <Button
@@ -547,6 +600,11 @@ export default function TripDetail() {
     medical_conditions: "",
   });
 
+  // Referral Code State
+  const [referralCodeInput, setReferralCodeInput] = useState("");
+  const [referralStatus, setReferralStatus] = useState(null);
+  const [validatingRef, setValidatingRef] = useState(false);
+
   useEffect(() => {
     fetchTripDetail(id).then(t => {
       setTrip(t);
@@ -623,14 +681,41 @@ export default function TripDetail() {
     polyline.push(trip.destination_location);
   }
 
+  const handleApplyReferralCode = async () => {
+    if (!referralCodeInput.trim()) {
+      setReferralStatus(null);
+      return;
+    }
+    setValidatingRef(true);
+    try {
+      const res = await api.post("/referrals/validate", { code: referralCodeInput.trim() });
+      if (res.data && res.data.valid) {
+        setReferralStatus({ valid: true, code: res.data.code, name: res.data.name });
+        toast.success("✅ Referral code applied");
+      } else {
+        setReferralStatus({ valid: false, message: res.data?.message || "Invalid referral code" });
+        toast.error("❌ Invalid referral code");
+      }
+    } catch (err) {
+      setReferralStatus({ valid: false, message: "Invalid referral code" });
+      toast.error("❌ Invalid referral code");
+    } finally {
+      setValidatingRef(false);
+    }
+  };
+
   const executeCheckout = async () => {
     setPaying(true);
     try {
-      const { data } = await api.post("/payments/checkout", {
+      const payload = {
         trip_id: trip?.id || id,
         sharing_type: sharing,
         origin_url: window.location.origin,
-      });
+      };
+      if (referralStatus?.valid && referralStatus?.code) {
+        payload.referral_code = referralStatus.code;
+      }
+      const { data } = await api.post("/payments/checkout", payload);
       setEnrolledSuccess(true);
       toast.success("Enrolled successfully! You will be contacted shortly.");
       setTrip(prev => prev ? ({ ...prev, enrolled_count: (prev.enrolled_count || 0) + 1 }) : prev);
@@ -915,6 +1000,12 @@ export default function TripDetail() {
                 startCheckout={startCheckout}
                 user={user}
                 days={days}
+                referralCodeInput={referralCodeInput}
+                setReferralCodeInput={setReferralCodeInput}
+                referralStatus={referralStatus}
+                setReferralStatus={setReferralStatus}
+                validatingRef={validatingRef}
+                handleApplyReferralCode={handleApplyReferralCode}
                 isMobile={true}
               />
             </div>
@@ -995,6 +1086,12 @@ export default function TripDetail() {
                 startCheckout={startCheckout}
                 user={user}
                 days={days}
+                referralCodeInput={referralCodeInput}
+                setReferralCodeInput={setReferralCodeInput}
+                referralStatus={referralStatus}
+                setReferralStatus={setReferralStatus}
+                validatingRef={validatingRef}
+                handleApplyReferralCode={handleApplyReferralCode}
                 isMobile={false}
               />
             </div>

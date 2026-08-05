@@ -38,6 +38,9 @@ async def init_indexes():
         await db.announcements.create_index([("trip_id", 1), ("created_at", -1)])
         await db.photos.create_index([("trip_id", 1), ("created_at", -1)])
         await db.student_profiles.create_index("user_id")
+        await db.referral_codes.create_index("id", unique=True)
+        await db.referral_codes.create_index("code", unique=True)
+        await db.referral_codes.create_index([("category", 1), ("status", 1)])
         logger.info("MongoDB indexes verified successfully.")
     except Exception as e:
         logger.warning(f"Index initialization note: {e}")

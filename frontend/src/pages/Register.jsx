@@ -16,13 +16,44 @@ export default function Register() {
     password: "",
     contact_number: "",
     otp: "",
+    referral_code: "",
   });
+  const [referralInput, setReferralInput] = useState("");
+  const [referralStatus, setReferralStatus] = useState(null);
+  const [validatingRef, setValidatingRef] = useState(false);
   const [loading, setLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [otpPreview, setOtpPreview] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const nav = useNavigate();
+
+  const handleApplyReferral = async () => {
+    if (!referralInput.trim()) {
+      setReferralStatus(null);
+      setForm(prev => ({ ...prev, referral_code: "" }));
+      return;
+    }
+    setValidatingRef(true);
+    try {
+      const res = await api.post("/referrals/validate", { code: referralInput.trim() });
+      if (res.data && res.data.valid) {
+        setReferralStatus({ valid: true, code: res.data.code, name: res.data.name });
+        setForm(prev => ({ ...prev, referral_code: res.data.code }));
+        toast.success("✅ Referral code applied");
+      } else {
+        setReferralStatus({ valid: false, message: res.data?.message || "Invalid referral code" });
+        setForm(prev => ({ ...prev, referral_code: "" }));
+        toast.error("❌ Invalid referral code");
+      }
+    } catch (err) {
+      setReferralStatus({ valid: false, message: "Invalid referral code" });
+      setForm(prev => ({ ...prev, referral_code: "" }));
+      toast.error("❌ Invalid referral code");
+    } finally {
+      setValidatingRef(false);
+    }
+  };
 
   useEffect(() => {
     let timer;
@@ -159,6 +190,50 @@ export default function Register() {
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               className="border-border bg-card text-foreground focus-visible:ring-[hsl(150_25%_18%)]"
             />
+          </div>
+
+          {/* Referral Code (Optional) */}
+          <div className="space-y-2">
+            <Label className="text-xs uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+              <span>Referral Code (Optional)</span>
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                data-testid="reg-referral-code"
+                disabled={otpSent}
+                value={referralInput}
+                onChange={(e) => {
+                  setReferralInput(e.target.value.toUpperCase());
+                  if (referralStatus) setReferralStatus(null);
+                }}
+                className="border-border bg-card text-foreground font-mono uppercase tracking-wider text-xs h-10"
+                placeholder="e.g. ROHAN01"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleApplyReferral}
+                disabled={otpSent || validatingRef || !referralInput.trim()}
+                className="h-10 px-3 text-xs font-semibold rounded-lg border-border hover:bg-muted"
+                data-testid="reg-apply-referral-btn"
+              >
+                {validatingRef ? "Validating..." : "Apply"}
+              </Button>
+            </div>
+            {referralStatus && (
+              <div className="text-xs pt-0.5">
+                {referralStatus.valid ? (
+                  <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold" data-testid="reg-referral-success">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> ✅ Referral code applied
+                  </span>
+                ) : (
+                  <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1 font-semibold" data-testid="reg-referral-error">
+                    ❌ Invalid referral code
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* OTP Input Block */}

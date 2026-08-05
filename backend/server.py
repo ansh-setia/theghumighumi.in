@@ -6,6 +6,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 import os
+import re
 import time
 import uuid
 import logging
@@ -471,6 +472,24 @@ class RegisterRequest(BaseModel):
     contact_number: str
     otp: str
     role: Literal["student"] = "student"
+    referral_code: Optional[str] = None
+
+class ReferralCodeCreate(BaseModel):
+    name: str
+    code: Optional[str] = None
+    category: Literal["Influencer", "Volunteer", "Campus Ambassador", "Instagram", "WhatsApp", "Event", "College", "Other"] = "Influencer"
+    description: Optional[str] = ""
+    status: Literal["active", "disabled"] = "active"
+
+class ReferralCodeUpdate(BaseModel):
+    name: Optional[str] = None
+    code: Optional[str] = None
+    category: Optional[Literal["Influencer", "Volunteer", "Campus Ambassador", "Instagram", "WhatsApp", "Event", "College", "Other"]] = None
+    description: Optional[str] = None
+    status: Optional[Literal["active", "disabled"]] = None
+
+class ReferralCodeValidate(BaseModel):
+    code: str
 
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -623,6 +642,7 @@ class CheckoutStart(BaseModel):
     trip_id: str
     sharing_type: Literal["single", "double", "triple", "quad"] = "single"
     origin_url: str
+    referral_code: Optional[str] = None
 
 class AnnouncementCreate(BaseModel):
     trip_id: str
@@ -875,6 +895,15 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
         otp_store.pop(email, None)
         raise HTTPException(400, "OTP code expired. Please request a new code.")
 
+    ref_id = None
+    ref_code = None
+    if req.referral_code:
+        clean_ref = req.referral_code.strip().upper()
+        ref_doc = await db.referral_codes.find_one({"code": clean_ref, "status": "active"}, {"_id": 0})
+        if ref_doc:
+            ref_id = ref_doc["id"]
+            ref_code = ref_doc["code"]
+
     uid = new_id()
     user_doc = {
         "id": uid,
@@ -882,6 +911,8 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
         "password_hash": hash_password(req.password),
         "full_name": req.full_name,
         "role": req.role,
+        "referral_code_id": ref_id,
+        "referral_code": ref_code,
         "created_at": now_iso(),
     }
     await db.users.insert_one(user_doc)
@@ -892,6 +923,8 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
             "user_id": uid,
             "full_name": req.full_name,
             "contact_number": req.contact_number,
+            "referral_code_id": ref_id,
+            "referral_code": ref_code,
             "created_at": now_iso(),
         })
 
@@ -1322,6 +1355,308 @@ async def update_trek_leader(leader_id: str, body: dict, admin: dict = Depends(r
     updated = await db.trek_leaders.find_one({"id": leader_id}, {"_id": 0})
     return updated
 
+# ---------- REFERRAL CODES ENDPOINTS (ATTRIBUTION ONLY) ----------
+@api.post("/referrals/validate")
+async def validate_referral_code(req: ReferralCodeValidate):
+    if not req.code or not req.code.strip():
+        return {"valid": False, "message": "Referral code is required"}
+    
+    clean_code = req.code.strip().upper()
+    if len(clean_code) > 20:
+        return {"valid": False, "message": "Invalid referral code"}
+
+    ref = await db.referral_codes.find_one({"code": clean_code}, {"_id": 0})
+    if not ref or ref.get("status") != "active":
+        return {"valid": False, "message": "Invalid referral code"}
+
+    return {
+        "valid": True,
+        "id": ref["id"],
+        "name": ref["name"],
+        "code": ref["code"],
+        "category": ref.get("category", "Other"),
+    }
+
+@api.get("/referrals")
+async def list_referral_codes(
+    search: Optional[str] = None,
+    category: Optional[str] = None,
+    status: Optional[str] = None,
+    admin: dict = Depends(require_roles("admin"))
+):
+    query = {}
+    if search and search.strip():
+        q_clean = search.strip()
+        query["$or"] = [
+            {"name": {"$regex": q_clean, "$options": "i"}},
+            {"code": {"$regex": q_clean, "$options": "i"}},
+        ]
+    if category and category.strip() and category != "all":
+        query["category"] = category.strip()
+    if status and status.strip() and status != "all":
+        query["status"] = status.strip()
+
+    raw_codes = await db.referral_codes.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+
+    # Pre-fetch users and payments for fast in-memory aggregation
+    all_users = await db.users.find({"referral_code_id": {"$ne": None}}, {"_id": 0, "id": 1, "referral_code_id": 1}).to_list(5000)
+    all_payments = await db.payments.find({"referral_code_id": {"$ne": None}}, {"_id": 0, "id": 1, "session_id": 1, "user_id": 1, "amount": 1, "status": 1, "referral_code_id": 1}).to_list(5000)
+
+    user_counts = {}
+    for u in all_users:
+        rid = u.get("referral_code_id")
+        if rid:
+            user_counts[rid] = user_counts.get(rid, 0) + 1
+
+    pmt_counts = {}
+    paid_pmt_counts = {}
+    revenue_counts = {}
+
+    for p in all_payments:
+        rid = p.get("referral_code_id")
+        if rid:
+            pmt_counts[rid] = pmt_counts.get(rid, 0) + 1
+            if p.get("status") == "paid":
+                paid_pmt_counts[rid] = paid_pmt_counts.get(rid, 0) + 1
+                revenue_counts[rid] = revenue_counts.get(rid, 0) + float(p.get("amount", 0))
+
+    result = []
+    for ref in raw_codes:
+        rid = ref["id"]
+        result.append({
+            **ref,
+            "registrations": user_counts.get(rid, 0),
+            "bookings": pmt_counts.get(rid, 0),
+            "paid_bookings": paid_pmt_counts.get(rid, 0),
+            "revenue_generated": revenue_counts.get(rid, 0),
+        })
+    return result
+
+@api.post("/referrals")
+async def create_referral_code(req: ReferralCodeCreate, admin: dict = Depends(require_roles("admin"))):
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(400, "Referral Name is required")
+
+    code = req.code.strip().upper() if req.code and req.code.strip() else ""
+    if not code:
+        base = re.sub(r'[^A-Z0-9]', '', name.upper())[:6]
+        if not base:
+            base = "REF"
+        
+        counter = 1
+        code = f"{base}{counter:02d}"
+        while await db.referral_codes.find_one({"code": code}):
+            counter += 1
+            code = f"{base}{counter:02d}"
+
+    if len(code) > 20:
+        raise HTTPException(400, "Referral code must not exceed 20 characters")
+
+    existing = await db.referral_codes.find_one({"code": code})
+    if existing:
+        raise HTTPException(400, f"Referral code '{code}' already exists")
+
+    doc = {
+        "id": new_id(),
+        "name": name,
+        "code": code,
+        "category": req.category,
+        "description": (req.description or "").strip(),
+        "status": req.status,
+        "created_by": admin.get("email", "admin"),
+        "created_at": now_iso(),
+        "updated_at": now_iso(),
+    }
+    await db.referral_codes.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.put("/referrals/{ref_id}")
+async def update_referral_code(ref_id: str, req: ReferralCodeUpdate, admin: dict = Depends(require_roles("admin"))):
+    ref = await db.referral_codes.find_one({"id": ref_id})
+    if not ref:
+        raise HTTPException(404, "Referral code not found")
+
+    updates = {"updated_at": now_iso()}
+    if req.name is not None:
+        updates["name"] = req.name.strip()
+    if req.category is not None:
+        updates["category"] = req.category
+    if req.description is not None:
+        updates["description"] = req.description.strip()
+    if req.status is not None:
+        updates["status"] = req.status
+    if req.code is not None and req.code.strip():
+        new_code = req.code.strip().upper()
+        if len(new_code) > 20:
+            raise HTTPException(400, "Referral code must not exceed 20 characters")
+        if new_code != ref["code"]:
+            existing = await db.referral_codes.find_one({"code": new_code, "id": {"$ne": ref_id}})
+            if existing:
+                raise HTTPException(400, f"Referral code '{new_code}' already exists")
+            updates["code"] = new_code
+
+    await db.referral_codes.update_one({"id": ref_id}, {"$set": updates})
+    updated = await db.referral_codes.find_one({"id": ref_id}, {"_id": 0})
+    return updated
+
+@api.delete("/referrals/{ref_id}")
+async def delete_referral_code(ref_id: str, admin: dict = Depends(require_roles("admin"))):
+    ref = await db.referral_codes.find_one({"id": ref_id})
+    if ref:
+        await db.referral_codes.delete_one({"id": ref_id})
+    return {"ok": True}
+
+@api.get("/referrals/dashboard")
+async def get_referrals_dashboard(admin: dict = Depends(require_roles("admin"))):
+    all_codes_fut = db.referral_codes.find({}, {"_id": 0}).to_list(1000)
+    all_users_fut = db.users.find({"referral_code_id": {"$ne": None}}, {"_id": 0}).to_list(5000)
+    all_payments_fut = db.payments.find({"referral_code_id": {"$ne": None}}, {"_id": 0}).to_list(5000)
+
+    codes, users, payments = await asyncio.gather(all_codes_fut, all_users_fut, all_payments_fut)
+
+    active_codes_count = sum(1 for c in codes if c.get("status") == "active")
+    total_registrations = len(users)
+
+    paid_payments = [p for p in payments if p.get("status") == "paid"]
+    total_revenue = sum(float(p.get("amount", 0)) for p in paid_payments)
+
+    code_map = {c["id"]: c for c in codes}
+    stats_by_code = {}
+
+    for c in codes:
+        stats_by_code[c["id"]] = {
+            "name": c.get("name", ""),
+            "code": c.get("code", ""),
+            "category": c.get("category", "Other"),
+            "status": c.get("status", "active"),
+            "registrations": 0,
+            "bookings": 0,
+            "paid_bookings": 0,
+            "revenue": 0.0,
+        }
+
+    for u in users:
+        rid = u.get("referral_code_id")
+        if rid in stats_by_code:
+            stats_by_code[rid]["registrations"] += 1
+
+    for p in payments:
+        rid = p.get("referral_code_id")
+        if rid in stats_by_code:
+            stats_by_code[rid]["bookings"] += 1
+            if p.get("status") == "paid":
+                stats_by_code[rid]["paid_bookings"] += 1
+                stats_by_code[rid]["revenue"] += float(p.get("amount", 0))
+
+    sorted_codes = sorted(stats_by_code.values(), key=lambda x: (x["revenue"], x["paid_bookings"], x["registrations"]), reverse=True)
+    top_performing = sorted_codes[:10]
+
+    categories = ["Influencer", "Volunteer", "Campus Ambassador", "Instagram", "WhatsApp", "Event", "College", "Other"]
+    category_perf = {cat: {"category": cat, "registrations": 0, "paid_bookings": 0, "revenue": 0.0, "code_count": 0} for cat in categories}
+
+    for c in codes:
+        cat = c.get("category", "Other")
+        if cat not in category_perf:
+            category_perf[cat] = {"category": cat, "registrations": 0, "paid_bookings": 0, "revenue": 0.0, "code_count": 0}
+        category_perf[cat]["code_count"] += 1
+
+    for st in stats_by_code.values():
+        cat = st["category"]
+        if cat not in category_perf:
+            category_perf[cat] = {"category": cat, "registrations": 0, "paid_bookings": 0, "revenue": 0.0, "code_count": 0}
+        category_perf[cat]["registrations"] += st["registrations"]
+        category_perf[cat]["paid_bookings"] += st["paid_bookings"]
+        category_perf[cat]["revenue"] += st["revenue"]
+
+    return {
+        "widgets": {
+            "total_referral_registrations": total_registrations,
+            "total_referral_revenue": total_revenue,
+            "active_referral_codes": active_codes_count,
+            "total_referral_codes": len(codes),
+            "top_code": top_performing[0] if top_performing else None,
+        },
+        "top_10_codes": top_performing,
+        "category_performance": list(category_perf.values())
+    }
+
+@api.get("/referrals/{ref_id}/analytics")
+async def get_referral_analytics(ref_id: str, admin: dict = Depends(require_roles("admin"))):
+    ref = await db.referral_codes.find_one({"id": ref_id}, {"_id": 0})
+    if not ref:
+        raise HTTPException(404, "Referral code not found")
+
+    users_fut = db.users.find({"referral_code_id": ref_id}, {"_id": 0}).to_list(1000)
+    payments_fut = db.payments.find({"referral_code_id": ref_id}, {"_id": 0}).to_list(1000)
+    students_fut = db.students.find({"referral_code_id": ref_id}, {"_id": 0}).to_list(1000)
+
+    users, payments, students = await asyncio.gather(users_fut, payments_fut, students_fut)
+
+    registrations = len(users)
+    paid_bookings = [p for p in payments if p.get("status") == "paid"]
+    pending_bookings = [p for p in payments if p.get("status") not in ["paid", "cancelled"]]
+    cancelled_bookings = [p for p in payments if p.get("status") == "cancelled"]
+
+    revenue_generated = sum(float(p.get("amount", 0)) for p in paid_bookings)
+    total_paid_count = len(paid_bookings)
+
+    conversion_rate = 0.0
+    if registrations > 0:
+        conversion_rate = round((total_paid_count / registrations) * 100, 1)
+    elif len(payments) > 0:
+        conversion_rate = round((total_paid_count / len(payments)) * 100, 1)
+
+    recent_students = []
+    student_by_user = {s.get("user_id"): s for s in students if s.get("user_id")}
+    user_by_id = {u.get("id"): u for u in users if u.get("id")}
+
+    for p in sorted(payments, key=lambda x: x.get("created_at", ""), reverse=True):
+        uid = p.get("user_id")
+        st = student_by_user.get(uid)
+        us = user_by_id.get(uid)
+
+        student_name = p.get("student_name") or (st.get("full_name") if st else None) or (us.get("full_name") if us else "Student")
+        student_phone = p.get("student_contact") or (st.get("contact_number") if st else "")
+
+        recent_students.append({
+            "booking_id": p.get("id") or p.get("session_id"),
+            "student_name": student_name,
+            "phone": student_phone,
+            "trip": p.get("trip_name", "Expedition"),
+            "booking_status": p.get("status", "paid"),
+            "booking_date": p.get("created_at", ""),
+            "amount": p.get("amount", 0),
+        })
+
+    booked_uids = set(p.get("user_id") for p in payments if p.get("user_id"))
+    for u in users:
+        if u["id"] not in booked_uids:
+            st = student_by_user.get(u["id"])
+            recent_students.append({
+                "booking_id": f"reg_{u['id']}",
+                "student_name": u.get("full_name", "Student"),
+                "phone": (st.get("contact_number") if st else ""),
+                "trip": "Registered User",
+                "booking_status": "registered",
+                "booking_date": u.get("created_at", ""),
+                "amount": 0,
+            })
+
+    return {
+        "meta": ref,
+        "statistics": {
+            "registrations": registrations,
+            "paid_bookings": total_paid_count,
+            "pending_bookings": len(pending_bookings),
+            "cancelled_bookings": len(cancelled_bookings),
+            "revenue_generated": revenue_generated,
+            "conversion_rate": conversion_rate,
+        },
+        "recent_students": recent_students[:50]
+    }
+
 @api.delete("/admin/trek-leaders/{leader_id}")
 async def delete_trek_leader(leader_id: str, admin: dict = Depends(require_roles("admin"))):
     leader = await db.trek_leaders.find_one({"id": leader_id})
@@ -1657,6 +1992,21 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     amount = get_effective_price(trip, req.sharing_type)
     session_id = f"direct_{new_id()}"
 
+    # Referral code attribution
+    ref_id = None
+    ref_code = None
+    if req.referral_code:
+        clean_ref = req.referral_code.strip().upper()
+        ref_doc = await db.referral_codes.find_one({"code": clean_ref, "status": "active"}, {"_id": 0})
+        if ref_doc:
+            ref_id = ref_doc["id"]
+            ref_code = ref_doc["code"]
+    
+    if not ref_id:
+        # Fallback to student profile or user record's referral code
+        ref_id = (prof or {}).get("referral_code_id") or user.get("referral_code_id")
+        ref_code = (prof or {}).get("referral_code") or user.get("referral_code")
+
     doc = {
         "id": new_id(),
         "session_id": session_id,
@@ -1671,6 +2021,8 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "sharing_type": req.sharing_type,
         "status": "paid",
         "contact_status": "pending",
+        "referral_code_id": ref_id,
+        "referral_code": ref_code,
         "created_at": now_iso(),
     }
     await db.payments.insert_one(doc)

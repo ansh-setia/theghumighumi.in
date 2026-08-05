@@ -169,18 +169,18 @@ export default function Home() {
               <Button
                 data-testid="hero-explore-trips"
                 onClick={() => nav("/trips")}
-                className="w-full sm:w-auto rounded-full bg-[#1E3A29] hover:bg-[#162D20] text-white border border-white/20 h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-semibold shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] flex items-center justify-center gap-2 group"
+                className="w-full sm:w-auto rounded-full bg-white/12 hover:bg-white/22 text-white border border-white/35 h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-semibold backdrop-blur-md shadow-lg transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] flex items-center justify-center gap-2 group"
               >
                 Explore Trips
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Button>
 
               <button
                 onClick={() => nav(user ? dashPath : "/register")}
                 data-testid="hero-become-member"
-                className="w-full sm:w-auto rounded-full bg-white/12 hover:bg-white/22 border border-white/35 text-white h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-semibold backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02]"
+                className="w-full sm:w-auto rounded-full bg-[#C9A44B] hover:bg-[#B8933A] text-[#1E2F24] border border-[#D9BF7A] h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-bold shadow-[0_8px_24px_rgba(201,164,75,0.18)] hover:shadow-[0_12px_28px_rgba(201,164,75,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-[1.03] flex items-center justify-center gap-2 group"
               >
-                {user ? "View Dashboard" : "Join the Cult"}
+                <span>{user ? "View Dashboard" : "Register here"}</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 text-[#1E2F24]" />
               </button>
             </div>
 
