@@ -35,12 +35,25 @@ export default function ParentDashboard() {
   const load = useCallback(async () => {
     try {
       const [d, a, l, an] = await Promise.all([
-        api.get("/parent/dashboard"),
-        api.get("/parent/attendance"),
-        api.get("/parent/location"),
-        api.get("/parent/announcements"),
+        api.get("/parent/dashboard").catch(e => e?.response),
+        api.get("/parent/attendance").catch(() => ({ data: [] })),
+        api.get("/parent/location").catch(() => ({ data: [] })),
+        api.get("/parent/announcements").catch(() => ({ data: [] })),
       ]);
-      setView(d.data); setAttendance(a.data); setLocations(l.data); setAnnouncements(an.data);
+
+      if (d?.status === 401 || d?.status === 403) {
+        logout(); nav("/parent-login");
+        return;
+      }
+      if (d?.data) {
+        setView(d.data);
+        if (d.data.attendance) setAttendance(Array.isArray(d.data.attendance) ? d.data.attendance : []);
+        if (d.data.locations) setLocations(Array.isArray(d.data.locations) ? d.data.locations : []);
+        if (d.data.announcements) setAnnouncements(Array.isArray(d.data.announcements) ? d.data.announcements : []);
+      }
+      if (a?.data && Array.isArray(a.data)) setAttendance(a.data);
+      if (l?.data && Array.isArray(l.data)) setLocations(l.data);
+      if (an?.data && Array.isArray(an.data)) setAnnouncements(an.data);
     } catch (e) {
       if (e?.response?.status === 401 || e?.response?.status === 403) {
         logout(); nav("/parent-login");
@@ -55,9 +68,12 @@ export default function ParentDashboard() {
     return () => clearInterval(iv);
   }, [load]);
 
-  if (!view) return <div className="p-10 text-center text-muted-foreground">Loading parent portal…</div>;
+  if (!view) return <div className="p-10 text-center text-muted-foreground font-medium">Loading parent portal…</div>;
 
-  const { trip, students, trek_leaders, itinerary } = view;
+  const trip = view.trip || {};
+  const students = view.students || [];
+  const trek_leaders = view.trek_leaders || [];
+  const itinerary = view.itinerary || [];
   const completed = itinerary.filter(i => i.status === "completed").length;
   const progress = itinerary.length ? Math.round((completed / itinerary.length) * 100) : 0;
   const latestLoc = locations[0];

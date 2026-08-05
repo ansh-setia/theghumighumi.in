@@ -447,26 +447,36 @@ async def check_contact_number_unique(contact_num: str, exclude_user_id: str = N
     if existing_student or existing_leader:
         raise HTTPException(400, "Contact number is already registered with another account")
 
+EMAIL_REGEX = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+def clean_email(val: str) -> str:
+    if not val or not isinstance(val, str):
+        raise HTTPException(400, "Email address is required")
+    email = val.strip().lower()
+    if not EMAIL_REGEX.match(email):
+        raise HTTPException(400, "Please enter a valid email address (e.g. name@domain.com)")
+    return email
+
 # ---------- PYDANTIC SCHEMAS ----------
 class SendOtpRequest(BaseModel):
-    email: EmailStr
+    email: str
     full_name: Optional[str] = None
     contact_number: Optional[str] = None
 
 class VerifyOtpRequest(BaseModel):
-    email: EmailStr
+    email: str
     otp: str
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    email: str
 
 class ResetPasswordRequest(BaseModel):
-    email: EmailStr
+    email: str
     otp: str
     new_password: str = Field(min_length=6)
 
 class RegisterRequest(BaseModel):
-    email: EmailStr
+    email: str
     password: str = Field(min_length=6)
     full_name: str
     contact_number: str
@@ -492,7 +502,7 @@ class ReferralCodeValidate(BaseModel):
     code: str
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: str
     password: str
 
 class ParentLoginRequest(BaseModel):
@@ -755,7 +765,7 @@ otp_store = {}
 
 @api.post("/auth/send-otp")
 async def send_otp(req: SendOtpRequest, background_tasks: BackgroundTasks):
-    email = req.email.lower()
+    email = clean_email(req.email)
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email already registered")
     
@@ -800,7 +810,7 @@ async def send_otp(req: SendOtpRequest, background_tasks: BackgroundTasks):
 
 @api.post("/auth/verify-otp")
 async def verify_otp(req: VerifyOtpRequest):
-    email = req.email.lower()
+    email = clean_email(req.email)
     otp_entry = otp_store.get(email)
     if not otp_entry:
         raise HTTPException(400, "OTP not requested or expired")
@@ -816,7 +826,7 @@ async def verify_otp(req: VerifyOtpRequest):
 
 @api.post("/auth/forgot-password")
 async def forgot_password(req: ForgotPasswordRequest, background_tasks: BackgroundTasks):
-    email = req.email.lower()
+    email = clean_email(req.email)
     user = await db.users.find_one({"email": email})
     if not user:
         raise HTTPException(404, "Account with this email address was not found")
@@ -856,7 +866,7 @@ async def forgot_password(req: ForgotPasswordRequest, background_tasks: Backgrou
 
 @api.post("/auth/reset-password")
 async def reset_password(req: ResetPasswordRequest):
-    email = req.email.lower()
+    email = clean_email(req.email)
     otp_entry = otp_store.get(email)
     if not otp_entry or otp_entry.get("purpose") != "password_reset":
         raise HTTPException(400, "Reset request expired or invalid")
@@ -880,7 +890,7 @@ async def reset_password(req: ResetPasswordRequest):
 
 @api.post("/auth/register")
 async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
-    email = req.email.lower()
+    email = clean_email(req.email)
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email already registered")
 
@@ -941,7 +951,7 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
 
 @api.post("/auth/login")
 async def login(req: LoginRequest):
-    email = req.email.lower()
+    email = clean_email(req.email)
     user = await db.users.find_one({"email": email}, {"_id": 0})
     if not user or not verify_password(req.password, user["password_hash"]):
         raise HTTPException(401, "Invalid email or password")
@@ -1853,22 +1863,52 @@ async def get_trek_leader_dashboard(user: dict = Depends(require_roles("trek_lea
 async def get_parent_dashboard(parent: dict = Depends(get_current_parent)):
     trip_id = parent["trip_id"]
 
-    # Concurrently execute itinerary, announcements, photos, and location tracking
+    # Concurrently execute queries
     itn_fut = db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).sort([("day", 1), ("scheduled_time", 1)]).to_list(500)
     ann_fut = db.announcements.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).to_list(50)
     pho_fut = db.photos.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).to_list(50)
-    loc_fut = db.locations.find({"trip_id": trip_id}, {"_id": 0}).sort("timestamp", -1).limit(1).to_list(1)
+    loc_fut = db.locations.find({"trip_id": trip_id}, {"_id": 0}).sort("timestamp", -1).to_list(100)
+    att_fut = db.attendance.find({"trip_id": trip_id}, {"_id": 0}).to_list(500)
 
-    itinerary, announcements, photos, loc = await asyncio.gather(itn_fut, ann_fut, pho_fut, loc_fut)
-    latest_location = loc[0] if loc else None
+    # Students enrolled on trip
+    payments = await db.payments.find({"trip_id": trip_id, "status": "paid"}, {"_id": 0}).to_list(500)
+    uids = [p["user_id"] for p in payments if p.get("user_id")]
+    students_fut = db.students.find({"$or": [{"user_id": {"$in": uids}}, {"trip_ids": trip_id}]}, {"_id": 0}).to_list(500) if uids else db.students.find({"trip_ids": trip_id}, {"_id": 0}).to_list(500)
+
+    # Assigned Trek leaders
+    leader_ids = parent["trip"].get("assigned_leader_ids", [])
+    leaders_fut = db.trek_leaders.find({"id": {"$in": leader_ids}}, {"_id": 0}).to_list(100) if leader_ids else asyncio.sleep(0)
+
+    itinerary, announcements, photos, locations, attendance, students, leaders_res = await asyncio.gather(
+        itn_fut, ann_fut, pho_fut, loc_fut, att_fut, students_fut, leaders_fut
+    )
+
+    trek_leaders = leaders_res if isinstance(leaders_res, list) else []
+    latest_location = locations[0] if locations else None
 
     return {
         "trip": parent["trip"],
-        "itinerary": itinerary,
-        "announcements": announcements,
-        "photos": photos,
+        "students": students or [],
+        "trek_leaders": trek_leaders or [],
+        "itinerary": itinerary or [],
+        "announcements": announcements or [],
+        "photos": photos or [],
         "latest_location": latest_location,
+        "locations": locations or [],
+        "attendance": attendance or [],
     }
+
+@api.get("/parent/attendance")
+async def get_parent_attendance(parent: dict = Depends(get_current_parent)):
+    return await db.attendance.find({"trip_id": parent["trip_id"]}, {"_id": 0}).to_list(500)
+
+@api.get("/parent/location")
+async def get_parent_location(parent: dict = Depends(get_current_parent)):
+    return await db.locations.find({"trip_id": parent["trip_id"]}, {"_id": 0}).sort("timestamp", -1).to_list(100)
+
+@api.get("/parent/announcements")
+async def get_parent_announcements(parent: dict = Depends(get_current_parent)):
+    return await db.announcements.find({"trip_id": parent["trip_id"]}, {"_id": 0}).sort("created_at", -1).to_list(50)
 
 # ---------- ANNOUNCEMENTS & PHOTOS ----------
 @api.post("/announcements")
