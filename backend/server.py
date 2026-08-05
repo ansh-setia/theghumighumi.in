@@ -2010,9 +2010,7 @@ def get_effective_price(trip: dict, sharing_type: str = "single") -> float:
 
 @api.post("/payments/checkout")
 async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles("student"))):
-    prof = await db.students.find_one({"user_id": user["id"]})
-    if not is_student_profile_complete(prof):
-        raise HTTPException(400, "Please complete your student profile before enrolling for a trip.")
+    prof = await db.students.find_one({"user_id": user["id"]}) or {}
 
     # 1. Direct lookup by id or slug
     trip = await db.trips.find_one({"$or": [{"id": req.trip_id}, {"slug": req.trip_id}]})
@@ -2044,17 +2042,24 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     
     if not ref_id:
         # Fallback to student profile or user record's referral code
-        ref_id = (prof or {}).get("referral_code_id") or user.get("referral_code_id")
-        ref_code = (prof or {}).get("referral_code") or user.get("referral_code")
+        ref_id = prof.get("referral_code_id") or user.get("referral_code_id")
+        ref_code = prof.get("referral_code") or user.get("referral_code")
+
+    student_name = prof.get("full_name") or user.get("full_name", "Student")
+    student_phone = prof.get("contact_number") or user.get("contact_number", "")
+    parent_phone = prof.get("parent_contact_number", "")
+    student_email = user.get("email", "")
 
     doc = {
         "id": new_id(),
         "session_id": session_id,
         "user_id": user["id"],
-        "student_name": user["full_name"],
-        "student_contact": prof.get("contact_number", ""),
-        "parent_contact": prof.get("parent_contact_number", ""),
-        "student_email": user.get("email", ""),
+        "student_name": student_name,
+        "student_contact": student_phone,
+        "contact_number": student_phone,
+        "parent_contact": parent_phone,
+        "parent_contact_number": parent_phone,
+        "student_email": student_email,
         "trip_id": real_trip_id,
         "trip_name": trip["name"],
         "amount": amount,
@@ -2067,20 +2072,35 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     }
     await db.payments.insert_one(doc)
 
-    # Instantly add trip to student's enrolled trips list
+    # Instantly add trip to student's enrolled trips list (upserting if student record doesn't exist yet)
     await db.students.update_one(
         {"user_id": user["id"]},
-        {"$addToSet": {"trip_ids": real_trip_id}}
+        {
+            "$setOnInsert": {
+                "id": new_id(),
+                "user_id": user["id"],
+                "full_name": student_name,
+                "contact_number": student_phone,
+                "created_at": now_iso()
+            },
+            "$addToSet": {"trip_ids": real_trip_id}
+        },
+        upsert=True
     )
 
     invalidate_cache("public_trips")
     invalidate_cache(f"trip_detail:{real_trip_id}")
 
+    profile_complete = is_student_profile_complete(prof)
+    wa_msg = f"Hi Ghumi Ghumi Team! I just reserved my seat for {trip['name']}. My registered name is {student_name}. Please share the booking details!"
+
     return {
         "ok": True,
         "direct": True,
         "session_id": session_id,
-        "message": f"Successfully enrolled in {trip['name']}!",
+        "message": f"Successfully reserved seat in {trip['name']}!",
+        "whatsapp_url": f"https://wa.me/919149151900?text={urllib.parse.quote(wa_msg)}",
+        "profile_complete": profile_complete,
     }
 
 @api.get("/payments/verify")

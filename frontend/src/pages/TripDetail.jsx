@@ -717,8 +717,33 @@ export default function TripDetail() {
       }
       const { data } = await api.post("/payments/checkout", payload);
       setEnrolledSuccess(true);
-      toast.success("Enrolled successfully! You will be contacted shortly.");
+      toast.success("🎉 Seat Reserved! Opening WhatsApp chat…");
+      
       setTrip(prev => prev ? ({ ...prev, enrolled_count: (prev.enrolled_count || 0) + 1 }) : prev);
+
+      // Open WhatsApp Chat directly in new tab
+      const waUrl = data.whatsapp_url || `https://wa.me/919149151900?text=${encodeURIComponent(`Hi Ghumi Ghumi Team! I just reserved my seat for ${trip?.name || 'this trip'}. My registered name is ${user?.full_name || 'Student'}. Please share the booking details!`)}`;
+      window.open(waUrl, "_blank");
+
+      // Check if student profile is incomplete to ask for pending details when back on site
+      try {
+        const { data: prof } = await api.get("/me/student-profile");
+        if (!isProfileComplete(prof)) {
+          setProfileForm({
+            full_name: prof?.full_name || user?.full_name || "",
+            age: prof?.age || "",
+            gender: prof?.gender || "",
+            blood_group: prof?.blood_group || "",
+            contact_number: prof?.contact_number || user?.contact_number || "",
+            parent_contact_number: prof?.parent_contact_number || "",
+            emergency_contact: prof?.emergency_contact || "",
+            medical_conditions: prof?.medical_conditions || "",
+          });
+          setShowProfileModal(true);
+        }
+      } catch (err) {
+        // silent fallback if profile fetch fails
+      }
     } catch (e) {
       toast.error(formatErr(e));
     } finally {
@@ -737,30 +762,7 @@ export default function TripDetail() {
       return;
     }
 
-    setPaying(true);
-    try {
-      const { data: prof } = await api.get("/me/student-profile");
-      if (!isProfileComplete(prof)) {
-        setProfileForm({
-          full_name: prof?.full_name || user.full_name || "",
-          age: prof?.age || "",
-          gender: prof?.gender || "",
-          blood_group: prof?.blood_group || "",
-          contact_number: prof?.contact_number || user.contact_number || "",
-          parent_contact_number: prof?.parent_contact_number || "",
-          emergency_contact: prof?.emergency_contact || "",
-          medical_conditions: prof?.medical_conditions || "",
-        });
-        setShowProfileModal(true);
-        setPaying(false);
-        return;
-      }
-
-      await executeCheckout();
-    } catch (e) {
-      toast.error(formatErr(e));
-      setPaying(false);
-    }
+    await executeCheckout();
   };
 
   const handleSaveProfileAndEnroll = async (e) => {
@@ -774,9 +776,8 @@ export default function TripDetail() {
     setSavingProfile(true);
     try {
       await api.patch("/me/student-profile", { ...profileForm, age: ageNum });
-      toast.success("Profile updated! Enrolling in trip…");
+      toast.success("Profile details saved successfully!");
       setShowProfileModal(false);
-      await executeCheckout();
     } catch (err) {
       toast.error(formatErr(err));
     } finally {
@@ -798,9 +799,9 @@ export default function TripDetail() {
                   <User className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-display text-xl font-bold text-foreground">Complete Your Profile to Enroll</h2>
+                  <h2 className="font-display text-xl font-bold text-foreground">🎉 Seat Reserved! Complete Pending Details</h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Student profile completion is mandatory before enrolling in <strong>{trip.name}</strong>.
+                    Your seat for <strong>{trip.name}</strong> is reserved! Please complete your emergency contact and medical details so our team has your profile on file.
                   </p>
                 </div>
               </div>
@@ -843,10 +844,10 @@ export default function TripDetail() {
 
                 <div className="pt-3 flex items-center justify-end gap-3 border-t border-border">
                   <Button type="button" variant="outline" onClick={() => setShowProfileModal(false)} className="rounded-full text-xs">
-                    Cancel
+                    Do Later
                   </Button>
                   <Button type="submit" disabled={savingProfile} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white text-xs px-6" data-testid="prof-save-and-enroll-btn">
-                    {savingProfile ? "Saving Profile…" : "Save Profile & Enroll"}
+                    {savingProfile ? "Saving Details…" : "Save Details"}
                   </Button>
                 </div>
               </form>
