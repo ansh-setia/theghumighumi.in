@@ -343,6 +343,25 @@ const isProfileComplete = (prof) => {
   );
 };
 
+const formatShortDate = (dateStr) => {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const day = d.getDate();
+  const month = d.toLocaleString("en-IN", { month: "short" });
+  
+  const suffix = (n) => {
+    if (n > 3 && n < 21) return "th";
+    switch (n % 10) {
+      case 1:  return "st";
+      case 2:  return "nd";
+      case 3:  return "rd";
+      default: return "th";
+    }
+  };
+  return `${day}${suffix(day)} ${month}`;
+};
+
 function BoutiqueReservationPanel({
   trip,
   chosen,
@@ -351,8 +370,10 @@ function BoutiqueReservationPanel({
   setSharing,
   paying,
   enrolledSuccess,
+  isAlreadyEnrolled,
   startCheckout,
   user,
+  nav,
   days,
   referralCodeInput,
   setReferralCodeInput,
@@ -513,18 +534,40 @@ function BoutiqueReservationPanel({
         )}
       </div>
 
-      {/* 5. CTA BUTTON & TRUST STRIP */}
+      {/* 5. CTA BUTTON & TRUST STRIP OR BOOKED CONFIRMATION */}
       <div className="space-y-3 pt-1">
-        <Button
-          data-testid={isMobile ? "book-now-btn-mobile" : "book-now-btn"}
-          disabled={paying || trip.status === "completed" || enrolledSuccess}
-          onClick={startCheckout}
-          size="lg"
-          className="w-full rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-sm transition-all shadow-md hover:-translate-y-0.5 cursor-pointer"
-        >
-          {paying ? "Reserving Seat…" : enrolledSuccess ? "Seat Reserved!" : trip.status === "completed" ? "Trip Completed" : "Reserve Your Seat"}
-          <Route className="h-4 w-4 ml-1.5" />
-        </Button>
+        {(isAlreadyEnrolled || enrolledSuccess) ? (
+          <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-950 dark:text-emerald-200 space-y-3 animate-in fade-in duration-300" data-testid="already-booked-banner">
+            <div className="flex items-center gap-2 font-display text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>🎉 Trip Has Been Booked!</span>
+            </div>
+            <p className="text-xs text-foreground/90 leading-relaxed font-medium">
+              See you on <strong>{formatShortDate(trip.start_date)}</strong>! Your seat for <strong>{trip.name}</strong> is confirmed.
+            </p>
+            <div className="pt-1">
+              <Button
+                onClick={() => nav("/student")}
+                size="sm"
+                className="w-full rounded-full h-11 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
+                data-testid="view-student-dashboard-btn"
+              >
+                View Student Dashboard & Itinerary →
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button
+            data-testid={isMobile ? "book-now-btn-mobile" : "book-now-btn"}
+            disabled={paying || trip.status === "completed"}
+            onClick={startCheckout}
+            size="lg"
+            className="w-full rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-sm transition-all shadow-md hover:-translate-y-0.5 cursor-pointer"
+          >
+            {paying ? "Reserving Seat…" : trip.status === "completed" ? "Trip Completed" : "Reserve Your Seat"}
+            <Route className="h-4 w-4 ml-1.5" />
+          </Button>
+        )}
 
         <div className="text-center text-[11px] text-muted-foreground font-medium">
           Instant Confirmation • Email & WhatsApp Updates
@@ -589,6 +632,7 @@ export default function TripDetail() {
   // Mandatory Profile Completion Modal State
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [isAlreadyEnrolled, setIsAlreadyEnrolled] = useState(false);
   const [profileForm, setProfileForm] = useState({
     full_name: "",
     age: "",
@@ -604,6 +648,17 @@ export default function TripDetail() {
   const [referralCodeInput, setReferralCodeInput] = useState("");
   const [referralStatus, setReferralStatus] = useState(null);
   const [validatingRef, setValidatingRef] = useState(false);
+
+  useEffect(() => {
+    if (user && user.role === "student" && trip) {
+      api.get("/me/student-profile").then(res => {
+        const enrolledTrips = res.data?.trip_ids || [];
+        if (enrolledTrips.includes(trip.id) || (trip.slug && enrolledTrips.includes(trip.slug))) {
+          setIsAlreadyEnrolled(true);
+        }
+      }).catch(() => {});
+    }
+  }, [user, trip]);
 
   useEffect(() => {
     fetchTripDetail(id).then(t => {
@@ -972,6 +1027,29 @@ export default function TripDetail() {
           </div>
         </div>
 
+        {/* ALREADY BOOKED STUDENT TOP BANNER */}
+        {isAlreadyEnrolled && (
+          <div className="mt-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-950 dark:text-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm animate-in fade-in duration-300">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold flex-shrink-0">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div>
+                <h2 className="font-display text-base sm:text-lg font-bold text-emerald-800 dark:text-emerald-300">You've Booked This Expedition! 🎉</h2>
+                <p className="text-xs sm:text-sm text-foreground/85 mt-0.5 font-medium">
+                  See you on <strong>{formatShortDate(trip.start_date)}</strong>! Your seat for <strong>{trip.name}</strong> is reserved and confirmed.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => nav("/student")}
+              className="rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-5 py-2 font-semibold shadow-xs shrink-0 self-stretch sm:self-auto cursor-pointer"
+            >
+              My Student Dashboard →
+            </Button>
+          </div>
+        )}
+
         {/* HEADER */}
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-8">
@@ -998,8 +1076,10 @@ export default function TripDetail() {
                 setSharing={setSharing}
                 paying={paying}
                 enrolledSuccess={enrolledSuccess}
+                isAlreadyEnrolled={isAlreadyEnrolled}
                 startCheckout={startCheckout}
                 user={user}
+                nav={nav}
                 days={days}
                 referralCodeInput={referralCodeInput}
                 setReferralCodeInput={setReferralCodeInput}
@@ -1084,8 +1164,10 @@ export default function TripDetail() {
                 setSharing={setSharing}
                 paying={paying}
                 enrolledSuccess={enrolledSuccess}
+                isAlreadyEnrolled={isAlreadyEnrolled}
                 startCheckout={startCheckout}
                 user={user}
+                nav={nav}
                 days={days}
                 referralCodeInput={referralCodeInput}
                 setReferralCodeInput={setReferralCodeInput}
