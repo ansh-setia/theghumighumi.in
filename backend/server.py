@@ -404,7 +404,11 @@ async def get_current_user(request: Request) -> dict:
 
 def require_roles(*allowed_roles):
     async def _dep(user: dict = Depends(get_current_user)) -> dict:
-        if user["role"] not in allowed_roles:
+        user_role = user.get("role")
+        allowed_set = set(allowed_roles)
+        if "admin" in allowed_set:
+            allowed_set.add("superadmin")
+        if user_role not in allowed_set:
             raise HTTPException(403, f"Requires role: {allowed_roles}")
         return user
     return _dep
@@ -1300,18 +1304,27 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
     students_fut = db.students.count_documents({})
     leaders_fut = db.trek_leaders.count_documents({})
     upcoming_fut = db.trips.count_documents({"status": "upcoming"})
+    ongoing_fut = db.trips.count_documents({"status": "ongoing"})
+    completed_fut = db.trips.count_documents({"status": "completed"})
+    bookings_fut = db.payments.count_documents({"status": "paid"})
+    pending_contacts_fut = db.payments.count_documents({"status": "paid", "contact_status": {"$ne": "contacted"}})
     recent_trips_fut = db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).sort("created_at", -1).limit(5).to_list(5)
 
-    total_users, total_trips, total_students, total_leaders, upcoming_trips, recent_trips = await asyncio.gather(
-        users_fut, trips_fut, students_fut, leaders_fut, upcoming_fut, recent_trips_fut
+    total_users, total_trips, total_students, total_leaders, upcoming_trips, ongoing_trips, completed_trips, total_bookings, pending_contacts, recent_trips = await asyncio.gather(
+        users_fut, trips_fut, students_fut, leaders_fut, upcoming_fut, ongoing_fut, completed_fut, bookings_fut, pending_contacts_fut, recent_trips_fut
     )
 
     return {
         "total_users": total_users,
         "total_trips": total_trips,
+        "upcoming_trips": upcoming_trips,
+        "ongoing_trips": ongoing_trips,
+        "completed_trips": completed_trips,
         "total_students": total_students,
         "total_leaders": total_leaders,
-        "upcoming_trips": upcoming_trips,
+        "total_trek_leaders": total_leaders,
+        "total_bookings": total_bookings,
+        "pending_contacts": pending_contacts,
         "recent_trips": recent_trips,
     }
 
