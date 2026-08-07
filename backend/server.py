@@ -1297,6 +1297,10 @@ async def delete_itinerary_item(item_id: str, admin: dict = Depends(require_role
 # ---------- DASHBOARDS (PARALLELIZED QUERY EXECUTION) ----------
 @api.get("/admin/stats")
 async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
+    cached = get_cache("admin_stats")
+    if cached:
+        return cached
+
     # Execute statistics queries in parallel
     users_fut = db.users.count_documents({})
     trips_fut = db.trips.count_documents({})
@@ -1309,7 +1313,7 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
         users_fut, trips_fut, students_fut, leaders_fut, upcoming_fut, recent_trips_fut
     )
 
-    return {
+    res = {
         "total_users": total_users,
         "total_trips": total_trips,
         "total_students": total_students,
@@ -1317,6 +1321,8 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
         "upcoming_trips": upcoming_trips,
         "recent_trips": recent_trips,
     }
+    set_cache("admin_stats", res, ttl_seconds=30)
+    return res
 
 @api.get("/admin/students")
 async def list_students(admin: dict = Depends(require_roles("admin")), page: int = 1, limit: int = 50):
@@ -1768,7 +1774,7 @@ async def get_trip_full(trip_id: str, user: dict = Depends(get_current_user)):
 # ---------- EMERGENCY ALERTS ----------
 @api.get("/admin/emergency-alerts")
 async def get_emergency_alerts(admin: dict = Depends(require_roles("admin", "trek_leader"))):
-    return await db.emergency_alerts.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return await db.emergency_alerts.find({}, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
 
 @api.post("/admin/emergency-alerts")
 async def create_emergency_alert(req: EmergencyAlertCreate, user: dict = Depends(require_roles("admin", "trek_leader"))):
@@ -1797,16 +1803,32 @@ async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depend
 # ---------- ENROLLMENTS ----------
 @api.get("/admin/enrollments")
 async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
-    raw_payments = await db.payments.find({"status": "paid"}, {"_id": 0}).to_list(300)
-    # Sort by created_at or paid_at descending
-    raw_payments.sort(key=lambda x: x.get("created_at") or x.get("paid_at") or "", reverse=True)
+    cached = get_cache("admin_enrollments_list")
+    if cached:
+        return cached
+
+    raw_payments = await db.payments.find({"status": "paid"}, {"_id": 0}).sort("created_at", -1).to_list(300)
+
+    user_ids = list(set(p.get("user_id") for p in raw_payments if p.get("user_id")))
+    trip_ids = list(set(p.get("trip_id") for p in raw_payments if p.get("trip_id")))
+
+    students_fut = db.students.find({"user_id": {"$in": user_ids}}, {"_id": 0}).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
+    users_fut = db.users.find({"id": {"$in": user_ids}}, {"_id": 0, "password_hash": 0}).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
+    trips_fut = db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "parent_password_hash": 0}).to_list(len(trip_ids) + 10) if trip_ids else asyncio.sleep(0, result=[])
+
+    students_list, users_list, trips_list = await asyncio.gather(students_fut, users_fut, trips_fut)
+
+    students_map = {s["user_id"]: s for s in students_list if isinstance(s, dict) and "user_id" in s}
+    users_map = {u["id"]: u for u in users_list if isinstance(u, dict) and "id" in u}
+    trips_map = {t["id"]: t for t in trips_list if isinstance(t, dict) and "id" in t}
 
     enrollments = []
     for p in raw_payments:
-        student_fut = db.students.find_one({"user_id": p.get("user_id")}, {"_id": 0})
-        user_fut = db.users.find_one({"id": p.get("user_id")}, {"_id": 0})
-        trip_fut = db.trips.find_one({"id": p.get("trip_id")}, {"_id": 0})
-        student, user, trip = await asyncio.gather(student_fut, user_fut, trip_fut)
+        uid = p.get("user_id")
+        tid = p.get("trip_id")
+        student = students_map.get(uid)
+        user = users_map.get(uid)
+        trip = trips_map.get(tid)
 
         student_name = p.get("student_name") or (student.get("full_name") if student else None) or (user.get("full_name") if user else "Student")
         student_phone = p.get("student_contact") or p.get("contact_number") or (student.get("contact_number") if student else None) or ""
@@ -1819,8 +1841,8 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         enrollments.append({
             "id": p.get("id") or p.get("session_id", new_id()),
             "session_id": p.get("session_id") or p.get("id", new_id()),
-            "user_id": p.get("user_id", ""),
-            "trip_id": p.get("trip_id", ""),
+            "user_id": uid or "",
+            "trip_id": tid or "",
             "student_name": student_name,
             "student_contact": student_phone,
             "contact_number": student_phone,
@@ -1835,6 +1857,8 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
             "created_at": date_val,
             "paid_at": date_val,
         })
+
+    set_cache("admin_enrollments_list", enrollments, ttl_seconds=15)
     return enrollments
 
 @api.patch("/admin/enrollments/{enrollment_id}/contact-status")
@@ -1844,6 +1868,7 @@ async def update_enrollment_contact_status(enrollment_id: str, body: dict, admin
         {"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]},
         {"$set": {"contact_status": status}}
     )
+    invalidate_cache("admin_enrollments_list")
     return {"ok": True}
 
 @api.get("/me/student-profile")
@@ -2159,6 +2184,8 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
 
     invalidate_cache("public_trips")
     invalidate_cache(f"trip_detail:{real_trip_id}")
+    invalidate_cache("admin_enrollments_list")
+    invalidate_cache("admin_stats")
 
     profile_complete = is_student_profile_complete(prof)
     wa_msg = f"Hi Ghumi Ghumi Team! I just reserved my seat for {trip['name']}. My registered name is {student_name}. Please share the booking details!"

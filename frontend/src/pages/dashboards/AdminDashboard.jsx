@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import axios from "axios";
 import { api, formatErr, inr } from "@/lib/api";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -510,66 +511,244 @@ export default function AdminDashboard() {
     catch { return new Set(); }
   });
 
-  const loadAll = async () => {
+  // Loading guards
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [loadingEnrollments, setLoadingEnrollments] = useState(false);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+
+  // Concurrency & AbortController Refs
+  const isPollingAlertsRef = useRef(false);
+  const isPollingEnrollmentsRef = useRef(false);
+  const isPollingStatsRef = useRef(false);
+  const activeTabRef = useRef(activeTab);
+  const abortControllersRef = useRef({ alerts: null, enrollments: null, stats: null, loadAll: null });
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const loadAll = useCallback(async () => {
+    if (abortControllersRef.current.loadAll) {
+      abortControllersRef.current.loadAll.abort();
+    }
+    const controller = new AbortController();
+    abortControllersRef.current.loadAll = controller;
+
+    setLoadingStats(true);
+    setLoadingEnrollments(true);
+    setLoadingAlerts(true);
+
+    const startTime = performance.now();
+    console.log("[Admin Dashboard] Starting initial loadAll()...");
+
     try {
       const [s, t, st, tl, al, en] = await Promise.all([
-        api.get("/admin/stats").catch((err) => { console.error("Admin stats fetch error:", err); return { data: {} }; }),
-        api.get("/trips?limit=100").catch((err) => { console.error("Trips fetch error:", err); return { data: [] }; }),
-        api.get("/admin/students").catch((err) => { console.error("Students fetch error:", err); return { data: [] }; }),
-        api.get("/admin/trek-leaders").catch((err) => { console.error("Trek leaders fetch error:", err); return { data: [] }; }),
-        api.get("/admin/emergency-alerts").catch((err) => { console.error("Emergency alerts fetch error:", err); return { data: [] }; }),
-        api.get("/admin/enrollments").catch((err) => { console.error("Enrollments fetch error:", err); return { data: [] }; }),
+        api.get("/admin/stats", { signal: controller.signal }).catch((err) => {
+          if (!axios.isCancel(err)) console.error("Admin stats fetch error:", err);
+          return { data: {} };
+        }),
+        api.get("/trips?limit=100", { signal: controller.signal }).catch((err) => {
+          if (!axios.isCancel(err)) console.error("Trips fetch error:", err);
+          return { data: [] };
+        }),
+        api.get("/admin/students", { signal: controller.signal }).catch((err) => {
+          if (!axios.isCancel(err)) console.error("Students fetch error:", err);
+          return { data: [] };
+        }),
+        api.get("/admin/trek-leaders", { signal: controller.signal }).catch((err) => {
+          if (!axios.isCancel(err)) console.error("Trek leaders fetch error:", err);
+          return { data: [] };
+        }),
+        api.get("/admin/emergency-alerts", { signal: controller.signal }).catch((err) => {
+          if (!axios.isCancel(err)) console.error("Emergency alerts fetch error:", err);
+          return { data: [] };
+        }),
+        api.get("/admin/enrollments", { signal: controller.signal }).catch((err) => {
+          if (!axios.isCancel(err)) console.error("Enrollments fetch error:", err);
+          return { data: [] };
+        }),
       ]);
-      setStats(s.data || {});
-      setTrips(Array.isArray(t.data) ? t.data : []);
-      setStudents(Array.isArray(st.data) ? st.data : []);
-      setLeaders(Array.isArray(tl.data) ? tl.data : []);
-      setAlerts(Array.isArray(al.data) ? al.data : []);
-      setEnrollments(Array.isArray(en.data) ? en.data : []);
+
+      if (!controller.signal.aborted) {
+        setStats(s.data || {});
+        setTrips(Array.isArray(t.data) ? t.data : []);
+        setStudents(Array.isArray(st.data) ? st.data : []);
+        setLeaders(Array.isArray(tl.data) ? tl.data : []);
+        setAlerts(Array.isArray(al.data) ? al.data : []);
+        setEnrollments(Array.isArray(en.data) ? en.data : []);
+        console.log(`[Admin Dashboard] Initial loadAll() completed in ${(performance.now() - startTime).toFixed(1)} ms`);
+      }
     } catch (e) {
-      toast.error("Failed to load admin dashboard data: " + formatErr(e));
+      if (!controller.signal.aborted) {
+        toast.error("Failed to load admin dashboard data: " + formatErr(e));
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoadingStats(false);
+        setLoadingEnrollments(false);
+        setLoadingAlerts(false);
+      }
     }
-  };
-  useEffect(() => { loadAll(); }, []);
+  }, []);
 
-  // Poll for new emergency alerts & enrollments every 12 seconds
   useEffect(() => {
-    const iv = setInterval(async () => {
-      try {
-        const [s, al, en] = await Promise.all([
-          api.get("/admin/stats"),
-          api.get("/admin/emergency-alerts"),
-          api.get("/admin/enrollments").catch(() => ({ data: [] }))
-        ]);
-        setStats(s.data);
-        
-        // SOS Alerts
-        setAlerts(prev => {
-          const prevIds = new Set(prev.map(x => x.id));
-          const newOnes = al.data.filter(a => !prevIds.has(a.id) && a.status === "open");
-          if (newOnes.length > 0) {
-            newOnes.forEach(a => {
-              toast.error(`SOS · ${a.trip_name}`, { description: a.message, duration: 8000 });
-            });
-          }
-          return al.data;
-        });
+    loadAll();
+    const ctls = abortControllersRef.current;
+    return () => {
+      if (ctls.loadAll) {
+        ctls.loadAll.abort();
+      }
+    };
+  }, [loadAll]);
 
-        // Enrollments notification & latest-first updates
-        setEnrollments(prev => {
-          const prevIds = new Set(prev.map(x => x.id || x.session_id));
-          const fresh = en.data || [];
-          const newItems = fresh.filter(x => !prevIds.has(x.id || x.session_id));
-          if (newItems.length > 0) {
-            newItems.forEach(item => {
-              toast.success(`🎉 New Enrollment: ${item.student_name} registered for ${item.trip_name}!`, { duration: 6000 });
-            });
-          }
-          return fresh;
-        });
-      } catch (e) { /* ignore */ }
-    }, 12000);
-    return () => clearInterval(iv);
+  // Concurrency-Safe Recursive Polling with AbortController, Tab & Visibility Checks
+  useEffect(() => {
+    let alertsTimer = null;
+    let enrollmentsTimer = null;
+    let statsTimer = null;
+    let isMounted = true;
+
+    // 1. Emergency Alerts Poller (Every 25 seconds)
+    const pollAlerts = async () => {
+      if (!isMounted) return;
+      if (document.visibilityState !== "visible") {
+        alertsTimer = setTimeout(pollAlerts, 25000);
+        return;
+      }
+      if (isPollingAlertsRef.current) {
+        console.log("[Admin Dashboard] Emergency alerts polling skipped (already running)");
+        alertsTimer = setTimeout(pollAlerts, 25000);
+        return;
+      }
+
+      isPollingAlertsRef.current = true;
+      if (abortControllersRef.current.alerts) abortControllersRef.current.alerts.abort();
+      const controller = new AbortController();
+      abortControllersRef.current.alerts = controller;
+
+      const start = performance.now();
+      try {
+        const res = await api.get("/admin/emergency-alerts", { signal: controller.signal });
+        if (isMounted && !controller.signal.aborted) {
+          console.log(`[Admin Dashboard] Emergency alerts polled in ${(performance.now() - start).toFixed(1)} ms`);
+          const freshAlerts = res.data || [];
+          setAlerts(prev => {
+            const prevIds = new Set(prev.map(x => x.id));
+            const newOnes = freshAlerts.filter(a => !prevIds.has(a.id) && a.status === "open");
+            if (newOnes.length > 0) {
+              newOnes.forEach(a => {
+                toast.error(`SOS · ${a.trip_name}`, { description: a.message, duration: 8000 });
+              });
+            }
+            return freshAlerts;
+          });
+        }
+      } catch (err) {
+        if (!axios.isCancel(err) && isMounted) {
+          console.warn("[Admin Dashboard] Emergency alerts poll failed:", err.message);
+        }
+      } finally {
+        isPollingAlertsRef.current = false;
+        if (isMounted) alertsTimer = setTimeout(pollAlerts, 25000);
+      }
+    };
+
+    // 2. Enrollments Poller (Every 30 seconds - Only when tab is "enrollments" or active)
+    const pollEnrollments = async () => {
+      if (!isMounted) return;
+      if (document.visibilityState !== "visible" || activeTabRef.current !== "enrollments") {
+        enrollmentsTimer = setTimeout(pollEnrollments, 30000);
+        return;
+      }
+      if (isPollingEnrollmentsRef.current) {
+        console.log("[Admin Dashboard] Enrollments polling skipped (already running)");
+        enrollmentsTimer = setTimeout(pollEnrollments, 30000);
+        return;
+      }
+
+      isPollingEnrollmentsRef.current = true;
+      if (abortControllersRef.current.enrollments) abortControllersRef.current.enrollments.abort();
+      const controller = new AbortController();
+      abortControllersRef.current.enrollments = controller;
+
+      const start = performance.now();
+      try {
+        const res = await api.get("/admin/enrollments", { signal: controller.signal });
+        if (isMounted && !controller.signal.aborted) {
+          console.log(`[Admin Dashboard] Enrollments polled in ${(performance.now() - start).toFixed(1)} ms`);
+          const fresh = res.data || [];
+          setEnrollments(prev => {
+            const prevIds = new Set(prev.map(x => x.id || x.session_id));
+            const newItems = fresh.filter(x => !prevIds.has(x.id || x.session_id));
+            if (newItems.length > 0) {
+              newItems.forEach(item => {
+                toast.success(`🎉 New Enrollment: ${item.student_name} registered for ${item.trip_name}!`, { duration: 6000 });
+              });
+            }
+            return fresh;
+          });
+        }
+      } catch (err) {
+        if (!axios.isCancel(err) && isMounted) {
+          console.warn("[Admin Dashboard] Enrollments poll failed:", err.message);
+        }
+      } finally {
+        isPollingEnrollmentsRef.current = false;
+        if (isMounted) enrollmentsTimer = setTimeout(pollEnrollments, 30000);
+      }
+    };
+
+    // 3. Stats Poller (Every 60 seconds)
+    const pollStats = async () => {
+      if (!isMounted) return;
+      if (document.visibilityState !== "visible") {
+        statsTimer = setTimeout(pollStats, 60000);
+        return;
+      }
+      if (isPollingStatsRef.current) {
+        console.log("[Admin Dashboard] Stats polling skipped (already running)");
+        statsTimer = setTimeout(pollStats, 60000);
+        return;
+      }
+
+      isPollingStatsRef.current = true;
+      if (abortControllersRef.current.stats) abortControllersRef.current.stats.abort();
+      const controller = new AbortController();
+      abortControllersRef.current.stats = controller;
+
+      const start = performance.now();
+      try {
+        const res = await api.get("/admin/stats", { signal: controller.signal });
+        if (isMounted && !controller.signal.aborted) {
+          console.log(`[Admin Dashboard] Stats polled in ${(performance.now() - start).toFixed(1)} ms`);
+          setStats(res.data || {});
+        }
+      } catch (err) {
+        if (!axios.isCancel(err) && isMounted) {
+          console.warn("[Admin Dashboard] Stats poll failed:", err.message);
+        }
+      } finally {
+        isPollingStatsRef.current = false;
+        if (isMounted) statsTimer = setTimeout(pollStats, 60000);
+      }
+    };
+
+    // Initial delay before background polling begins
+    alertsTimer = setTimeout(pollAlerts, 25000);
+    enrollmentsTimer = setTimeout(pollEnrollments, 30000);
+    statsTimer = setTimeout(pollStats, 60000);
+
+    const ctls = abortControllersRef.current;
+    return () => {
+      isMounted = false;
+      if (alertsTimer) clearTimeout(alertsTimer);
+      if (enrollmentsTimer) clearTimeout(enrollmentsTimer);
+      if (statsTimer) clearTimeout(statsTimer);
+
+      Object.values(ctls).forEach(ctl => {
+        if (ctl) ctl.abort();
+      });
+    };
   }, []);
 
   const toggleContactStatus = async (enrollmentId, currentStatus) => {
