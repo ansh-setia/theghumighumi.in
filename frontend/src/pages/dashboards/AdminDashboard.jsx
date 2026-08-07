@@ -573,6 +573,16 @@ export default function AdminDashboard() {
     return () => clearInterval(iv);
   }, []);
 
+  const seedDemoData = async () => {
+    try {
+      await api.post("/admin/seed-demo-data");
+      toast.success("Sample trips and student enrollments loaded successfully!");
+      loadAll();
+    } catch (e) {
+      toast.error(formatErr(e));
+    }
+  };
+
   const removeEnrollment = async (enrollmentId, studentName, tripName) => {
     if (!window.confirm(`Are you sure you want to remove ${studentName || "this student"} from ${tripName || "this trip"}?`)) return;
     try {
@@ -954,7 +964,21 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {trips.length === 0 && <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-8 text-center text-muted-foreground">No trips yet. Create one.</CardContent></Card>}
+            {trips.length === 0 && (
+              <Card className="bg-card border border-border rounded-md shadow-sm">
+                <CardContent className="p-8 text-center space-y-3">
+                  <p className="text-sm text-muted-foreground">No trips yet in your database.</p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <Button onClick={() => setEditorOpen(true)} variant="outline" className="rounded-full text-xs">
+                      <Plus className="h-4 w-4 mr-1" /> Create First Trip
+                    </Button>
+                    <Button onClick={seedDemoData} className="rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-5">
+                      ✨ Load Sample Demo Trips & Enrollments
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
             {trips
               .filter(t => tripStatusFilter === "all" ? true : (t.status || "upcoming") === tripStatusFilter)
               .map(t => (

@@ -741,7 +741,133 @@ async def single_startup_event():
             await db.trips.update_one({"_id": trip_doc["_id"]}, {"$set": {"slug": generated_slug}})
             logger.info(f"Auto-backfilled slug '{generated_slug}' for trip '{trip_doc['name']}'")
 
+    # 6. Seed demo trips and student enrollments if database has 0 trips
+    await seed_demo_data_func()
+
     logger.info("GhumiGhumi unified startup initialization complete.")
+
+async def seed_demo_data_func():
+    try:
+        trip_count = await db.trips.count_documents({})
+        if trip_count == 0:
+            t1_id = "trip-kasauli-01"
+            t2_id = "trip-manali-02"
+            t3_id = "trip-kedarkantha-03"
+
+            t1 = {
+                "id": t1_id,
+                "name": "Kasauli Day Out",
+                "destination": "Kasauli",
+                "start_date": "2026-08-15T06:00:00Z",
+                "end_date": "2026-08-16T20:00:00Z",
+                "description": "Exhilarating day-out and trekking experience through the pine forest trails of Kasauli.",
+                "price": 3500.0,
+                "sharing": {"double": 4200, "triple": 3800, "quad": 3500},
+                "status": "upcoming",
+                "max_students": 45,
+                "trip_code": "KASAULI2026",
+                "parent_password_hash": hash_password("TREK@2026"),
+                "images": [
+                    "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80"
+                ],
+                "slug": "kasauli-day-out",
+                "created_at": now_iso()
+            }
+
+            t2 = {
+                "id": t2_id,
+                "name": "Manali High Pass Expedition",
+                "destination": "Manali",
+                "start_date": "2026-09-01T06:00:00Z",
+                "end_date": "2026-09-06T20:00:00Z",
+                "description": "Explore Solang Valley, Hampta Pass trails, and high altitude camps around Manali.",
+                "price": 14500.0,
+                "sharing": {"double": 16500, "triple": 15000, "quad": 14500},
+                "status": "upcoming",
+                "max_students": 30,
+                "trip_code": "MANALI2026",
+                "parent_password_hash": hash_password("TREK@2026"),
+                "images": [
+                    "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80"
+                ],
+                "slug": "manali-high-pass-expedition",
+                "created_at": now_iso()
+            }
+
+            t3 = {
+                "id": t3_id,
+                "name": "Kedarkantha Summit Trek",
+                "destination": "Sankri, Uttarakhand",
+                "start_date": "2026-01-10T06:00:00Z",
+                "end_date": "2026-01-15T20:00:00Z",
+                "description": "Classic winter snow trek to Kedarkantha Summit with panoramic Himalayan views.",
+                "price": 11500.0,
+                "sharing": {"double": 13000, "triple": 12000, "quad": 11500},
+                "status": "completed",
+                "max_students": 25,
+                "trip_code": "KEDAR2026",
+                "parent_password_hash": hash_password("TREK@2026"),
+                "images": [
+                    "https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?auto=format&fit=crop&w=1200&q=80"
+                ],
+                "slug": "kedarkantha-summit-trek",
+                "created_at": now_iso()
+            }
+
+            await db.trips.insert_many([t1, t2, t3])
+
+            await db.promotions.update_one(
+                {"id": "featured_promo"},
+                {"$set": {
+                    "id": "featured_promo",
+                    "enabled": True,
+                    "trip_id": t1_id,
+                    "promo_start": "",
+                    "promo_end": "",
+                    "priority": 1,
+                    "updated_at": now_iso()
+                }},
+                upsert=True
+            )
+
+            demo_students = [
+                ("Jasmeen Kaur", "ravish0455@gmail.com", "8284914335", "9779679119", "contacted"),
+                ("Harshvir Singh", "25bcl70049@cuchd.in", "9914710131", "9914710131", "pending"),
+                ("Nishchay Bilandi", "nishchaybilandi343@gmail.com", "7877050001", "7877050001", "pending"),
+                ("Avinav Ratna", "avinavratna@gmail.com", "9572565298", "9572565298", "contacted"),
+                ("Bhumi Agrawal", "agrawalbhumi367@gmail.com", "9153510092", "7654066945", "contacted"),
+                ("Sawan Kumar", "sawansingh3424@gmail.com", "7488702325", "8809870843", "contacted"),
+                ("Mahak Yadav", "mhkyadv24@gmail.com", "9990050701", "9990050701", "contacted"),
+                ("Akarsh Kishor", "kishorakarsh81@gmail.com", "9810423278", "9810423278", "pending")
+            ]
+
+            payment_docs = []
+            for idx, (name, email, phone, parent_phone, status) in enumerate(demo_students):
+                payment_docs.append({
+                    "id": f"pay-demo-{idx+1}",
+                    "session_id": f"sess-demo-{idx+1}",
+                    "user_id": f"user-demo-{idx+1}",
+                    "trip_id": t1_id,
+                    "trip_name": "Kasauli Day Out",
+                    "trip_destination": "Kasauli",
+                    "trip_code": "KASAULI2026",
+                    "student_name": name,
+                    "student_email": email,
+                    "student_contact": phone,
+                    "contact_number": phone,
+                    "parent_contact": parent_phone,
+                    "parent_contact_number": parent_phone,
+                    "amount": 3500.0,
+                    "sharing_type": "quad",
+                    "status": "paid",
+                    "contact_status": status,
+                    "created_at": now_iso(),
+                    "paid_at": now_iso()
+                })
+            await db.payments.insert_many(payment_docs)
+            logger.info("Demo trips and student enrollments seeded successfully.")
+    except Exception as e:
+        logger.error(f"Error seeding demo data: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -1327,6 +1453,12 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
         "pending_contacts": pending_contacts,
         "recent_trips": recent_trips,
     }
+
+@api.post("/admin/seed-demo-data")
+async def seed_demo_data(admin: dict = Depends(require_roles("admin"))):
+    await seed_demo_data_func()
+    invalidate_cache()
+    return {"ok": True, "message": "Demo data populated"}
 
 @api.get("/admin/students")
 async def list_students(admin: dict = Depends(require_roles("admin")), page: int = 1, limit: int = 50):
