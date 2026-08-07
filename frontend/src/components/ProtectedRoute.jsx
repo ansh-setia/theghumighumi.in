@@ -5,7 +5,11 @@ export function ProtectedRoute({ roles, children }) {
   const { user, ready } = useAuth();
   if (!ready) return <div className="p-10 text-center text-muted-foreground">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
+  const allowed = Array.isArray(roles) ? [...roles] : [];
+  if (allowed.includes("admin") && !allowed.includes("superadmin")) {
+    allowed.push("superadmin");
+  }
+  if (roles && !allowed.includes(user.role)) return <Navigate to="/" replace />;
   return children;
 }
 

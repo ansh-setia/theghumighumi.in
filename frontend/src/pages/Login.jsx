@@ -25,7 +25,7 @@ export default function Login() {
       toast.success(`Welcome back, ${u.full_name}`);
       const next = sp.get("next");
       if (next) nav(next);
-      else if (u.role === "admin") nav("/admin");
+      else if (u.role === "admin" || u.role === "superadmin") nav("/admin");
       else if (u.role === "trek_leader") nav("/trek-leader");
       else nav("/student");
     } catch (err) {

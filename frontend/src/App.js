@@ -55,7 +55,7 @@ function Shell() {
             <Route path="/payment/cancel" element={<PaymentResult success={false} />} />
             <Route path="/student" element={<ProtectedRoute roles={["student"]}><StudentDashboard /></ProtectedRoute>} />
             <Route path="/trek-leader" element={<ProtectedRoute roles={["trek_leader"]}><TrekLeaderDashboard /></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute roles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute roles={["admin", "superadmin"]}><AdminDashboard /></ProtectedRoute>} />
             <Route path="/parent" element={<ParentRoute><ParentDashboard /></ParentRoute>} />
           </Routes>
         </Suspense>

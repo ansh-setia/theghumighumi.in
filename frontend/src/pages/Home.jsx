@@ -38,7 +38,7 @@ export default function Home() {
   const nav = useNavigate();
 
   const dashPath =
-    user?.role === "admin" ? "/admin"
+    (user?.role === "admin" || user?.role === "superadmin") ? "/admin"
       : user?.role === "trek_leader" ? "/trek-leader"
         : user?.role === "student" ? "/student"
           : "/";

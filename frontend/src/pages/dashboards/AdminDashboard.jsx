@@ -512,20 +512,24 @@ export default function AdminDashboard() {
   });
 
   const loadAll = async () => {
-    const [s, t, st, tl, al, en] = await Promise.all([
-      api.get("/admin/stats").catch(() => ({ data: {} })),
-      api.get("/trips").catch(() => ({ data: [] })),
-      api.get("/admin/students").catch(() => ({ data: [] })),
-      api.get("/admin/trek-leaders").catch(() => ({ data: [] })),
-      api.get("/admin/emergency-alerts").catch(() => ({ data: [] })),
-      api.get("/admin/enrollments").catch(() => ({ data: [] })),
-    ]);
-    setStats(s.data || {});
-    setTrips(Array.isArray(t.data) ? t.data : []);
-    setStudents(Array.isArray(st.data) ? st.data : []);
-    setLeaders(Array.isArray(tl.data) ? tl.data : []);
-    setAlerts(Array.isArray(al.data) ? al.data : []);
-    setEnrollments(Array.isArray(en.data) ? en.data : []);
+    try {
+      const [s, t, st, tl, al, en] = await Promise.all([
+        api.get("/admin/stats").catch(err => { console.error("Stats API error:", err); return { data: {} }; }),
+        api.get("/trips").catch(err => { console.error("Trips API error:", err); return { data: [] }; }),
+        api.get("/admin/students").catch(err => { console.error("Students API error:", err); return { data: [] }; }),
+        api.get("/admin/trek-leaders").catch(err => { console.error("Trek Leaders API error:", err); return { data: [] }; }),
+        api.get("/admin/emergency-alerts").catch(err => { console.error("Alerts API error:", err); return { data: [] }; }),
+        api.get("/admin/enrollments").catch(err => { console.error("Enrollments API error:", err); return { data: [] }; }),
+      ]);
+      setStats(s.data || {});
+      setTrips(Array.isArray(t.data) ? t.data : []);
+      setStudents(Array.isArray(st.data) ? st.data : []);
+      setLeaders(Array.isArray(tl.data) ? tl.data : []);
+      setAlerts(Array.isArray(al.data) ? al.data : []);
+      setEnrollments(Array.isArray(en.data) ? en.data : []);
+    } catch (e) {
+      toast.error(formatErr(e));
+    }
   };
   useEffect(() => { loadAll(); }, []);
 
