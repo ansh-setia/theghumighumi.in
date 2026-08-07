@@ -404,11 +404,7 @@ async def get_current_user(request: Request) -> dict:
 
 def require_roles(*allowed_roles):
     async def _dep(user: dict = Depends(get_current_user)) -> dict:
-        user_role = user.get("role")
-        allowed_set = set(allowed_roles)
-        if "admin" in allowed_set:
-            allowed_set.add("superadmin")
-        if user_role not in allowed_set:
+        if user["role"] not in allowed_roles:
             raise HTTPException(403, f"Requires role: {allowed_roles}")
         return user
     return _dep
@@ -741,137 +737,7 @@ async def single_startup_event():
             await db.trips.update_one({"_id": trip_doc["_id"]}, {"$set": {"slug": generated_slug}})
             logger.info(f"Auto-backfilled slug '{generated_slug}' for trip '{trip_doc['name']}'")
 
-    # 6. Seed demo trips and student enrollments if database has 0 trips
-    await seed_demo_data_func()
-
     logger.info("GhumiGhumi unified startup initialization complete.")
-
-async def seed_demo_data_func():
-    try:
-        trip_count = await db.trips.count_documents({})
-        if trip_count == 0:
-            t1_id = "trip-kasauli-01"
-            t2_id = "trip-manali-02"
-            t3_id = "trip-kedarkantha-03"
-
-            t1 = {
-                "id": t1_id,
-                "name": "Kasauli Day Out",
-                "destination": "Kasauli",
-                "start_date": "2026-08-15T06:00:00Z",
-                "end_date": "2026-08-16T20:00:00Z",
-                "description": "Exhilarating day-out and trekking experience through the pine forest trails of Kasauli.",
-                "price": 3500.0,
-                "sharing": {"double": 4200, "triple": 3800, "quad": 3500},
-                "status": "upcoming",
-                "max_students": 45,
-                "trip_code": "KASAULI2026",
-                "parent_password_hash": hash_password("TREK@2026"),
-                "images": [
-                    "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80"
-                ],
-                "slug": "kasauli-day-out",
-                "created_at": now_iso()
-            }
-
-            t2 = {
-                "id": t2_id,
-                "name": "Manali High Pass Expedition",
-                "destination": "Manali",
-                "start_date": "2026-09-01T06:00:00Z",
-                "end_date": "2026-09-06T20:00:00Z",
-                "description": "Explore Solang Valley, Hampta Pass trails, and high altitude camps around Manali.",
-                "price": 14500.0,
-                "sharing": {"double": 16500, "triple": 15000, "quad": 14500},
-                "status": "upcoming",
-                "max_students": 30,
-                "trip_code": "MANALI2026",
-                "parent_password_hash": hash_password("TREK@2026"),
-                "images": [
-                    "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80"
-                ],
-                "slug": "manali-high-pass-expedition",
-                "created_at": now_iso()
-            }
-
-            t3 = {
-                "id": t3_id,
-                "name": "Kedarkantha Summit Trek",
-                "destination": "Sankri, Uttarakhand",
-                "start_date": "2026-01-10T06:00:00Z",
-                "end_date": "2026-01-15T20:00:00Z",
-                "description": "Classic winter snow trek to Kedarkantha Summit with panoramic Himalayan views.",
-                "price": 11500.0,
-                "sharing": {"double": 13000, "triple": 12000, "quad": 11500},
-                "status": "completed",
-                "max_students": 25,
-                "trip_code": "KEDAR2026",
-                "parent_password_hash": hash_password("TREK@2026"),
-                "images": [
-                    "https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?auto=format&fit=crop&w=1200&q=80"
-                ],
-                "slug": "kedarkantha-summit-trek",
-                "created_at": now_iso()
-            }
-
-            await db.trips.insert_many([t1, t2, t3])
-
-            await db.promotions.update_one(
-                {"id": "featured_promo"},
-                {"$set": {
-                    "id": "featured_promo",
-                    "enabled": True,
-                    "trip_id": t1_id,
-                    "promo_start": "",
-                    "promo_end": "",
-                    "priority": 1,
-                    "updated_at": now_iso()
-                }},
-                upsert=True
-            )
-
-        pay_count = await db.payments.count_documents({})
-        if pay_count == 0:
-            first_trip = await db.trips.find_one({}, {"_id": 0})
-            t1_id = first_trip["id"] if first_trip else "trip-kasauli-01"
-            demo_students = [
-                ("Jasmeen Kaur", "ravish0455@gmail.com", "8284914335", "9779679119", "contacted"),
-                ("Harshvir Singh", "25bcl70049@cuchd.in", "9914710131", "9914710131", "pending"),
-                ("Nishchay Bilandi", "nishchaybilandi343@gmail.com", "7877050001", "7877050001", "pending"),
-                ("Avinav Ratna", "avinavratna@gmail.com", "9572565298", "9572565298", "contacted"),
-                ("Bhumi Agrawal", "agrawalbhumi367@gmail.com", "9153510092", "7654066945", "contacted"),
-                ("Sawan Kumar", "sawansingh3424@gmail.com", "7488702325", "8809870843", "contacted"),
-                ("Mahak Yadav", "mhkyadv24@gmail.com", "9990050701", "9990050701", "contacted"),
-                ("Akarsh Kishor", "kishorakarsh81@gmail.com", "9810423278", "9810423278", "pending")
-            ]
-
-            payment_docs = []
-            for idx, (name, email, phone, parent_phone, status) in enumerate(demo_students):
-                payment_docs.append({
-                    "id": f"pay-demo-{idx+1}",
-                    "session_id": f"sess-demo-{idx+1}",
-                    "user_id": f"user-demo-{idx+1}",
-                    "trip_id": t1_id,
-                    "trip_name": first_trip.get("name", "Kasauli Day Out") if first_trip else "Kasauli Day Out",
-                    "trip_destination": first_trip.get("destination", "Kasauli") if first_trip else "Kasauli",
-                    "trip_code": first_trip.get("trip_code", "KASAULI2026") if first_trip else "KASAULI2026",
-                    "student_name": name,
-                    "student_email": email,
-                    "student_contact": phone,
-                    "contact_number": phone,
-                    "parent_contact": parent_phone,
-                    "parent_contact_number": parent_phone,
-                    "amount": 3500.0,
-                    "sharing_type": "quad",
-                    "status": "paid",
-                    "contact_status": status,
-                    "created_at": now_iso(),
-                    "paid_at": now_iso()
-                })
-            await db.payments.insert_many(payment_docs)
-            logger.info("Demo student enrollments seeded successfully.")
-    except Exception as e:
-        logger.error(f"Error seeding demo data: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_event():
@@ -1434,35 +1300,20 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
     students_fut = db.students.count_documents({})
     leaders_fut = db.trek_leaders.count_documents({})
     upcoming_fut = db.trips.count_documents({"status": "upcoming"})
-    ongoing_fut = db.trips.count_documents({"status": "ongoing"})
-    completed_fut = db.trips.count_documents({"status": "completed"})
-    bookings_fut = db.payments.count_documents({"status": "paid"})
-    pending_contacts_fut = db.payments.count_documents({"status": "paid", "contact_status": {"$ne": "contacted"}})
     recent_trips_fut = db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).sort("created_at", -1).limit(5).to_list(5)
 
-    total_users, total_trips, total_students, total_leaders, upcoming_trips, ongoing_trips, completed_trips, total_bookings, pending_contacts, recent_trips = await asyncio.gather(
-        users_fut, trips_fut, students_fut, leaders_fut, upcoming_fut, ongoing_fut, completed_fut, bookings_fut, pending_contacts_fut, recent_trips_fut
+    total_users, total_trips, total_students, total_leaders, upcoming_trips, recent_trips = await asyncio.gather(
+        users_fut, trips_fut, students_fut, leaders_fut, upcoming_fut, recent_trips_fut
     )
 
     return {
         "total_users": total_users,
         "total_trips": total_trips,
-        "upcoming_trips": upcoming_trips,
-        "ongoing_trips": ongoing_trips,
-        "completed_trips": completed_trips,
         "total_students": total_students,
         "total_leaders": total_leaders,
-        "total_trek_leaders": total_leaders,
-        "total_bookings": total_bookings,
-        "pending_contacts": pending_contacts,
+        "upcoming_trips": upcoming_trips,
         "recent_trips": recent_trips,
     }
-
-@api.post("/admin/seed-demo-data")
-async def seed_demo_data(admin: dict = Depends(require_roles("admin"))):
-    await seed_demo_data_func()
-    invalidate_cache()
-    return {"ok": True, "message": "Demo data populated"}
 
 @api.get("/admin/students")
 async def list_students(admin: dict = Depends(require_roles("admin")), page: int = 1, limit: int = 50):
@@ -1883,10 +1734,7 @@ async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depend
 # ---------- ENROLLMENTS ----------
 @api.get("/admin/enrollments")
 async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
-    raw_payments = await db.payments.find({"$or": [{"status": "paid"}, {"status": {"$exists": False}}, {"status": None}, {"status": "completed"}]}, {"_id": 0}).to_list(300)
-    if not raw_payments:
-        raw_payments = await db.payments.find({}, {"_id": 0}).to_list(300)
-
+    raw_payments = await db.payments.find({"status": "paid"}, {"_id": 0}).to_list(300)
     # Sort by created_at or paid_at descending
     raw_payments.sort(key=lambda x: x.get("created_at") or x.get("paid_at") or "", reverse=True)
 
@@ -1926,42 +1774,6 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         })
     return enrollments
 
-@api.post("/admin/trips/{trip_id}/assign-student/{student_id}")
-async def assign_student_to_trip(trip_id: str, student_id: str, admin: dict = Depends(require_roles("admin"))):
-    trip = await db.trips.find_one({"id": trip_id})
-    if not trip:
-        raise HTTPException(404, "Trip not found")
-    student = await db.students.find_one({"$or": [{"id": student_id}, {"user_id": student_id}]})
-    if not student:
-        raise HTTPException(404, "Student not found")
-    
-    sid = student["id"]
-    uid = student.get("user_id")
-
-    await db.trips.update_one({"id": trip_id}, {"$addToSet": {"assigned_student_ids": sid}})
-    await db.students.update_one({"$or": [{"id": sid}, {"user_id": uid}]}, {"$addToSet": {"trip_ids": trip_id}})
-    invalidate_cache("public_trips")
-    invalidate_cache(f"trip_detail:{trip_id}")
-    return {"ok": True, "message": "Student assigned to trip"}
-
-@api.delete("/admin/trips/{trip_id}/assign-student/{student_id}")
-async def unassign_student_from_trip(trip_id: str, student_id: str, admin: dict = Depends(require_roles("admin"))):
-    trip = await db.trips.find_one({"id": trip_id})
-    if not trip:
-        raise HTTPException(404, "Trip not found")
-    
-    student = await db.students.find_one({"$or": [{"id": student_id}, {"user_id": student_id}]})
-    await db.trips.update_one({"id": trip_id}, {"$pull": {"assigned_student_ids": student_id}})
-    if student:
-        sid = student["id"]
-        uid = student.get("user_id")
-        await db.students.update_one({"$or": [{"id": sid}, {"user_id": uid}]}, {"$pull": {"trip_ids": trip_id}})
-        await db.payments.delete_many({"$or": [{"user_id": uid}, {"user_id": sid}], "trip_id": trip_id})
-
-    invalidate_cache("public_trips")
-    invalidate_cache(f"trip_detail:{trip_id}")
-    return {"ok": True, "message": "Student removed from trip"}
-
 @api.patch("/admin/enrollments/{enrollment_id}/contact-status")
 async def update_enrollment_contact_status(enrollment_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
     status = body.get("contact_status", "contacted")
@@ -1970,19 +1782,6 @@ async def update_enrollment_contact_status(enrollment_id: str, body: dict, admin
         {"$set": {"contact_status": status}}
     )
     return {"ok": True}
-
-@api.delete("/admin/enrollments/{enrollment_id}")
-async def delete_admin_enrollment(enrollment_id: str, admin: dict = Depends(require_roles("admin"))):
-    payment = await db.payments.find_one({"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]})
-    if payment:
-        uid = payment.get("user_id")
-        tid = payment.get("trip_id")
-        if uid and tid:
-            await db.students.update_one({"user_id": uid}, {"$pull": {"trip_ids": tid}})
-            await db.trips.update_one({"id": tid}, {"$pull": {"assigned_student_ids": uid}})
-        await db.payments.delete_one({"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]})
-    invalidate_cache("public_trips")
-    return {"ok": True, "message": "Enrollment deleted"}
 
 @api.get("/me/student-profile")
 async def get_student_profile(user: dict = Depends(require_roles("student"))):
