@@ -2028,6 +2028,11 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         raise HTTPException(404, f"Trip '{req.trip_id}' not found")
 
     real_trip_id = trip["id"]
+    max_students = trip.get("max_students", 30)
+    enrolled_count = await db.students.count_documents({"trip_ids": real_trip_id})
+    if max_students and enrolled_count >= max_students:
+        raise HTTPException(400, f"Trip '{trip.get('name', 'Expedition')}' is fully booked ({enrolled_count}/{max_students} seats filled)")
+
     amount = get_effective_price(trip, req.sharing_type)
     session_id = f"direct_{new_id()}"
 

@@ -385,7 +385,8 @@ function BoutiqueReservationPanel({
 }) {
   const maxSeats = trip.max_students || 30;
   const enrolled = trip.enrolled_count || 0;
-  const seatsLeft = Math.max(1, maxSeats - enrolled);
+  const isFull = enrolled >= maxSeats;
+  const seatsLeft = Math.max(0, maxSeats - enrolled);
 
   return (
     <div
@@ -399,8 +400,8 @@ function BoutiqueReservationPanel({
           
           {/* AVAILABILITY / SEATS REMAINING URGENCY */}
           <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{seatsLeft} Seats Left</span>
+            <span className={`h-2 w-2 rounded-full ${isFull ? "bg-rose-500" : "bg-emerald-500 animate-pulse"}`} />
+            <span>{isFull ? "Fully Booked" : `${seatsLeft} Seats Left`}</span>
           </div>
         </div>
 
@@ -559,12 +560,12 @@ function BoutiqueReservationPanel({
         ) : (
           <Button
             data-testid={isMobile ? "book-now-btn-mobile" : "book-now-btn"}
-            disabled={paying || trip.status === "completed"}
+            disabled={paying || trip.status === "completed" || isFull}
             onClick={startCheckout}
             size="lg"
-            className="w-full rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-sm transition-all shadow-md hover:-translate-y-0.5 cursor-pointer"
+            className="w-full rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-sm transition-all shadow-md hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {paying ? "Reserving Seat…" : trip.status === "completed" ? "Trip Completed" : "Reserve Your Seat"}
+            {paying ? "Reserving Seat…" : trip.status === "completed" ? "Trip Completed" : isFull ? "Fully Booked" : "Reserve Your Seat"}
             <Route className="h-4 w-4 ml-1.5" />
           </Button>
         )}
@@ -1060,7 +1061,13 @@ export default function TripDetail() {
               <span className="flex items-center gap-1"><Calendar className="h-4 w-4 text-[hsl(150_25%_18%)]"/>
                 {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} → {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
               </span>
-              <span className="flex items-center gap-1"><Users className="h-4 w-4 text-[hsl(150_25%_18%)]"/>{trip.enrolled_count || 0} / {trip.max_students} enrolled</span>
+              <span className="flex items-center gap-1">
+                <Users className="h-4 w-4 text-[hsl(150_25%_18%)]"/>
+                {trip.enrolled_count || 0} / {trip.max_students || 30} enrolled
+                {(trip.enrolled_count || 0) >= (trip.max_students || 30) && (
+                  <Badge variant="destructive" className="ml-1 text-[10px] py-0 px-1.5 bg-rose-600 hover:bg-rose-700 text-white">Full</Badge>
+                )}
+              </span>
               <Badge className="bg-card text-foreground border border-border hover:bg-card">{days} days</Badge>
               <Badge className="bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors">{trip.status}</Badge>
             </div>
