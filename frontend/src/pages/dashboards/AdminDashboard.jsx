@@ -499,6 +499,7 @@ export default function AdminDashboard() {
   const [alerts, setAlerts] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
   const [enrollmentFilter, setEnrollmentFilter] = useState("all");
+  const [tripStatusFilter, setTripStatusFilter] = useState("all");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [tlDialog, setTlDialog] = useState(false);
@@ -567,6 +568,17 @@ export default function AdminDashboard() {
     }, 12000);
     return () => clearInterval(iv);
   }, []);
+
+  const removeEnrollment = async (enrollmentId, studentName, tripName) => {
+    if (!window.confirm(`Are you sure you want to remove ${studentName || "this student"} from ${tripName || "this trip"}?`)) return;
+    try {
+      await api.delete(`/admin/enrollments/${enrollmentId}`);
+      toast.success("Student un-enrolled from trip");
+      loadAll();
+    } catch (e) {
+      toast.error(formatErr(e));
+    }
+  };
 
   const toggleContactStatus = async (enrollmentId, currentStatus) => {
     const nextStatus = currentStatus === "contacted" ? "pending" : "contacted";
@@ -832,6 +844,17 @@ export default function AdminDashboard() {
                           <>⏳ Pending (Mark Contacted)</>
                         )}
                       </Button>
+
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => removeEnrollment(enrollmentKey, item.student_name, item.trip_name)}
+                        className="rounded-full text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        title="Remove enrollment"
+                        data-testid={`top-remove-enrollment-${enrollmentKey}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 mr-1" /> Unenroll
+                      </Button>
                     </div>
                   </div>
                 );
@@ -869,21 +892,68 @@ export default function AdminDashboard() {
           <TabsContent value="trips" className="mt-6 space-y-6">
             <AdminFeaturedPromoManager trips={trips} />
 
-            <div className="flex justify-end">
-              <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-                <DialogTrigger asChild>
-                  <Button onClick={()=>{setEditing(null);setEditorOpen(true);}} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-6 transition-colors text-xs sm:text-sm" data-testid="admin-create-trip"><Plus className="h-4 w-4 mr-1"/>New trip</Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-6xl max-h-[92vh] overflow-y-auto">
-                  <DialogHeader><DialogTitle className="text-lg sm:text-xl font-semibold text-foreground">{editing ? "Edit trip" : "Publish new trip"}</DialogTitle></DialogHeader>
-                  <SafeErrorBoundary>
-                    <TripEditor trip={editing} onSaved={()=>{setEditorOpen(false);loadAll();}} onClose={()=>setEditorOpen(false)}/>
-                  </SafeErrorBoundary>
-                </DialogContent>
-              </Dialog>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border rounded-lg p-4">
+              <div>
+                <h3 className="font-display text-base font-semibold text-foreground">Trips & Expeditions</h3>
+                <p className="text-xs text-muted-foreground">Filter trips by status or publish new trip itineraries.</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={tripStatusFilter === "all" ? "default" : "outline"}
+                  onClick={() => setTripStatusFilter("all")}
+                  className="rounded-full text-xs"
+                  data-testid="trip-filter-all"
+                >
+                  All ({trips.length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={tripStatusFilter === "upcoming" ? "default" : "outline"}
+                  onClick={() => setTripStatusFilter("upcoming")}
+                  className="rounded-full text-xs bg-blue-600 hover:bg-blue-700 text-white"
+                  data-testid="trip-filter-upcoming"
+                >
+                  Upcoming ({trips.filter(t => (t.status || "upcoming") === "upcoming").length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={tripStatusFilter === "ongoing" ? "default" : "outline"}
+                  onClick={() => setTripStatusFilter("ongoing")}
+                  className="rounded-full text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                  data-testid="trip-filter-ongoing"
+                >
+                  Ongoing ({trips.filter(t => t.status === "ongoing").length})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={tripStatusFilter === "completed" ? "default" : "outline"}
+                  onClick={() => setTripStatusFilter("completed")}
+                  className="rounded-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  data-testid="trip-filter-completed"
+                >
+                  Completed ({trips.filter(t => t.status === "completed").length})
+                </Button>
+
+                <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+                  <DialogTrigger asChild>
+                    <Button onClick={()=>{setEditing(null);setEditorOpen(true);}} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white px-4 transition-colors text-xs" data-testid="admin-create-trip"><Plus className="h-4 w-4 mr-1"/>New trip</Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-6xl max-h-[92vh] overflow-y-auto">
+                    <DialogHeader><DialogTitle className="text-lg sm:text-xl font-semibold text-foreground">{editing ? "Edit trip" : "Publish new trip"}</DialogTitle></DialogHeader>
+                    <SafeErrorBoundary>
+                      <TripEditor trip={editing} onSaved={()=>{setEditorOpen(false);loadAll();}} onClose={()=>setEditorOpen(false)}/>
+                    </SafeErrorBoundary>
+                  </DialogContent>
+                </Dialog>
+              </div>
             </div>
+
             {trips.length === 0 && <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-8 text-center text-muted-foreground">No trips yet. Create one.</CardContent></Card>}
-            {trips.map(t => (
+            {trips
+              .filter(t => tripStatusFilter === "all" ? true : (t.status || "upcoming") === tripStatusFilter)
+              .map(t => (
               <div key={t.id} className="bg-card border border-border rounded-md p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 shadow-sm" data-testid={`admin-trip-${t.id}`}>
                 <div className="h-20 sm:h-16 w-full sm:w-24 rounded-md overflow-hidden bg-muted border border-border flex-shrink-0">
                   {t.images?.[0] && <img src={t.images[0]} className="h-full w-full object-cover" alt=""/>}
@@ -959,7 +1029,7 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border rounded-lg p-4">
               <div>
                 <h3 className="font-display text-base sm:text-lg font-semibold text-foreground">Student Enrollments & Contact Log</h3>
-                <p className="text-xs text-muted-foreground">Manage student follow-ups. Latest enrollments are sorted at the top.</p>
+                <p className="text-xs text-muted-foreground">Manage student follow-ups. Filter between completed and pending status with counts.</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -968,6 +1038,7 @@ export default function AdminDashboard() {
                   variant={enrollmentFilter === "all" ? "default" : "outline"}
                   onClick={() => setEnrollmentFilter("all")}
                   className="rounded-full text-xs"
+                  data-testid="filter-all-btn"
                 >
                   All ({enrollments.length})
                 </Button>
@@ -976,6 +1047,7 @@ export default function AdminDashboard() {
                   variant={enrollmentFilter === "pending" ? "default" : "outline"}
                   onClick={() => setEnrollmentFilter("pending")}
                   className="rounded-full text-xs bg-amber-500 hover:bg-amber-600 text-white"
+                  data-testid="filter-pending-btn"
                 >
                   Pending ({enrollments.filter(e => e.contact_status !== "contacted").length})
                 </Button>
@@ -984,8 +1056,9 @@ export default function AdminDashboard() {
                   variant={enrollmentFilter === "contacted" ? "default" : "outline"}
                   onClick={() => setEnrollmentFilter("contacted")}
                   className="rounded-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  data-testid="filter-completed-btn"
                 >
-                  Contacted ({enrollments.filter(e => e.contact_status === "contacted").length})
+                  Contacted / Completed ({enrollments.filter(e => e.contact_status === "contacted").length})
                 </Button>
               </div>
             </div>
@@ -998,7 +1071,21 @@ export default function AdminDashboard() {
                     <th className="p-3 label-caps text-muted-foreground">Trip / Destination</th>
                     <th className="p-3 label-caps text-muted-foreground">Contact Info</th>
                     <th className="p-3 label-caps text-muted-foreground">Enrolled Date</th>
-                    <th className="p-3 label-caps text-muted-foreground">Status</th>
+                    <th className="p-3 label-caps text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <span>Status</span>
+                        <Select value={enrollmentFilter} onValueChange={setEnrollmentFilter}>
+                          <SelectTrigger className="h-7 text-xs px-2.5 py-0.5 border-border bg-background font-normal rounded-md w-auto focus:ring-0" data-testid="status-header-filter">
+                            <SelectValue placeholder="Filter Status" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All ({enrollments.length})</SelectItem>
+                            <SelectItem value="pending">Pending ({enrollments.filter(e => e.contact_status !== "contacted").length})</SelectItem>
+                            <SelectItem value="contacted">Completed ({enrollments.filter(e => e.contact_status === "contacted").length})</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </th>
                     <th className="p-3 label-caps text-muted-foreground">Action</th>
                   </tr>
                 </thead>
@@ -1040,7 +1127,7 @@ export default function AdminDashboard() {
                             {dateDisplay}
                           </td>
                           <td className="p-3">
-                            <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 text-xs" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 text-xs"}>
+                            <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 text-xs font-semibold" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 text-xs font-semibold"}>
                               {isContacted ? "✅ Contacted" : "⏳ Pending"}
                             </Badge>
                           </td>
@@ -1064,6 +1151,16 @@ export default function AdminDashboard() {
                                 className="rounded-full text-xs border-border"
                               >
                                 {isContacted ? "Mark Pending" : "Mark Contacted"}
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => removeEnrollment(enrollmentKey, item.student_name, item.trip_name)}
+                                className="rounded-full text-xs bg-destructive text-white hover:bg-destructive/90 transition-colors"
+                                data-testid={`remove-enrollment-${enrollmentKey}`}
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" /> Unenroll
                               </Button>
                             </div>
                           </td>
