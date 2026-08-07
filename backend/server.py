@@ -830,6 +830,10 @@ async def seed_demo_data_func():
                 upsert=True
             )
 
+        pay_count = await db.payments.count_documents({})
+        if pay_count == 0:
+            first_trip = await db.trips.find_one({}, {"_id": 0})
+            t1_id = first_trip["id"] if first_trip else "trip-kasauli-01"
             demo_students = [
                 ("Jasmeen Kaur", "ravish0455@gmail.com", "8284914335", "9779679119", "contacted"),
                 ("Harshvir Singh", "25bcl70049@cuchd.in", "9914710131", "9914710131", "pending"),
@@ -848,9 +852,9 @@ async def seed_demo_data_func():
                     "session_id": f"sess-demo-{idx+1}",
                     "user_id": f"user-demo-{idx+1}",
                     "trip_id": t1_id,
-                    "trip_name": "Kasauli Day Out",
-                    "trip_destination": "Kasauli",
-                    "trip_code": "KASAULI2026",
+                    "trip_name": first_trip.get("name", "Kasauli Day Out") if first_trip else "Kasauli Day Out",
+                    "trip_destination": first_trip.get("destination", "Kasauli") if first_trip else "Kasauli",
+                    "trip_code": first_trip.get("trip_code", "KASAULI2026") if first_trip else "KASAULI2026",
                     "student_name": name,
                     "student_email": email,
                     "student_contact": phone,
@@ -865,7 +869,7 @@ async def seed_demo_data_func():
                     "paid_at": now_iso()
                 })
             await db.payments.insert_many(payment_docs)
-            logger.info("Demo trips and student enrollments seeded successfully.")
+            logger.info("Demo student enrollments seeded successfully.")
     except Exception as e:
         logger.error(f"Error seeding demo data: {e}")
 
@@ -1879,7 +1883,10 @@ async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depend
 # ---------- ENROLLMENTS ----------
 @api.get("/admin/enrollments")
 async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
-    raw_payments = await db.payments.find({"status": "paid"}, {"_id": 0}).to_list(300)
+    raw_payments = await db.payments.find({"$or": [{"status": "paid"}, {"status": {"$exists": False}}, {"status": None}, {"status": "completed"}]}, {"_id": 0}).to_list(300)
+    if not raw_payments:
+        raw_payments = await db.payments.find({}, {"_id": 0}).to_list(300)
+
     # Sort by created_at or paid_at descending
     raw_payments.sort(key=lambda x: x.get("created_at") or x.get("paid_at") or "", reverse=True)
 
