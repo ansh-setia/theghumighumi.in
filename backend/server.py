@@ -1008,7 +1008,7 @@ def _sanitize_trip(t: dict) -> dict:
     return t
 
 @api.get("/trips")
-async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: int = 25):
+async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: int = 100):
     cache_key = f"public_trips:{status}:{page}:{limit}"
     cached = get_cache(cache_key)
     if cached:
@@ -1018,13 +1018,16 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
     if status:
         q["status"] = status
     
-    skip = (max(1, page) - 1) * min(100, max(1, limit))
-    raw_trips = await db.trips.find(q, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).skip(skip).limit(min(100, max(1, limit))).to_list(100)
+    skip = (max(1, page) - 1) * min(200, max(1, limit))
+    raw_trips = await db.trips.find(q, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
     
     trips = []
     for t in raw_trips:
         if not t.get("slug"):
             t["slug"] = generate_slug(t["name"])
+        t["enrolled_count"] = await db.students.count_documents({"trip_ids": t["id"]})
+        t["assigned_trek_leader_ids"] = list(set((t.get("assigned_trek_leader_ids") or []) + (t.get("assigned_leader_ids") or [])))
+        t["assigned_student_ids"] = t.get("assigned_student_ids") or []
         trips.append(t)
     
     set_cache(cache_key, trips, ttl_seconds=300)
@@ -1317,8 +1320,25 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
 
 @api.get("/admin/students")
 async def list_students(admin: dict = Depends(require_roles("admin")), page: int = 1, limit: int = 50):
-    skip = (max(1, page) - 1) * min(100, max(1, limit))
-    return await db.students.find({}, {"_id": 0}).sort("created_at", -1).skip(skip).limit(min(100, max(1, limit))).to_list(100)
+    skip = (max(1, page) - 1) * min(200, max(1, limit))
+    raw_students = await db.students.find({}, {"_id": 0}).sort("created_at", -1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
+    student_users = await db.users.find({"role": "student"}, {"_id": 0, "password_hash": 0}).to_list(300)
+    
+    existing_uids = set(s.get("user_id") for s in raw_students if s.get("user_id"))
+    merged_students = list(raw_students)
+    for u in student_users:
+        if u["id"] not in existing_uids:
+            merged_students.append({
+                "id": u["id"],
+                "user_id": u["id"],
+                "full_name": u.get("full_name", "Student"),
+                "email": u.get("email", ""),
+                "contact_number": u.get("contact_number", ""),
+                "parent_contact_number": "",
+                "created_at": u.get("created_at", ""),
+                "trip_ids": []
+            })
+    return merged_students
 
 @api.get("/admin/trek-leaders")
 async def list_trek_leaders(admin: dict = Depends(require_roles("admin")), page: int = 1, limit: int = 50):
@@ -1680,14 +1700,57 @@ async def delete_trek_leader(leader_id: str, admin: dict = Depends(require_roles
 
 @api.post("/admin/trips/{trip_id}/assign-trek-leader/{tl_id}")
 async def assign_trek_leader(trip_id: str, tl_id: str, admin: dict = Depends(require_roles("admin"))):
-    await db.trips.update_one({"id": trip_id}, {"$addToSet": {"assigned_leader_ids": tl_id}})
+    await db.trips.update_one({"id": trip_id}, {"$addToSet": {"assigned_leader_ids": tl_id, "assigned_trek_leader_ids": tl_id}})
     invalidate_cache("public_trips")
     invalidate_cache(f"trip_detail:{trip_id}")
     return {"ok": True}
 
 @api.delete("/admin/trips/{trip_id}/assign-trek-leader/{tl_id}")
 async def unassign_trek_leader(trip_id: str, tl_id: str, admin: dict = Depends(require_roles("admin"))):
-    await db.trips.update_one({"id": trip_id}, {"$pull": {"assigned_leader_ids": tl_id}})
+    await db.trips.update_one({"id": trip_id}, {"$pull": {"assigned_leader_ids": tl_id, "assigned_trek_leader_ids": tl_id}})
+    invalidate_cache("public_trips")
+    invalidate_cache(f"trip_detail:{trip_id}")
+    return {"ok": True}
+
+@api.post("/admin/trips/{trip_id}/assign-student/{sid}")
+async def assign_student_admin(trip_id: str, sid: str, admin: dict = Depends(require_roles("admin"))):
+    trip = await db.trips.find_one({"id": trip_id})
+    if not trip:
+        raise HTTPException(404, "Trip not found")
+
+    student = await db.students.find_one({"$or": [{"id": sid}, {"user_id": sid}]})
+    if not student:
+        user = await db.users.find_one({"id": sid, "role": "student"})
+        if not user:
+            raise HTTPException(404, "Student not found")
+        student = {
+            "id": new_id(),
+            "user_id": user["id"],
+            "full_name": user.get("full_name", "Student"),
+            "contact_number": user.get("contact_number", ""),
+            "created_at": now_iso(),
+            "trip_ids": []
+        }
+        await db.students.insert_one(student)
+
+    real_sid = student["id"]
+    await asyncio.gather(
+        db.students.update_one({"id": real_sid}, {"$addToSet": {"trip_ids": trip_id}}),
+        db.trips.update_one({"id": trip_id}, {"$addToSet": {"assigned_student_ids": real_sid, "assigned_student_uids": student.get("user_id", "")}})
+    )
+    invalidate_cache("public_trips")
+    invalidate_cache(f"trip_detail:{trip_id}")
+    return {"ok": True}
+
+@api.delete("/admin/trips/{trip_id}/assign-student/{sid}")
+async def unassign_student_admin(trip_id: str, sid: str, admin: dict = Depends(require_roles("admin"))):
+    student = await db.students.find_one({"$or": [{"id": sid}, {"user_id": sid}]})
+    real_sid = student["id"] if student else sid
+    user_id = student.get("user_id") if student else sid
+    await asyncio.gather(
+        db.students.update_one({"id": real_sid}, {"$pull": {"trip_ids": trip_id}}),
+        db.trips.update_one({"id": trip_id}, {"$pull": {"assigned_student_ids": real_sid, "assigned_student_uids": user_id}})
+    )
     invalidate_cache("public_trips")
     invalidate_cache(f"trip_detail:{trip_id}")
     return {"ok": True}
