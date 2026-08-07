@@ -1871,6 +1871,36 @@ async def update_enrollment_contact_status(enrollment_id: str, body: dict, admin
     invalidate_cache("admin_enrollments_list")
     return {"ok": True}
 
+@api.delete("/admin/enrollments/{enrollment_id}")
+async def delete_enrollment_admin(enrollment_id: str, admin: dict = Depends(require_roles("admin"))):
+    pmt = await db.payments.find_one({"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]})
+    if not pmt:
+        raise HTTPException(404, "Enrollment not found")
+
+    user_id = pmt.get("user_id")
+    trip_id = pmt.get("trip_id")
+
+    if user_id and trip_id:
+        # Remove trip from student's enrolled trips
+        await db.students.update_one(
+            {"$or": [{"user_id": user_id}, {"id": user_id}]},
+            {"$pull": {"trip_ids": trip_id}}
+        )
+        # Remove student from trip's assigned lists
+        await db.trips.update_one(
+            {"id": trip_id},
+            {"$pull": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
+        )
+
+    await db.payments.delete_one({"_id": pmt["_id"]})
+
+    invalidate_cache("public_trips")
+    if trip_id:
+        invalidate_cache(f"trip_detail:{trip_id}")
+    invalidate_cache("admin_enrollments_list")
+    invalidate_cache("admin_stats")
+    return {"ok": True}
+
 @api.get("/me/student-profile")
 async def get_student_profile(user: dict = Depends(require_roles("student"))):
     prof = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})

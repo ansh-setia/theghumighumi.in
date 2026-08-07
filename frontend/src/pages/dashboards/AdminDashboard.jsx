@@ -845,9 +845,20 @@ export default function AdminDashboard() {
     try {
       if (remove) await api.delete(`/admin/trips/${tripId}/assign-student/${sId}`);
       else await api.post(`/admin/trips/${tripId}/assign-student/${sId}`);
-      toast.success(remove ? "Student removed" : "Student added to trip");
+      toast.success(remove ? "Student removed from trip" : "Student added to trip");
       loadAll();
     } catch (e) { toast.error(formatErr(e)); }
+  };
+
+  const removeEnrollment = async (enrollmentId, studentName, tripName) => {
+    if (!window.confirm(`Remove ${studentName || "this student"} from ${tripName || "the trip"}? This will cancel their enrollment and remove them from the trip.`)) return;
+    try {
+      await api.delete(`/admin/enrollments/${enrollmentId}`);
+      toast.success(`Removed ${studentName || "student"} from ${tripName || "trip"}`);
+      loadAll();
+    } catch (err) {
+      toast.error(formatErr(err));
+    }
   };
 
   const exportCSV = () => {
@@ -1014,6 +1025,18 @@ export default function AdminDashboard() {
                         ) : (
                           <>⏳ Pending (Mark Contacted)</>
                         )}
+                      </Button>
+
+                      {/* Remove Student from Trip */}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title="Remove student from trip"
+                        data-testid={`remove-enrollment-banner-${enrollmentKey}`}
+                        onClick={() => removeEnrollment(enrollmentKey, item.student_name, item.trip_name)}
+                        className="h-8 w-8 p-0 rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -1248,6 +1271,17 @@ export default function AdminDashboard() {
                               >
                                 {isContacted ? "Mark Pending" : "Mark Contacted"}
                               </Button>
+
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                title="Remove student from trip"
+                                data-testid={`remove-enrollment-${enrollmentKey}`}
+                                onClick={() => removeEnrollment(enrollmentKey, item.student_name, item.trip_name)}
+                                className="rounded-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive px-2.5 flex items-center gap-1"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" /> Remove
+                              </Button>
                             </div>
                           </td>
                         </tr>
@@ -1275,19 +1309,58 @@ export default function AdminDashboard() {
                   <th className="p-3 label-caps text-muted-foreground">Name</th><th className="p-3 label-caps text-muted-foreground">Age</th>
                   <th className="p-3 label-caps text-muted-foreground">Contact</th><th className="p-3 label-caps text-muted-foreground">Parent</th>
                   <th className="p-3 label-caps text-muted-foreground">Blood</th><th className="p-3 label-caps text-muted-foreground">Trips</th>
+                  <th className="p-3 label-caps text-muted-foreground">Manage / Remove</th>
                 </tr></thead>
                 <tbody>
-                  {students.map(s => (
-                    <tr key={s.id} className="border-b border-border/50 text-foreground/90" data-testid={`admin-student-${s.id}`}>
-                      <td className="p-3 font-semibold whitespace-nowrap">{s.full_name}</td>
-                      <td className="p-3">{s.age || "—"}</td>
-                      <td className="p-3 whitespace-nowrap">{s.contact_number || "—"}</td>
-                      <td className="p-3 whitespace-nowrap">{s.parent_contact_number || "—"}</td>
-                      <td className="p-3">{s.blood_group || "—"}</td>
-                      <td className="p-3 font-bold text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]">{(s.trip_ids||[]).length}</td>
-                    </tr>
-                  ))}
-                  {students.length===0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">No students yet.</td></tr>}
+                  {students.map(s => {
+                    const studentTrips = trips.filter(t => (t.assigned_student_ids || []).includes(s.id) || (s.trip_ids || []).includes(t.id));
+                    return (
+                      <tr key={s.id} className="border-b border-border/50 text-foreground/90" data-testid={`admin-student-${s.id}`}>
+                        <td className="p-3 font-semibold whitespace-nowrap">{s.full_name}</td>
+                        <td className="p-3">{s.age || "—"}</td>
+                        <td className="p-3 whitespace-nowrap">{s.contact_number || "—"}</td>
+                        <td className="p-3 whitespace-nowrap">{s.parent_contact_number || "—"}</td>
+                        <td className="p-3">{s.blood_group || "—"}</td>
+                        <td className="p-3 font-bold text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]">{(s.trip_ids||[]).length}</td>
+                        <td className="p-3">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button size="sm" variant="outline" className="rounded-full text-xs border-border" data-testid={`manage-student-trips-${s.id}`}>
+                                Manage Trips ({studentTrips.length})
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-md">
+                              <DialogHeader><DialogTitle className="text-base sm:text-lg font-semibold text-foreground">Trips for {s.full_name}</DialogTitle></DialogHeader>
+                              <div className="space-y-2.5 max-h-80 overflow-y-auto mt-2">
+                                {studentTrips.length === 0 ? (
+                                  <div className="text-xs text-muted-foreground p-4 text-center">Not enrolled in any trips.</div>
+                                ) : (
+                                  studentTrips.map(tr => (
+                                    <div key={tr.id} className="flex items-center justify-between p-3 border border-border rounded-md bg-card text-xs">
+                                      <div>
+                                        <div className="font-semibold text-foreground">{tr.name}</div>
+                                        <div className="text-muted-foreground">{tr.destination}</div>
+                                      </div>
+                                      <Button
+                                        size="sm"
+                                        variant="destructive"
+                                        className="rounded-full text-xs px-3 py-1 bg-destructive text-white hover:bg-destructive/90"
+                                        onClick={() => assignStudent(tr.id, s.id, true)}
+                                        data-testid={`unassign-student-dialog-${s.id}-${tr.id}`}
+                                      >
+                                        Remove from trip
+                                      </Button>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {students.length===0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">No students yet.</td></tr>}
                 </tbody>
               </table>
             </div>
