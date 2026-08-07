@@ -527,6 +527,37 @@ export default function AdminDashboard() {
     activeTabRef.current = activeTab;
   }, [activeTab]);
 
+  const loadedTabsRef = useRef({ students: false, leaders: false, alerts: false });
+
+  const loadTabData = useCallback(async (tabName) => {
+    if (loadedTabsRef.current[tabName]) return;
+    try {
+      if (tabName === "students") {
+        console.log("[Admin Dashboard] Lazy-loading students...");
+        const res = await api.get("/admin/students");
+        setStudents(Array.isArray(res.data) ? res.data : []);
+        loadedTabsRef.current.students = true;
+      } else if (tabName === "leaders") {
+        console.log("[Admin Dashboard] Lazy-loading trek leaders...");
+        const res = await api.get("/admin/trek-leaders");
+        setLeaders(Array.isArray(res.data) ? res.data : []);
+        loadedTabsRef.current.leaders = true;
+      } else if (tabName === "alerts") {
+        console.log("[Admin Dashboard] Lazy-loading emergency alerts...");
+        const res = await api.get("/admin/emergency-alerts");
+        setAlerts(Array.isArray(res.data) ? res.data : []);
+        loadedTabsRef.current.alerts = true;
+      }
+    } catch (e) {
+      console.warn(`[Admin Dashboard] Failed to lazy-load tab ${tabName}:`, e);
+    }
+  }, []);
+
+  const handleTabChange = (val) => {
+    setActiveTab(val);
+    loadTabData(val);
+  };
+
   const loadAll = useCallback(async () => {
     if (abortControllersRef.current.loadAll) {
       abortControllersRef.current.loadAll.abort();
@@ -542,7 +573,7 @@ export default function AdminDashboard() {
     console.log("[Admin Dashboard] Starting initial loadAll()...");
 
     try {
-      const [s, t, st, tl, al, en] = await Promise.all([
+      const [s, t, en, al] = await Promise.all([
         api.get("/admin/stats", { signal: controller.signal }).catch((err) => {
           if (!axios.isCancel(err)) console.error("Admin stats fetch error:", err);
           return { data: {} };
@@ -551,20 +582,12 @@ export default function AdminDashboard() {
           if (!axios.isCancel(err)) console.error("Trips fetch error:", err);
           return { data: [] };
         }),
-        api.get("/admin/students", { signal: controller.signal }).catch((err) => {
-          if (!axios.isCancel(err)) console.error("Students fetch error:", err);
-          return { data: [] };
-        }),
-        api.get("/admin/trek-leaders", { signal: controller.signal }).catch((err) => {
-          if (!axios.isCancel(err)) console.error("Trek leaders fetch error:", err);
+        api.get("/admin/enrollments", { signal: controller.signal }).catch((err) => {
+          if (!axios.isCancel(err)) console.error("Enrollments fetch error:", err);
           return { data: [] };
         }),
         api.get("/admin/emergency-alerts", { signal: controller.signal }).catch((err) => {
           if (!axios.isCancel(err)) console.error("Emergency alerts fetch error:", err);
-          return { data: [] };
-        }),
-        api.get("/admin/enrollments", { signal: controller.signal }).catch((err) => {
-          if (!axios.isCancel(err)) console.error("Enrollments fetch error:", err);
           return { data: [] };
         }),
       ]);
@@ -572,10 +595,8 @@ export default function AdminDashboard() {
       if (!controller.signal.aborted) {
         setStats(s.data || {});
         setTrips(Array.isArray(t.data) ? t.data : []);
-        setStudents(Array.isArray(st.data) ? st.data : []);
-        setLeaders(Array.isArray(tl.data) ? tl.data : []);
-        setAlerts(Array.isArray(al.data) ? al.data : []);
         setEnrollments(Array.isArray(en.data) ? en.data : []);
+        setAlerts(Array.isArray(al.data) ? al.data : []);
         console.log(`[Admin Dashboard] Initial loadAll() completed in ${(performance.now() - startTime).toFixed(1)} ms`);
       }
     } catch (e) {
@@ -1046,7 +1067,7 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6 sm:mt-8">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="mt-6 sm:mt-8">
           <TabsList className="rounded-full bg-muted border border-border p-1 h-auto overflow-x-auto scrollbar-none flex-nowrap w-full min-w-0 justify-start sm:justify-start gap-1">
             <TabsTrigger value="trips" data-testid="admin-tab-trips" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">Trips</TabsTrigger>
             <TabsTrigger value="enrollments" data-testid="admin-tab-enrollments" className="relative rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
@@ -1103,7 +1124,7 @@ export default function AdminDashboard() {
                 </div>
                 <Badge className="bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white hover:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] transition-colors self-start sm:self-auto text-xs">{t.status}</Badge>
                 <div className="flex flex-wrap gap-2 w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-border/40">
-                  <Dialog>
+                  <Dialog onOpenChange={(open) => { if (open) loadTabData("leaders"); }}>
                     <DialogTrigger asChild>
                       <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors text-xs" data-testid={`assign-tl-${t.id}`}>Assign leaders</Button>
                     </DialogTrigger>
@@ -1127,7 +1148,7 @@ export default function AdminDashboard() {
                       </div>
                     </DialogContent>
                   </Dialog>
-                  <Dialog>
+                  <Dialog onOpenChange={(open) => { if (open) loadTabData("students"); }}>
                     <DialogTrigger asChild>
                       <Button size="sm" variant="outline" className="rounded-full border-border text-foreground hover:bg-muted transition-colors text-xs" data-testid={`assign-students-${t.id}`}>Assign students</Button>
                     </DialogTrigger>

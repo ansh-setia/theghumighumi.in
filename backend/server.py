@@ -1009,6 +1009,7 @@ def _sanitize_trip(t: dict) -> dict:
 
 @api.get("/trips")
 async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: int = 100):
+    t_start = time.perf_counter()
     cache_key = f"public_trips:{status}:{page}:{limit}"
     cached = get_cache(cache_key)
     if cached:
@@ -1019,17 +1020,35 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
         q["status"] = status
     
     skip = (max(1, page) - 1) * min(200, max(1, limit))
-    raw_trips = await db.trips.find(q, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
+    proj = {
+        "_id": 0, "parent_password_hash": 0, "itinerary": 0,
+        "checkpoints": 0, "waypoints": 0, "route_polyline": 0, "description": 0,
+        "images": {"$slice": 1}
+    }
     
+    trips_fut = db.trips.find(q, proj).sort("start_date", 1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
+    counts_fut = db.students.aggregate([
+        {"$unwind": "$trip_ids"},
+        {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
+    ]).to_list(1000)
+
+    raw_trips, counts_list = await asyncio.gather(trips_fut, counts_fut)
+    t_db = time.perf_counter()
+
+    counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
+
     trips = []
     for t in raw_trips:
         if not t.get("slug"):
-            t["slug"] = generate_slug(t["name"])
-        t["enrolled_count"] = await db.students.count_documents({"trip_ids": t["id"]})
+            t["slug"] = generate_slug(t.get("name", ""))
+        t["enrolled_count"] = counts_map.get(t["id"], 0)
         t["assigned_trek_leader_ids"] = list(set((t.get("assigned_trek_leader_ids") or []) + (t.get("assigned_leader_ids") or [])))
         t["assigned_student_ids"] = t.get("assigned_student_ids") or []
         trips.append(t)
     
+    t_end = time.perf_counter()
+    logger.info(f"[PERF] GET /api/trips -> DB & Aggregation: {(t_db - t_start)*1000:.1f}ms, Mapping: {(t_end - t_db)*1000:.1f}ms, Total: {(t_end - t_start)*1000:.1f}ms")
+
     set_cache(cache_key, trips, ttl_seconds=300)
     return trips
 
@@ -1297,21 +1316,28 @@ async def delete_itinerary_item(item_id: str, admin: dict = Depends(require_role
 # ---------- DASHBOARDS (PARALLELIZED QUERY EXECUTION) ----------
 @api.get("/admin/stats")
 async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
+    t_start = time.perf_counter()
     cached = get_cache("admin_stats")
     if cached:
         return cached
 
-    # Execute statistics queries in parallel
-    users_fut = db.users.count_documents({})
-    trips_fut = db.trips.count_documents({})
-    students_fut = db.students.count_documents({})
-    leaders_fut = db.trek_leaders.count_documents({})
+    # Fast estimated document counts for totals, exact count for status filter
+    users_fut = db.users.estimated_document_count()
+    trips_fut = db.trips.estimated_document_count()
+    students_fut = db.students.estimated_document_count()
+    leaders_fut = db.trek_leaders.estimated_document_count()
     upcoming_fut = db.trips.count_documents({"status": "upcoming"})
-    recent_trips_fut = db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).sort("created_at", -1).limit(5).to_list(5)
+    
+    recent_proj = {
+        "_id": 0, "id": 1, "name": 1, "destination": 1, "price": 1,
+        "start_date": 1, "end_date": 1, "status": 1, "trip_code": 1
+    }
+    recent_trips_fut = db.trips.find({}, recent_proj).sort("created_at", -1).limit(5).to_list(5)
 
     total_users, total_trips, total_students, total_leaders, upcoming_trips, recent_trips = await asyncio.gather(
         users_fut, trips_fut, students_fut, leaders_fut, upcoming_fut, recent_trips_fut
     )
+    t_db = time.perf_counter()
 
     res = {
         "total_users": total_users,
@@ -1321,6 +1347,9 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
         "upcoming_trips": upcoming_trips,
         "recent_trips": recent_trips,
     }
+    t_end = time.perf_counter()
+    logger.info(f"[PERF] GET /api/admin/stats -> DB Queries: {(t_db - t_start)*1000:.1f}ms, Total: {(t_end - t_start)*1000:.1f}ms")
+
     set_cache("admin_stats", res, ttl_seconds=30)
     return res
 
@@ -1803,20 +1832,34 @@ async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depend
 # ---------- ENROLLMENTS ----------
 @api.get("/admin/enrollments")
 async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
+    t_start = time.perf_counter()
     cached = get_cache("admin_enrollments_list")
     if cached:
         return cached
 
-    raw_payments = await db.payments.find({"status": "paid"}, {"_id": 0}).sort("created_at", -1).to_list(300)
+    pmt_proj = {
+        "_id": 0, "id": 1, "session_id": 1, "user_id": 1, "trip_id": 1,
+        "student_name": 1, "student_contact": 1, "contact_number": 1,
+        "parent_contact": 1, "parent_contact_number": 1, "student_email": 1,
+        "trip_name": 1, "amount": 1, "sharing_type": 1, "contact_status": 1,
+        "created_at": 1, "paid_at": 1
+    }
+    raw_payments = await db.payments.find({"status": "paid"}, pmt_proj).sort("created_at", -1).to_list(300)
+    t_pmt = time.perf_counter()
 
     user_ids = list(set(p.get("user_id") for p in raw_payments if p.get("user_id")))
     trip_ids = list(set(p.get("trip_id") for p in raw_payments if p.get("trip_id")))
 
-    students_fut = db.students.find({"user_id": {"$in": user_ids}}, {"_id": 0}).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
-    users_fut = db.users.find({"id": {"$in": user_ids}}, {"_id": 0, "password_hash": 0}).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
-    trips_fut = db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "parent_password_hash": 0}).to_list(len(trip_ids) + 10) if trip_ids else asyncio.sleep(0, result=[])
+    st_proj = {"_id": 0, "user_id": 1, "full_name": 1, "contact_number": 1, "parent_contact_number": 1}
+    u_proj = {"_id": 0, "id": 1, "full_name": 1, "email": 1, "contact_number": 1}
+    tr_proj = {"_id": 0, "id": 1, "name": 1, "destination": 1, "trip_code": 1}
+
+    students_fut = db.students.find({"user_id": {"$in": user_ids}}, st_proj).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
+    users_fut = db.users.find({"id": {"$in": user_ids}}, u_proj).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
+    trips_fut = db.trips.find({"id": {"$in": trip_ids}}, tr_proj).to_list(len(trip_ids) + 10) if trip_ids else asyncio.sleep(0, result=[])
 
     students_list, users_list, trips_list = await asyncio.gather(students_fut, users_fut, trips_fut)
+    t_batch = time.perf_counter()
 
     students_map = {s["user_id"]: s for s in students_list if isinstance(s, dict) and "user_id" in s}
     users_map = {u["id"]: u for u in users_list if isinstance(u, dict) and "id" in u}
@@ -1858,7 +1901,10 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
             "paid_at": date_val,
         })
 
-    set_cache("admin_enrollments_list", enrollments, ttl_seconds=15)
+    t_end = time.perf_counter()
+    logger.info(f"[PERF] GET /api/admin/enrollments -> Payments Query: {(t_pmt - t_start)*1000:.1f}ms, Batch Lookups: {(t_batch - t_pmt)*1000:.1f}ms, Mapping: {(t_end - t_batch)*1000:.1f}ms, Total: {(t_end - t_start)*1000:.1f}ms")
+
+    set_cache("admin_enrollments_list", enrollments, ttl_seconds=8)
     return enrollments
 
 @api.patch("/admin/enrollments/{enrollment_id}/contact-status")
