@@ -1735,14 +1735,42 @@ async def delete_trek_leader(leader_id: str, admin: dict = Depends(require_roles
 
 @api.post("/admin/trips/{trip_id}/assign-trek-leader/{tl_id}")
 async def assign_trek_leader(trip_id: str, tl_id: str, admin: dict = Depends(require_roles("admin"))):
-    await db.trips.update_one({"id": trip_id}, {"$addToSet": {"assigned_leader_ids": tl_id, "assigned_trek_leader_ids": tl_id}})
+    leader = await db.trek_leaders.find_one({"$or": [{"id": tl_id}, {"user_id": tl_id}]})
+    ids_to_add = set([tl_id])
+    if leader:
+        if leader.get("id"):
+            ids_to_add.add(leader["id"])
+        if leader.get("user_id"):
+            ids_to_add.add(leader["user_id"])
+
+    await db.trips.update_one(
+        {"id": trip_id},
+        {"$addToSet": {
+            "assigned_leader_ids": {"$each": list(ids_to_add)},
+            "assigned_trek_leader_ids": {"$each": list(ids_to_add)}
+        }}
+    )
     invalidate_cache("public_trips")
     invalidate_cache(f"trip_detail:{trip_id}")
     return {"ok": True}
 
 @api.delete("/admin/trips/{trip_id}/assign-trek-leader/{tl_id}")
 async def unassign_trek_leader(trip_id: str, tl_id: str, admin: dict = Depends(require_roles("admin"))):
-    await db.trips.update_one({"id": trip_id}, {"$pull": {"assigned_leader_ids": tl_id, "assigned_trek_leader_ids": tl_id}})
+    leader = await db.trek_leaders.find_one({"$or": [{"id": tl_id}, {"user_id": tl_id}]})
+    ids_to_pull = set([tl_id])
+    if leader:
+        if leader.get("id"):
+            ids_to_pull.add(leader["id"])
+        if leader.get("user_id"):
+            ids_to_pull.add(leader["user_id"])
+
+    await db.trips.update_one(
+        {"id": trip_id},
+        {"$pull": {
+            "assigned_leader_ids": {"$in": list(ids_to_pull)},
+            "assigned_trek_leader_ids": {"$in": list(ids_to_pull)}
+        }}
+    )
     invalidate_cache("public_trips")
     invalidate_cache(f"trip_detail:{trip_id}")
     return {"ok": True}
@@ -1798,6 +1826,25 @@ async def get_trip_full(trip_id: str, user: dict = Depends(get_current_user)):
     if not trip:
         raise HTTPException(404, "Trip not found")
     trip["itinerary"] = itinerary
+
+    student_ids = trip.get("assigned_student_ids", [])
+    student_uids = trip.get("assigned_student_uids", [])
+    payments = await db.payments.find({"trip_id": trip_id, "status": "paid"}, {"_id": 0}).to_list(500)
+    puids = [p["user_id"] for p in payments if p.get("user_id")]
+    all_uids = list(set(student_uids + puids))
+
+    if student_ids or all_uids:
+        students = await db.students.find({
+            "$or": [
+                {"id": {"$in": student_ids}},
+                {"user_id": {"$in": all_uids}},
+                {"trip_ids": trip_id}
+            ]
+        }, {"_id": 0}).to_list(500)
+    else:
+        students = await db.students.find({"trip_ids": trip_id}, {"_id": 0}).to_list(500)
+
+    trip["students"] = students or []
     return trip
 
 # ---------- EMERGENCY ALERTS ----------
@@ -1976,7 +2023,22 @@ async def update_student_profile(body: dict, user: dict = Depends(require_roles(
     return prof
 
 @api.get("/me/trips")
-async def get_my_trips(user: dict = Depends(require_roles("student"))):
+async def get_my_trips(user: dict = Depends(require_roles("student", "trek_leader"))):
+    if user.get("role") == "trek_leader":
+        leader = await db.trek_leaders.find_one({"user_id": user["id"]}, {"_id": 0})
+        tl_id = leader.get("id") if leader else None
+        query_ids = [user["id"]]
+        if tl_id:
+            query_ids.append(tl_id)
+
+        trips = await db.trips.find({
+            "$or": [
+                {"assigned_leader_ids": {"$in": query_ids}},
+                {"assigned_trek_leader_ids": {"$in": query_ids}}
+            ]
+        }, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).to_list(100)
+        return trips
+
     student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
     trip_ids = list(student.get("trip_ids", [])) if student else []
 
@@ -2041,8 +2103,8 @@ async def get_parent_dashboard(parent: dict = Depends(get_current_parent)):
     students_fut = db.students.find({"$or": [{"user_id": {"$in": uids}}, {"trip_ids": trip_id}]}, {"_id": 0}).to_list(500) if uids else db.students.find({"trip_ids": trip_id}, {"_id": 0}).to_list(500)
 
     # Assigned Trek leaders
-    leader_ids = parent["trip"].get("assigned_leader_ids", [])
-    leaders_fut = db.trek_leaders.find({"id": {"$in": leader_ids}}, {"_id": 0}).to_list(100) if leader_ids else asyncio.sleep(0)
+    leader_ids = list(set((parent["trip"].get("assigned_leader_ids") or []) + (parent["trip"].get("assigned_trek_leader_ids") or [])))
+    leaders_fut = db.trek_leaders.find({"$or": [{"id": {"$in": leader_ids}}, {"user_id": {"$in": leader_ids}}]}, {"_id": 0}).to_list(100) if leader_ids else asyncio.sleep(0)
 
     itinerary, announcements, photos, locations, attendance, students, leaders_res = await asyncio.gather(
         itn_fut, ann_fut, pho_fut, loc_fut, att_fut, students_fut, leaders_fut
@@ -2074,6 +2136,79 @@ async def get_parent_location(parent: dict = Depends(get_current_parent)):
 @api.get("/parent/announcements")
 async def get_parent_announcements(parent: dict = Depends(get_current_parent)):
     return await db.announcements.find({"trip_id": parent["trip_id"]}, {"_id": 0}).sort("created_at", -1).to_list(50)
+
+# ---------- ATTENDANCE & LOCATION ----------
+@api.post("/attendance/mark")
+async def mark_attendance(req: dict, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    trip_id = req.get("trip_id")
+    date = req.get("date")
+    slot = req.get("slot", "morning")
+    records = req.get("records", {})
+    if not trip_id:
+        raise HTTPException(400, "trip_id required")
+
+    doc = {
+        "id": new_id(),
+        "trip_id": trip_id,
+        "date": date or now_iso()[:10],
+        "slot": slot,
+        "records": records,
+        "marked_by": user.get("full_name", "Trek Leader"),
+        "created_at": now_iso()
+    }
+    await db.attendance.update_one(
+        {"trip_id": trip_id, "date": doc["date"], "slot": slot},
+        {"$set": doc},
+        upsert=True
+    )
+    return {"ok": True}
+
+@api.get("/attendance/{trip_id}")
+async def get_attendance(trip_id: str, user: dict = Depends(get_current_user)):
+    return await db.attendance.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).to_list(500)
+
+@api.post("/location/update")
+async def update_location(req: dict, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    trip_id = req.get("trip_id")
+    if not trip_id:
+        raise HTTPException(400, "trip_id required")
+
+    doc = {
+        "id": new_id(),
+        "trip_id": trip_id,
+        "lat": float(req.get("lat", 0)),
+        "lng": float(req.get("lng", 0)),
+        "altitude": float(req["altitude"]) if req.get("altitude") is not None else None,
+        "next_destination": req.get("next_destination"),
+        "updated_by": user.get("full_name", "Trek Leader"),
+        "timestamp": now_iso()
+    }
+    await db.locations.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/location/{trip_id}")
+async def get_location(trip_id: str, user: dict = Depends(get_current_user)):
+    return await db.locations.find({"trip_id": trip_id}, {"_id": 0}).sort("timestamp", -1).to_list(100)
+
+@api.post("/emergency/alert")
+async def create_emergency_alert_alias(req: EmergencyAlertCreate, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    return await create_emergency_alert(req, user)
+
+@api.patch("/itinerary/{item_id}")
+async def update_itinerary_item_alias(item_id: str, body: dict, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    item = await db.itinerary.find_one({"id": item_id})
+    if not item:
+        raise HTTPException(404, "Itinerary item not found")
+
+    allowed = ["status", "notes", "title", "description", "day", "scheduled_time"]
+    updates = {k: v for k, v in body.items() if k in allowed}
+    if updates:
+        await db.itinerary.update_one({"id": item_id}, {"$set": updates})
+
+    invalidate_cache(f"trip_detail:{item['trip_id']}")
+    updated = await db.itinerary.find_one({"id": item_id}, {"_id": 0})
+    return updated
 
 # ---------- ANNOUNCEMENTS & PHOTOS ----------
 @api.post("/announcements")

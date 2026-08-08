@@ -1132,7 +1132,7 @@ export default function AdminDashboard() {
                       <DialogHeader><DialogTitle className="text-base sm:text-lg font-semibold text-foreground">Assign trek leaders — {t.name}</DialogTitle></DialogHeader>
                       <div className="space-y-2 max-h-80 overflow-y-auto">
                         {leaders.map(l => {
-                          const assigned = (t.assigned_trek_leader_ids||[]).includes(l.id);
+                          const assigned = (t.assigned_trek_leader_ids||[]).includes(l.id) || (t.assigned_leader_ids||[]).includes(l.id) || (l.user_id && ((t.assigned_trek_leader_ids||[]).includes(l.user_id) || (t.assigned_leader_ids||[]).includes(l.user_id)));
                           return (
                             <div key={l.id} className="flex items-center justify-between p-3 border border-border rounded-md bg-background">
                               <div>

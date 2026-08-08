@@ -131,11 +131,10 @@ export default function TrekLeaderDashboard() {
         ) : !tripView ? (
           <div className="mt-10 text-center text-muted-foreground">Loading trip…</div>
         ) : (
-          <>
-            <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+                      <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               {[
-                { label: "Students", value: tripView.students.length, icon: Users },
-                { label: "Itinerary items", value: tripView.itinerary.length, icon: ClipboardList },
+                { label: "Students", value: tripView?.students?.length || 0, icon: Users },
+                { label: "Itinerary items", value: tripView?.itinerary?.length || 0, icon: ClipboardList },
                 { label: "Location pings", value: locs.length, icon: MapPin },
                 { label: "Attendance days", value: attendance.length, icon: CheckCircle2 },
               ].map(s => (
@@ -182,8 +181,8 @@ export default function TrekLeaderDashboard() {
                 </div>
 
                 <div className="bg-card border border-border rounded-md divide-y divide-border overflow-hidden shadow-sm">
-                  {tripView.students.length === 0 && <div className="p-6 text-muted-foreground text-sm">No students enrolled.</div>}
-                  {tripView.students.map(s => (
+                  {(tripView?.students || []).length === 0 && <div className="p-6 text-muted-foreground text-sm">No students enrolled.</div>}
+                  {(tripView?.students || []).map(s => (
                     <div key={s.id} className="p-3.5 sm:p-4 flex flex-col xs:flex-row items-start xs:items-center gap-3 bg-card">
                       <div className="flex items-center gap-3 flex-1 min-w-0 w-full xs:w-auto">
                         <div className="h-9 w-9 rounded-full bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white flex items-center justify-center text-xs font-semibold flex-shrink-0">{s.full_name?.[0]||"?"}</div>
@@ -216,9 +215,9 @@ export default function TrekLeaderDashboard() {
               </TabsContent>
 
               <TabsContent value="itinerary" className="mt-6 space-y-3">
-                {tripView.itinerary.length === 0 ? (
+                {(tripView?.itinerary || []).length === 0 ? (
                   <div className="text-sm text-muted-foreground">Admin hasn't added itinerary yet.</div>
-                ) : tripView.itinerary.map(i => (
+                ) : (tripView?.itinerary || []).map(i => (
                   <div key={i.id} className="bg-card border border-border rounded-md p-3.5 sm:p-4 shadow-sm">
                     <div className="flex items-start gap-3">
                       <div className={`mt-1 h-2.5 w-2.5 rounded-full flex-shrink-0 ${i.status==="completed"?"bg-[hsl(150_25%_18%)]":i.status==="delayed"?"bg-primary":"bg-muted-foreground/40"}`}/>
@@ -249,7 +248,7 @@ export default function TrekLeaderDashboard() {
               </TabsContent>
 
               <TabsContent value="students" className="mt-6 space-y-3">
-                {tripView.students.map(s => (
+                {(tripView?.students || []).map(s => (
                   <div key={s.id} className="bg-card border border-border rounded-md p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 shadow-sm" data-testid={`tl-student-${s.id}`}>
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-full bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white flex items-center justify-center font-semibold flex-shrink-0">{s.full_name?.[0]}</div>
