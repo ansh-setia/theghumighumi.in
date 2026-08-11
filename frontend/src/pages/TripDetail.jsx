@@ -8,12 +8,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock, ChevronDown, ChevronUp, Compass } from "lucide-react";
+import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock, ChevronDown, ChevronUp, Compass, ExternalLink, ShieldAlert } from "lucide-react";
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
 import { getPricingDetails } from "@/lib/earlyBird";
 import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TermsAndConditionsModal } from "@/components/TermsAndConditionsModal";
 
 const GALLERY_FALLBACK = [
   "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg",
@@ -381,6 +383,9 @@ function BoutiqueReservationPanel({
   setReferralStatus,
   validatingRef,
   handleApplyReferralCode,
+  agreedTerms,
+  setAgreedTerms,
+  setShowTcModal,
   isMobile = false
 }) {
   const maxSeats = trip.max_students || 30;
@@ -537,6 +542,44 @@ function BoutiqueReservationPanel({
 
       {/* 5. CTA BUTTON & TRUST STRIP OR BOOKED CONFIRMATION */}
       <div className="space-y-3 pt-1">
+        {/* MANDATORY TERMS & CONDITIONS CHECKBOX */}
+        {(!isAlreadyEnrolled && !enrolledSuccess) && (
+          <div className="pt-2 pb-1 space-y-1.5" data-testid="tc-section">
+            <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-stone-100 dark:bg-stone-900/60 border border-border/80 transition-colors">
+              <Checkbox
+                id={`tc-agree-${isMobile ? "mobile" : "desktop"}`}
+                checked={agreedTerms}
+                onCheckedChange={(c) => setAgreedTerms(!!c)}
+                className="mt-0.5 border-emerald-600 data-[state=checked]:bg-emerald-700 data-[state=checked]:text-white cursor-pointer"
+                data-testid={`tc-checkbox-${isMobile ? "mobile" : "desktop"}`}
+              />
+              <div className="text-xs text-foreground/90 leading-tight">
+                <label
+                  htmlFor={`tc-agree-${isMobile ? "mobile" : "desktop"}`}
+                  className="cursor-pointer font-medium select-none"
+                >
+                  I have read and agree to all the{" "}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowTcModal(true)}
+                  className="text-emerald-700 dark:text-emerald-400 font-bold underline hover:text-emerald-800 transition-colors inline-flex items-center gap-0.5 cursor-pointer"
+                  data-testid="view-tc-btn"
+                >
+                  Terms & Conditions & Disclaimer <ExternalLink className="h-3 w-3 inline ml-0.5" />
+                </button>
+                <span className="text-rose-500 font-bold ml-1">*</span>
+              </div>
+            </div>
+            {!agreedTerms && (
+              <p className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1 font-medium pl-1">
+                <ShieldAlert className="h-3.5 w-3.5 flex-shrink-0" />
+                Selecting the checkbox is mandatory before booking.
+              </p>
+            )}
+          </div>
+        )}
+
         {(isAlreadyEnrolled || enrolledSuccess) ? (
           <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-950 dark:text-emerald-200 space-y-3 animate-in fade-in duration-300" data-testid="already-booked-banner">
             <div className="flex items-center gap-2 font-display text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-400">
@@ -560,7 +603,7 @@ function BoutiqueReservationPanel({
         ) : (
           <Button
             data-testid={isMobile ? "book-now-btn-mobile" : "book-now-btn"}
-            disabled={paying || trip.status === "completed" || isFull}
+            disabled={paying || trip.status === "completed" || isFull || !agreedTerms}
             onClick={startCheckout}
             size="lg"
             className="w-full rounded-full h-12 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-sm transition-all shadow-md hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -649,6 +692,10 @@ export default function TripDetail() {
   const [referralCodeInput, setReferralCodeInput] = useState("");
   const [referralStatus, setReferralStatus] = useState(null);
   const [validatingRef, setValidatingRef] = useState(false);
+
+  // Mandatory Terms & Conditions Checkbox State
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [showTcModal, setShowTcModal] = useState(false);
 
   useEffect(() => {
     if (user && user.role === "student" && trip) {
@@ -808,6 +855,10 @@ export default function TripDetail() {
   };
 
   const startCheckout = async () => {
+    if (!agreedTerms) {
+      toast.error("Please read and accept the Terms & Conditions and Disclaimer to proceed with booking.");
+      return;
+    }
     if (!user) {
       toast.info("Please sign in as a student to book");
       nav("/login?next=" + encodeURIComponent(`/trips/${id}`));
@@ -1094,6 +1145,9 @@ export default function TripDetail() {
                 setReferralStatus={setReferralStatus}
                 validatingRef={validatingRef}
                 handleApplyReferralCode={handleApplyReferralCode}
+                agreedTerms={agreedTerms}
+                setAgreedTerms={setAgreedTerms}
+                setShowTcModal={setShowTcModal}
                 isMobile={true}
               />
             </div>
@@ -1182,12 +1236,22 @@ export default function TripDetail() {
                 setReferralStatus={setReferralStatus}
                 validatingRef={validatingRef}
                 handleApplyReferralCode={handleApplyReferralCode}
+                agreedTerms={agreedTerms}
+                setAgreedTerms={setAgreedTerms}
+                setShowTcModal={setShowTcModal}
                 isMobile={false}
               />
             </div>
           </aside>
         </div>
       </div>
+
+      {/* FULL TERMS & CONDITIONS DIALOG MODAL */}
+      <TermsAndConditionsModal
+        open={showTcModal}
+        onOpenChange={setShowTcModal}
+        onAccept={() => setAgreedTerms(true)}
+      />
     </div>
   );
 }
