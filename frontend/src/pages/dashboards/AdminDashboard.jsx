@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import axios from "axios";
 import { api, formatErr, inr } from "@/lib/api";
+import { compressImageFile } from "@/lib/imageUtils";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,8 +178,12 @@ function TripEditor({ trip, onSaved, onClose }) {
 
   const onImages = async (e) => {
     const files = Array.from(e.target.files || []);
-    const b64s = await Promise.all(files.map(toBase64));
-    patch("images", [...(form.images||[]), ...b64s]);
+    try {
+      const b64s = await Promise.all(files.map(f => compressImageFile(f)));
+      patch("images", [...(form.images||[]), ...b64s]);
+    } catch (err) {
+      toast.error(err.message || "Failed to compress image");
+    }
   };
 
   const save = async () => {
@@ -846,11 +851,14 @@ export default function AdminDashboard() {
     catch (e) { toast.error(formatErr(e)); }
   };
 
-  const onTLPhoto = (e) => {
+  const onTLPhoto = async (e) => {
     const f = e.target.files?.[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => setTlForm(fm => ({...fm, profile_photo: r.result}));
-    r.readAsDataURL(f);
+    try {
+      const b64 = await compressImageFile(f);
+      setTlForm(fm => ({...fm, profile_photo: b64}));
+    } catch (err) {
+      toast.error(err.message || "Failed to compress photo");
+    }
   };
 
   const assignLeader = async (tripId, tlId, remove=false) => {

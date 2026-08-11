@@ -131,7 +131,8 @@ export default function TrekLeaderDashboard() {
         ) : !tripView ? (
           <div className="mt-10 text-center text-muted-foreground">Loading trip…</div>
         ) : (
-                      <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <>
+            <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               {[
                 { label: "Students", value: tripView?.students?.length || 0, icon: Users },
                 { label: "Itinerary items", value: tripView?.itinerary?.length || 0, icon: ClipboardList },

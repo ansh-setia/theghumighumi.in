@@ -5,7 +5,7 @@ const API_BASE = process.env.REACT_APP_BACKEND_URL || "";
 export const api = axios.create({
   baseURL: API_BASE ? `${API_BASE}/api` : "/api",
   headers: { "Content-Type": "application/json" },
-  timeout: 20000,
+  timeout: 60000,
 });
 
 api.interceptors.request.use((config) => {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, formatErr } from "@/lib/api";
+import { compressImageFile } from "@/lib/imageUtils";
 import { useAuth } from "@/context/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -96,11 +97,14 @@ export default function StudentDashboard() {
     finally { setSaving(false); }
   };
 
-  const onPhoto = (e) => {
+  const onPhoto = async (e) => {
     const f = e.target.files?.[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => setPhotoBase64(r.result);
-    r.readAsDataURL(f);
+    try {
+      const b64 = await compressImageFile(f);
+      setPhotoBase64(b64);
+    } catch (err) {
+      toast.error(err.message || "Failed to compress photo");
+    }
   };
   const submitPhoto = async () => {
     if (!photoTripId || !photoBase64) { toast.error("Pick a trip and image"); return; }
