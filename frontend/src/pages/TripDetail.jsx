@@ -1114,7 +1114,9 @@ export default function TripDetail() {
               </span>
               <span className="flex items-center gap-1">
                 <Users className="h-4 w-4 text-[hsl(150_25%_18%)]"/>
-                {trip.enrolled_count || 0} / {trip.max_students || 30} enrolled
+                {(trip.enrolled_count || 0) >= (trip.max_students || 30)
+                  ? "Fully Booked"
+                  : `${Math.max(0, (trip.max_students || 30) - (trip.enrolled_count || 0))} Seats Left`}
                 {(trip.enrolled_count || 0) >= (trip.max_students || 30) && (
                   <Badge variant="destructive" className="ml-1 text-[10px] py-0 px-1.5 bg-rose-600 hover:bg-rose-700 text-white">Full</Badge>
                 )}
