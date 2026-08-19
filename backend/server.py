@@ -1357,19 +1357,57 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
 async def list_students(admin: dict = Depends(require_roles("admin")), page: int = 1, limit: int = 50):
     skip = (max(1, page) - 1) * min(200, max(1, limit))
     raw_students = await db.students.find({}, {"_id": 0}).sort("created_at", -1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
-    student_users = await db.users.find({"role": "student"}, {"_id": 0, "password_hash": 0}).to_list(300)
-    
+    student_users = await db.users.find({"role": "student"}, {"_id": 0, "password_hash": 0}).to_list(500)
+    payments_list = await db.payments.find({}, {"_id": 0}).to_list(500)
+
+    users_map = {u["id"]: u for u in student_users if "id" in u}
+    payments_by_uid = {p["user_id"]: p for p in payments_list if p.get("user_id")}
+
     existing_uids = set(s.get("user_id") for s in raw_students if s.get("user_id"))
-    merged_students = list(raw_students)
+    merged_students = []
+
+    for s in raw_students:
+        st = dict(s)
+        uid = st.get("user_id")
+        u_doc = users_map.get(uid) if uid else None
+        p_doc = payments_by_uid.get(uid) if uid else None
+
+        contact = (
+            st.get("contact_number") or st.get("phone") or st.get("student_contact") or
+            (u_doc.get("contact_number") if u_doc else None) or (u_doc.get("phone") if u_doc else None) or
+            (p_doc.get("student_contact") if p_doc else None) or (p_doc.get("contact_number") if p_doc else None) or ""
+        )
+        parent_contact = (
+            st.get("parent_contact_number") or st.get("parent_contact") or st.get("emergency_contact") or
+            (p_doc.get("parent_contact") if p_doc else None) or (p_doc.get("parent_contact_number") if p_doc else None) or ""
+        )
+        email = st.get("email") or (u_doc.get("email") if u_doc else None) or (p_doc.get("student_email") if p_doc else None) or ""
+        full_name = st.get("full_name") or (u_doc.get("full_name") if u_doc else None) or (p_doc.get("student_name") if p_doc else None) or "Student"
+
+        st["contact_number"] = contact
+        st["phone"] = contact
+        st["student_contact"] = contact
+        st["parent_contact_number"] = parent_contact
+        st["parent_contact"] = parent_contact
+        st["email"] = email
+        st["full_name"] = full_name
+        merged_students.append(st)
+
     for u in student_users:
         if u["id"] not in existing_uids:
+            p_doc = payments_by_uid.get(u["id"])
+            contact = u.get("contact_number") or u.get("phone") or (p_doc.get("student_contact") if p_doc else None) or ""
+            parent_contact = (p_doc.get("parent_contact") if p_doc else None) or ""
             merged_students.append({
                 "id": u["id"],
                 "user_id": u["id"],
                 "full_name": u.get("full_name", "Student"),
                 "email": u.get("email", ""),
-                "contact_number": u.get("contact_number", ""),
-                "parent_contact_number": "",
+                "contact_number": contact,
+                "phone": contact,
+                "student_contact": contact,
+                "parent_contact_number": parent_contact,
+                "parent_contact": parent_contact,
                 "created_at": u.get("created_at", ""),
                 "trip_ids": []
             })
@@ -1822,19 +1860,20 @@ async def unassign_student_admin(trip_id: str, sid: str, admin: dict = Depends(r
 async def get_trip_full(trip_id: str, user: dict = Depends(get_current_user)):
     trip_fut = db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
     itinerary_fut = db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).sort([("day", 1), ("scheduled_time", 1)]).to_list(500)
-    trip, itinerary = await asyncio.gather(trip_fut, itinerary_fut)
+    payments_fut = db.payments.find({"trip_id": trip_id, "status": {"$ne": "cancelled"}}, {"_id": 0}).to_list(500)
+    
+    trip, itinerary, payments = await asyncio.gather(trip_fut, itinerary_fut, payments_fut)
     if not trip:
         raise HTTPException(404, "Trip not found")
     trip["itinerary"] = itinerary
 
     student_ids = trip.get("assigned_student_ids", [])
     student_uids = trip.get("assigned_student_uids", [])
-    payments = await db.payments.find({"trip_id": trip_id, "status": "paid"}, {"_id": 0}).to_list(500)
     puids = [p["user_id"] for p in payments if p.get("user_id")]
     all_uids = list(set(student_uids + puids))
 
     if student_ids or all_uids:
-        students = await db.students.find({
+        raw_students = await db.students.find({
             "$or": [
                 {"id": {"$in": student_ids}},
                 {"user_id": {"$in": all_uids}},
@@ -1842,9 +1881,71 @@ async def get_trip_full(trip_id: str, user: dict = Depends(get_current_user)):
             ]
         }, {"_id": 0}).to_list(500)
     else:
-        students = await db.students.find({"trip_ids": trip_id}, {"_id": 0}).to_list(500)
+        raw_students = await db.students.find({"trip_ids": trip_id}, {"_id": 0}).to_list(500)
 
-    trip["students"] = students or []
+    # Fetch matching users and payments for fallback contact information
+    student_user_ids = list(set(
+        [s.get("user_id") for s in raw_students if s.get("user_id")] + all_uids
+    ))
+    users_list = await db.users.find({"id": {"$in": student_user_ids}}, {"_id": 0, "password_hash": 0}).to_list(500) if student_user_ids else []
+    
+    users_map = {u["id"]: u for u in users_list if "id" in u}
+    payments_by_uid = {p["user_id"]: p for p in payments if p.get("user_id")}
+    payments_by_email = {p["student_email"].lower(): p for p in payments if p.get("student_email")}
+
+    existing_uids = set(s.get("user_id") for s in raw_students if s.get("user_id"))
+
+    # Also include any student who has a payment record for this trip but no student profile doc yet
+    for p in payments:
+        p_uid = p.get("user_id")
+        if p_uid and p_uid not in existing_uids:
+            u_doc = users_map.get(p_uid)
+            raw_students.append({
+                "id": new_id(),
+                "user_id": p_uid,
+                "full_name": p.get("student_name") or (u_doc.get("full_name") if u_doc else "Student"),
+                "contact_number": p.get("student_contact") or p.get("contact_number") or (u_doc.get("contact_number") if u_doc else ""),
+                "parent_contact_number": p.get("parent_contact") or p.get("parent_contact_number") or "",
+                "emergency_contact": p.get("parent_contact") or "",
+                "blood_group": "",
+                "medical_conditions": "None",
+                "created_at": p.get("created_at", now_iso()),
+                "trip_ids": [trip_id]
+            })
+            existing_uids.add(p_uid)
+
+    enriched_students = []
+    for s in raw_students:
+        st = dict(s)
+        uid = st.get("user_id")
+        u_doc = users_map.get(uid) if uid else None
+        p_doc = payments_by_uid.get(uid) if uid else None
+        if not p_doc and u_doc and u_doc.get("email"):
+            p_doc = payments_by_email.get(u_doc["email"].lower())
+
+        contact = (
+            st.get("contact_number") or st.get("phone") or st.get("student_contact") or
+            (u_doc.get("contact_number") if u_doc else None) or (u_doc.get("phone") if u_doc else None) or
+            (p_doc.get("student_contact") if p_doc else None) or (p_doc.get("contact_number") if p_doc else None) or ""
+        )
+        parent_contact = (
+            st.get("parent_contact_number") or st.get("parent_contact") or st.get("emergency_contact") or
+            (p_doc.get("parent_contact") if p_doc else None) or (p_doc.get("parent_contact_number") if p_doc else None) or ""
+        )
+        email = st.get("email") or (u_doc.get("email") if u_doc else None) or (p_doc.get("student_email") if p_doc else None) or ""
+        full_name = st.get("full_name") or (u_doc.get("full_name") if u_doc else None) or (p_doc.get("student_name") if p_doc else None) or "Student"
+
+        st["contact_number"] = contact
+        st["phone"] = contact
+        st["student_contact"] = contact
+        st["parent_contact_number"] = parent_contact
+        st["parent_contact"] = parent_contact
+        st["email"] = email
+        st["full_name"] = full_name
+
+        enriched_students.append(st)
+
+    trip["students"] = enriched_students
     return trip
 
 # ---------- EMERGENCY ALERTS ----------
@@ -2097,8 +2198,8 @@ async def get_parent_dashboard(parent: dict = Depends(get_current_parent)):
     loc_fut = db.locations.find({"trip_id": trip_id}, {"_id": 0}).sort("timestamp", -1).to_list(100)
     att_fut = db.attendance.find({"trip_id": trip_id}, {"_id": 0}).to_list(500)
 
-    # Students enrolled on trip
-    payments = await db.payments.find({"trip_id": trip_id, "status": "paid"}, {"_id": 0}).to_list(500)
+    # Students enrolled on trip (paid or non-cancelled)
+    payments = await db.payments.find({"trip_id": trip_id, "status": {"$ne": "cancelled"}}, {"_id": 0}).to_list(500)
     uids = [p["user_id"] for p in payments if p.get("user_id")]
     students_fut = db.students.find({"$or": [{"user_id": {"$in": uids}}, {"trip_ids": trip_id}]}, {"_id": 0}).to_list(500) if uids else db.students.find({"trip_ids": trip_id}, {"_id": 0}).to_list(500)
 
@@ -2106,16 +2207,46 @@ async def get_parent_dashboard(parent: dict = Depends(get_current_parent)):
     leader_ids = list(set((parent["trip"].get("assigned_leader_ids") or []) + (parent["trip"].get("assigned_trek_leader_ids") or [])))
     leaders_fut = db.trek_leaders.find({"$or": [{"id": {"$in": leader_ids}}, {"user_id": {"$in": leader_ids}}]}, {"_id": 0}).to_list(100) if leader_ids else asyncio.sleep(0)
 
-    itinerary, announcements, photos, locations, attendance, students, leaders_res = await asyncio.gather(
+    itinerary, announcements, photos, locations, attendance, raw_students, leaders_res = await asyncio.gather(
         itn_fut, ann_fut, pho_fut, loc_fut, att_fut, students_fut, leaders_fut
     )
+
+    # Fetch users for fallback contact details
+    st_uids = list(set([s.get("user_id") for s in (raw_students or []) if s.get("user_id")] + uids))
+    users_list = await db.users.find({"id": {"$in": st_uids}}, {"_id": 0, "password_hash": 0}).to_list(500) if st_uids else []
+    users_map = {u["id"]: u for u in users_list if "id" in u}
+    payments_by_uid = {p["user_id"]: p for p in payments if p.get("user_id")}
+
+    enriched_students = []
+    for s in (raw_students or []):
+        st = dict(s)
+        uid = st.get("user_id")
+        u_doc = users_map.get(uid) if uid else None
+        p_doc = payments_by_uid.get(uid) if uid else None
+
+        contact = (
+            st.get("contact_number") or st.get("phone") or st.get("student_contact") or
+            (u_doc.get("contact_number") if u_doc else None) or (u_doc.get("phone") if u_doc else None) or
+            (p_doc.get("student_contact") if p_doc else None) or (p_doc.get("contact_number") if p_doc else None) or ""
+        )
+        parent_contact = (
+            st.get("parent_contact_number") or st.get("parent_contact") or st.get("emergency_contact") or
+            (p_doc.get("parent_contact") if p_doc else None) or (p_doc.get("parent_contact_number") if p_doc else None) or ""
+        )
+
+        st["contact_number"] = contact
+        st["phone"] = contact
+        st["student_contact"] = contact
+        st["parent_contact_number"] = parent_contact
+        st["parent_contact"] = parent_contact
+        enriched_students.append(st)
 
     trek_leaders = leaders_res if isinstance(leaders_res, list) else []
     latest_location = locations[0] if locations else None
 
     return {
         "trip": parent["trip"],
-        "students": students or [],
+        "students": enriched_students,
         "trek_leaders": trek_leaders or [],
         "itinerary": itinerary or [],
         "announcements": announcements or [],
