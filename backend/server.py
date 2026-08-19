@@ -665,6 +665,52 @@ class EmergencyAlertCreate(BaseModel):
     message: str
     severity: Literal["low", "medium", "high"] = "high"
 
+class FeedbackCreate(BaseModel):
+    trip_id: str
+    rating: int = Field(ge=1, le=5)
+    review: str
+    organization_rating: Optional[int] = Field(default=5, ge=1, le=5)
+    trip_leader_rating: Optional[int] = Field(default=5, ge=1, le=5)
+    safety_rating: Optional[int] = Field(default=5, ge=1, le=5)
+    experience_rating: Optional[int] = Field(default=5, ge=1, le=5)
+    liked_most: Optional[str] = ""
+    improvement_suggestion: Optional[str] = ""
+    would_travel_again: Optional[str] = "yes"
+
+class FeedbackModerate(BaseModel):
+    status: Optional[Literal["pending", "approved", "rejected"]] = None
+    is_published: Optional[bool] = None
+    is_featured: Optional[bool] = None
+    admin_response: Optional[str] = None
+
+class TripMemoryCreate(BaseModel):
+    trip_id: str
+    image: str
+    caption: Optional[str] = ""
+    sort_order: Optional[int] = 0
+    is_featured: Optional[bool] = False
+
+async def sync_trip_completion_statuses():
+    """Automatically marks trips as COMPLETED when their end_date has passed."""
+    try:
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        trips = await db.trips.find({
+            "status": {"$in": ["upcoming", "ongoing"]},
+            "end_date": {"$lt": today_str}
+        }).to_list(500)
+        
+        for t in trips:
+            await db.trips.update_one(
+                {"id": t["id"]},
+                {"$set": {"status": "completed", "updated_at": now_iso()}}
+            )
+            logger.info(f"Auto-marked trip '{t.get('name')}' ({t['id']}) as COMPLETED")
+        
+        if trips:
+            invalidate_cache("public_trips")
+    except Exception as e:
+        logger.error(f"Error syncing trip completion statuses: {e}")
+
 # ---------- SINGLE STARTUP INITIALIZATION ----------
 @app.on_event("startup")
 async def single_startup_event():
@@ -736,6 +782,9 @@ async def single_startup_event():
             generated_slug = generate_slug(trip_doc["name"])
             await db.trips.update_one({"_id": trip_doc["_id"]}, {"$set": {"slug": generated_slug}})
             logger.info(f"Auto-backfilled slug '{generated_slug}' for trip '{trip_doc['name']}'")
+
+    # 6. Auto-sync completed trip statuses
+    await sync_trip_completion_statuses()
 
     logger.info("GhumiGhumi unified startup initialization complete.")
 
@@ -1355,22 +1404,32 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
 
 @api.get("/admin/students")
 async def list_students(admin: dict = Depends(require_roles("admin")), page: int = 1, limit: int = 50):
-    skip = (max(1, page) - 1) * min(200, max(1, limit))
-    raw_students = await db.students.find({}, {"_id": 0}).sort("created_at", -1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
+    raw_students = await db.students.find({}, {"_id": 0}).to_list(500)
     student_users = await db.users.find({"role": "student"}, {"_id": 0, "password_hash": 0}).to_list(500)
     payments_list = await db.payments.find({}, {"_id": 0}).to_list(500)
 
     users_map = {u["id"]: u for u in student_users if "id" in u}
+    users_by_name = {u["full_name"].strip().lower(): u for u in student_users if u.get("full_name")}
+    users_by_email = {u["email"].strip().lower(): u for u in student_users if u.get("email")}
+
     payments_by_uid = {p["user_id"]: p for p in payments_list if p.get("user_id")}
+    payments_by_name = {p["student_name"].strip().lower(): p for p in payments_list if p.get("student_name")}
+    payments_by_email = {p["student_email"].strip().lower(): p for p in payments_list if p.get("student_email")}
 
     existing_uids = set(s.get("user_id") for s in raw_students if s.get("user_id"))
+    existing_names = set(s.get("full_name", "").strip().lower() for s in raw_students if s.get("full_name"))
+    existing_emails = set(s.get("email", "").strip().lower() for s in raw_students if s.get("email"))
+
     merged_students = []
 
     for s in raw_students:
         st = dict(s)
         uid = st.get("user_id")
-        u_doc = users_map.get(uid) if uid else None
-        p_doc = payments_by_uid.get(uid) if uid else None
+        name_key = (st.get("full_name") or "").strip().lower()
+        email_key = (st.get("email") or "").strip().lower()
+
+        u_doc = (users_map.get(uid) if uid else None) or users_by_email.get(email_key) or users_by_name.get(name_key)
+        p_doc = (payments_by_uid.get(uid) if uid else None) or payments_by_email.get(email_key) or payments_by_name.get(name_key)
 
         contact = (
             st.get("contact_number") or st.get("phone") or st.get("student_contact") or
@@ -1381,26 +1440,41 @@ async def list_students(admin: dict = Depends(require_roles("admin")), page: int
             st.get("parent_contact_number") or st.get("parent_contact") or st.get("emergency_contact") or
             (p_doc.get("parent_contact") if p_doc else None) or (p_doc.get("parent_contact_number") if p_doc else None) or ""
         )
+        emergency = (
+            st.get("emergency_contact") or st.get("parent_contact_number") or
+            (p_doc.get("parent_contact") if p_doc else None) or (p_doc.get("parent_contact_number") if p_doc else None) or ""
+        )
         email = st.get("email") or (u_doc.get("email") if u_doc else None) or (p_doc.get("student_email") if p_doc else None) or ""
         full_name = st.get("full_name") or (u_doc.get("full_name") if u_doc else None) or (p_doc.get("student_name") if p_doc else None) or "Student"
+        age = st.get("age") or (p_doc.get("age") if p_doc else None) or ""
+        blood_group = st.get("blood_group") or ""
 
         st["contact_number"] = contact
         st["phone"] = contact
         st["student_contact"] = contact
         st["parent_contact_number"] = parent_contact
         st["parent_contact"] = parent_contact
+        st["emergency_contact"] = emergency
         st["email"] = email
         st["full_name"] = full_name
+        st["age"] = age
+        st["blood_group"] = blood_group
         merged_students.append(st)
 
+    # Backfill students from users table missing from raw_students
     for u in student_users:
-        if u["id"] not in existing_uids:
-            p_doc = payments_by_uid.get(u["id"])
-            contact = u.get("contact_number") or u.get("phone") or (p_doc.get("student_contact") if p_doc else None) or ""
-            parent_contact = (p_doc.get("parent_contact") if p_doc else None) or ""
+        u_uid = u.get("id")
+        u_name_key = (u.get("full_name") or "").strip().lower()
+        u_email_key = (u.get("email") or "").strip().lower()
+
+        if u_uid not in existing_uids and u_name_key not in existing_names and u_email_key not in existing_emails:
+            p_doc = payments_by_uid.get(u_uid) or payments_by_email.get(u_email_key) or payments_by_name.get(u_name_key)
+            contact = u.get("contact_number") or u.get("phone") or (p_doc.get("student_contact") if p_doc else None) or (p_doc.get("contact_number") if p_doc else None) or ""
+            parent_contact = (p_doc.get("parent_contact") if p_doc else None) or (p_doc.get("parent_contact_number") if p_doc else None) or ""
+            
             merged_students.append({
-                "id": u["id"],
-                "user_id": u["id"],
+                "id": u_uid,
+                "user_id": u_uid,
                 "full_name": u.get("full_name", "Student"),
                 "email": u.get("email", ""),
                 "contact_number": contact,
@@ -1408,9 +1482,40 @@ async def list_students(admin: dict = Depends(require_roles("admin")), page: int
                 "student_contact": contact,
                 "parent_contact_number": parent_contact,
                 "parent_contact": parent_contact,
+                "emergency_contact": parent_contact,
                 "created_at": u.get("created_at", ""),
                 "trip_ids": []
             })
+            if u_uid: existing_uids.add(u_uid)
+            if u_name_key: existing_names.add(u_name_key)
+
+    # Backfill students from payments table missing from raw_students & users
+    for p in payments_list:
+        p_uid = p.get("user_id")
+        p_name = p.get("student_name", "").strip()
+        p_name_key = p_name.lower()
+        p_email_key = p.get("student_email", "").strip().lower()
+
+        if p_name and (not p_uid or p_uid not in existing_uids) and p_name_key not in existing_names and (not p_email_key or p_email_key not in existing_emails):
+            contact = p.get("student_contact") or p.get("contact_number") or ""
+            parent_contact = p.get("parent_contact") or p.get("parent_contact_number") or ""
+            merged_students.append({
+                "id": new_id(),
+                "user_id": p_uid or new_id(),
+                "full_name": p_name,
+                "email": p.get("student_email", ""),
+                "contact_number": contact,
+                "phone": contact,
+                "student_contact": contact,
+                "parent_contact_number": parent_contact,
+                "parent_contact": parent_contact,
+                "emergency_contact": parent_contact,
+                "created_at": p.get("created_at", ""),
+                "trip_ids": [p["trip_id"]] if p.get("trip_id") else []
+            })
+            if p_uid: existing_uids.add(p_uid)
+            if p_name_key: existing_names.add(p_name_key)
+
     return merged_students
 
 @api.get("/admin/trek-leaders")
@@ -2547,6 +2652,225 @@ async def verify_payment(session_id: str, user: dict = Depends(get_current_user)
     if not pmt:
         return {"status": "paid", "message": "Enrollment verified"}
     return pmt
+
+# ---------- POST-TRIP FEEDBACK & REVIEWS ENDPOINTS ----------
+@api.get("/me/pending-feedback")
+async def get_my_pending_feedback(user: dict = Depends(require_roles("student"))):
+    await sync_trip_completion_statuses()
+    student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
+    student_trip_ids = list(student.get("trip_ids", [])) if student else []
+    
+    payments = await db.payments.find({"user_id": user["id"], "status": {"$ne": "cancelled"}}, {"_id": 0}).to_list(100)
+    for p in payments:
+        if p.get("trip_id") and p["trip_id"] not in student_trip_ids:
+            student_trip_ids.append(p["trip_id"])
+
+    if not student_trip_ids:
+        return []
+
+    completed_trips = await db.trips.find({
+        "id": {"$in": student_trip_ids},
+        "status": "completed"
+    }, {"_id": 0, "parent_password_hash": 0}).to_list(100)
+
+    my_feedbacks = await db.feedback.find({"user_id": user["id"]}, {"_id": 0}).to_list(200)
+    submitted_trip_ids = set(f["trip_id"] for f in my_feedbacks if f.get("trip_id"))
+
+    pending_feedback_trips = [t for t in completed_trips if t["id"] not in submitted_trip_ids]
+    return pending_feedback_trips
+
+@api.post("/feedback")
+async def submit_feedback(req: FeedbackCreate, user: dict = Depends(require_roles("student"))):
+    await sync_trip_completion_statuses()
+    trip = await db.trips.find_one({"id": req.trip_id}, {"_id": 0})
+    if not trip:
+        raise HTTPException(404, "Trip not found")
+
+    # Idempotency / Duplicate Check: 1 feedback per user per trip
+    existing = await db.feedback.find_one({"trip_id": req.trip_id, "user_id": user["id"]})
+    if existing:
+        raise HTTPException(400, "You have already submitted feedback for this expedition.")
+
+    # Verify user attended this trip via booking/student record
+    student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
+    payment = await db.payments.find_one({"user_id": user["id"], "trip_id": req.trip_id, "status": {"$ne": "cancelled"}}, {"_id": 0})
+    
+    student_trip_ids = student.get("trip_ids", []) if student else []
+    if not payment and req.trip_id not in student_trip_ids:
+        raise HTTPException(403, "Feedback can only be submitted for completed trips you have attended.")
+
+    student_name = (student.get("full_name") if student else None) or (payment.get("student_name") if payment else None) or user.get("full_name", "Verified Traveller")
+    
+    doc = {
+        "id": new_id(),
+        "trip_id": req.trip_id,
+        "trip_name": trip.get("name", "Expedition"),
+        "trip_destination": trip.get("destination", ""),
+        "trip_end_date": trip.get("end_date", ""),
+        "user_id": user["id"],
+        "user_name": student_name,
+        "booking_id": payment.get("id") if payment else f"b_{user['id']}",
+        "rating": req.rating,
+        "review": req.review.strip(),
+        "organization_rating": req.organization_rating,
+        "trip_leader_rating": req.trip_leader_rating,
+        "safety_rating": req.safety_rating,
+        "experience_rating": req.experience_rating,
+        "liked_most": req.liked_most.strip() if req.liked_most else "",
+        "improvement_suggestion": req.improvement_suggestion.strip() if req.improvement_suggestion else "",
+        "would_travel_again": req.would_travel_again or "yes",
+        "status": "pending",
+        "is_published": False,
+        "is_featured": False,
+        "admin_response": "",
+        "created_at": now_iso(),
+        "updated_at": now_iso()
+    }
+    await db.feedback.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/feedback/my/{trip_id}")
+async def get_my_trip_feedback(trip_id: str, user: dict = Depends(get_current_user)):
+    fb = await db.feedback.find_one({"trip_id": trip_id, "user_id": user["id"]}, {"_id": 0})
+    return fb or {}
+
+@api.get("/reviews/featured")
+async def get_featured_public_reviews():
+    reviews = await db.feedback.find({
+        "status": "approved",
+        "is_published": True,
+        "is_featured": True
+    }, {"_id": 0, "user_id": 0, "booking_id": 0}).sort("created_at", -1).limit(10).to_list(10)
+    
+    if not reviews:
+        reviews = await db.feedback.find({
+            "status": "approved",
+            "is_published": True
+        }, {"_id": 0, "user_id": 0, "booking_id": 0}).sort("rating", -1).limit(6).to_list(6)
+    
+    return reviews
+
+@api.get("/trips/{trip_id}/reviews")
+async def get_trip_public_reviews(trip_id: str):
+    reviews = await db.feedback.find({
+        "trip_id": trip_id,
+        "status": "approved",
+        "is_published": True
+    }, {"_id": 0, "user_id": 0, "booking_id": 0}).sort("created_at", -1).to_list(200)
+
+    total_reviews = len(reviews)
+    avg_rating = round(sum(r.get("rating", 5) for r in reviews) / max(1, total_reviews), 1) if total_reviews else 5.0
+
+    return {
+        "reviews": reviews,
+        "statistics": {
+            "total_reviews": total_reviews,
+            "average_rating": avg_rating,
+        }
+    }
+
+# ---------- ADMIN FEEDBACK MODERATION ENDPOINTS ----------
+@api.get("/admin/feedback")
+async def list_admin_feedback(
+    trip_id: Optional[str] = None,
+    status: Optional[str] = None,
+    rating: Optional[int] = None,
+    admin: dict = Depends(require_roles("admin"))
+):
+    q = {}
+    if trip_id:
+        q["trip_id"] = trip_id
+    if status:
+        q["status"] = status
+    if rating:
+        q["rating"] = rating
+
+    items = await db.feedback.find(q, {"_id": 0}).sort("created_at", -1).to_list(300)
+    return items
+
+@api.patch("/admin/feedback/{feedback_id}")
+async def moderate_admin_feedback(feedback_id: str, body: FeedbackModerate, admin: dict = Depends(require_roles("admin"))):
+    updates = {}
+    if body.status is not None:
+        updates["status"] = body.status
+        updates["is_published"] = (body.status == "approved")
+    if body.is_published is not None:
+        updates["is_published"] = body.is_published
+    if body.is_featured is not None:
+        updates["is_featured"] = body.is_featured
+    if body.admin_response is not None:
+        updates["admin_response"] = body.admin_response.strip()
+
+    updates["updated_at"] = now_iso()
+    await db.feedback.update_one({"id": feedback_id}, {"$set": updates})
+    updated = await db.feedback.find_one({"id": feedback_id}, {"_id": 0})
+    return updated or {"ok": True}
+
+# ---------- TRIP MEMORIES & PHOTO GALLERY ENDPOINTS ----------
+@api.get("/trips/{trip_id}/memories")
+async def get_trip_public_memories(trip_id: str):
+    memories = await db.trip_memories.find({
+        "trip_id": trip_id,
+        "is_published": True
+    }, {"_id": 0}).sort("sort_order", 1).to_list(200)
+
+    # Fallback to shared photos collection if trip_memories is empty
+    if not memories:
+        photos = await db.photos.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
+        memories = [{
+            "id": p.get("id", new_id()),
+            "trip_id": trip_id,
+            "image_url": p.get("image") or p.get("image_url", ""),
+            "thumbnail_url": p.get("image") or p.get("image_url", ""),
+            "caption": p.get("caption", ""),
+            "is_featured": False,
+            "is_published": True,
+            "created_at": p.get("created_at", now_iso())
+        } for p in photos if p.get("image") or p.get("image_url")]
+
+    return memories
+
+@api.post("/admin/trips/{trip_id}/memories")
+async def upload_trip_memory_admin(trip_id: str, req: TripMemoryCreate, admin: dict = Depends(require_roles("admin"))):
+    trip = await db.trips.find_one({"id": trip_id}, {"_id": 0})
+    if not trip:
+        raise HTTPException(404, "Trip not found")
+
+    image_url = req.image
+    if req.image.startswith("data:image"):
+        res = await upload_image(req.image, folder="memories")
+        image_url = res["secure_url"]
+
+    doc = {
+        "id": new_id(),
+        "trip_id": trip_id,
+        "image_url": image_url,
+        "thumbnail_url": image_url,
+        "caption": req.caption.strip() if req.caption else "",
+        "sort_order": req.sort_order or 0,
+        "is_featured": req.is_featured or False,
+        "is_published": True,
+        "uploaded_by": admin.get("full_name", "Admin"),
+        "created_at": now_iso(),
+        "updated_at": now_iso()
+    }
+    await db.trip_memories.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.delete("/admin/memories/{memory_id}")
+async def delete_trip_memory_admin(memory_id: str, admin: dict = Depends(require_roles("admin"))):
+    await db.trip_memories.delete_one({"id": memory_id})
+    return {"ok": True}
+
+@api.patch("/admin/memories/{memory_id}")
+async def update_trip_memory_admin(memory_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
+    allowed = ["caption", "sort_order", "is_featured", "is_published"]
+    updates = {k: v for k, v in body.items() if k in allowed}
+    updates["updated_at"] = now_iso()
+    await db.trip_memories.update_one({"id": memory_id}, {"$set": updates})
+    return {"ok": True}
 
 # ---------- ROOT & HEALTHCHECK ENDPOINTS ----------
 @app.get("/")

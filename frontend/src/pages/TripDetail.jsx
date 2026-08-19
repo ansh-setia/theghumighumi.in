@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock, ChevronDown, ChevronUp, Compass, ExternalLink, ShieldAlert } from "lucide-react";
+import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock, ChevronDown, ChevronUp, Compass, ExternalLink, ShieldAlert, Star } from "lucide-react";
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
@@ -697,6 +697,24 @@ export default function TripDetail() {
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [showTcModal, setShowTcModal] = useState(false);
 
+  // Reviews & Memories Public State
+  const [publicReviews, setPublicReviews] = useState([]);
+  const [reviewsStats, setReviewsStats] = useState({ total_reviews: 0, average_rating: 5.0 });
+  const [publicMemories, setPublicMemories] = useState([]);
+
+  useEffect(() => {
+    if (trip?.id) {
+      api.get(`/trips/${trip.id}/reviews`).then(res => {
+        setPublicReviews(res.data?.reviews || []);
+        setReviewsStats(res.data?.statistics || { total_reviews: 0, average_rating: 5.0 });
+      }).catch(() => {});
+
+      api.get(`/trips/${trip.id}/memories`).then(res => {
+        setPublicMemories(res.data || []);
+      }).catch(() => {});
+    }
+  }, [trip?.id]);
+
   useEffect(() => {
     if (user && user.role === "student" && trip) {
       api.get("/me/student-profile").then(res => {
@@ -1246,6 +1264,141 @@ export default function TripDetail() {
             </div>
           </aside>
         </div>
+
+        {/* COMPLETED TRIP MEMORIES & TRAVELLER STORIES SECTION */}
+        {trip.status === "completed" && (
+          <div className="mt-12 space-y-12 border-t border-border/80 pt-10">
+            {/* COMPLETED BANNER */}
+            <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-emerald-950 via-[hsl(150_25%_18%)] to-emerald-900 text-white shadow-xl space-y-3">
+              <div className="flex items-center gap-2 text-[#C8A977] font-bold text-xs uppercase tracking-wider">
+                <Sparkles className="h-4 w-4" /> Completed Expedition
+              </div>
+              <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
+                The trip may be over. The memories aren't.
+              </h2>
+              <p className="text-sm text-white/80 max-w-2xl leading-relaxed">
+                Real stories and moments captured by student travellers who completed the {trip.name} expedition.
+              </p>
+            </div>
+
+            {/* TRIP MEMORIES GALLERY */}
+            {publicMemories.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-xl font-bold text-foreground flex items-center gap-2">
+                    📸 Expedition Memories & Photo Gallery
+                  </h3>
+                  <span className="text-xs text-muted-foreground font-medium">{publicMemories.length} Photos Captured</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+                  {publicMemories.map((mem) => (
+                    <div key={mem.id} className="group relative rounded-2xl overflow-hidden aspect-square border border-border bg-card shadow-xs">
+                      <img src={mem.image_url} alt={mem.caption || "Trip Memory"} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      {mem.caption && (
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-3 flex items-end">
+                          <p className="text-xs text-white font-medium line-clamp-2">{mem.caption}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* TRAVELLER STORIES / REVIEWS SECTION */}
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
+                <div>
+                  <h3 className="font-display text-xl sm:text-2xl font-bold text-foreground">
+                    Authentic Traveller Stories
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Verified feedback from students who completed {trip.destination} expedition.
+                  </p>
+                </div>
+                
+                <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-2xl border border-border/50 shrink-0">
+                  <div className="text-2xl font-display font-bold text-foreground">
+                    {reviewsStats.average_rating}
+                  </div>
+                  <div>
+                    <div className="flex items-center text-[#C8A977]">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star key={s} className="h-4 w-4 fill-[#C8A977]" />
+                      ))}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                      Based on {reviewsStats.total_reviews} traveller experiences
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {publicReviews.length === 0 ? (
+                <Card className="p-8 text-center text-muted-foreground rounded-2xl border-dashed">
+                  No published traveller reviews for this trip yet.
+                </Card>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {publicReviews.map((rev) => (
+                    <Card key={rev.id} className="bg-card border border-border/80 rounded-2xl p-5 sm:p-6 space-y-3 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="font-bold text-foreground text-sm flex items-center gap-2">
+                            {rev.user_name}
+                            <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px]">
+                              Verified Traveller
+                            </Badge>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            {trip.destination} Expedition · {new Date(rev.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
+                          </div>
+                        </div>
+                        <div className="flex items-center text-[#C8A977]">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star key={s} className={`h-3.5 w-3.5 ${s <= rev.rating ? "fill-[#C8A977]" : "text-muted-foreground/20"}`} />
+                          ))}
+                        </div>
+                      </div>
+
+                      <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed italic bg-muted/20 p-3 rounded-xl border border-border/40">
+                        "{rev.review}"
+                      </p>
+
+                      {rev.liked_most && (
+                        <div className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+                          💚 <strong>Liked Most:</strong> {rev.liked_most}
+                        </div>
+                      )}
+
+                      {rev.admin_response && (
+                        <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-xs space-y-0.5">
+                          <div className="font-bold text-primary">Ghumi Ghumi Team:</div>
+                          <p className="text-foreground/90 italic">{rev.admin_response}</p>
+                        </div>
+                      )}
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              {/* CONVERSION CTA TO UPCOMING TRIPS */}
+              <div className="p-8 rounded-3xl bg-muted/40 border border-border text-center space-y-4">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-foreground">
+                  Want to be part of the next one? 🎒
+                </h3>
+                <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+                  Upcoming university student expeditions are open for booking. Reserve your seat early!
+                </p>
+                <Link to="/trips">
+                  <Button className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white text-xs px-8 h-11 font-semibold cursor-pointer">
+                    Explore Upcoming Trips →
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* FULL TERMS & CONDITIONS DIALOG MODAL */}

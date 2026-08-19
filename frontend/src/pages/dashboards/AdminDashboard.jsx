@@ -16,9 +16,10 @@ import { Plus, Trash2, Edit, MapPin, Image as ImageIcon, Calendar, Users, Clipbo
 import MapView from "@/components/MapView";
 import PlacesAutocomplete from "@/components/PlacesAutocomplete";
 import RoutePlanner from "@/components/RoutePlanner";
-import EarlyBirdAdminSection from "@/components/EarlyBirdAdminSection";
 import AdminFeaturedPromoManager from "@/components/AdminFeaturedPromoManager";
 import AdminReferralsManager from "@/components/AdminReferralsManager";
+import AdminFeedbackManager from "@/components/AdminFeedbackManager";
+import AdminMemoriesManager from "@/components/AdminMemoriesManager";
 
 const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
@@ -515,6 +516,7 @@ export default function AdminDashboard() {
     try { return new Set(JSON.parse(localStorage.getItem("gg_seen_alerts") || "[]")); }
     catch { return new Set(); }
   });
+  const [memoriesTripModal, setMemoriesTripModal] = useState(null);
 
   // Loading guards
   const [loadingStats, setLoadingStats] = useState(false);
@@ -1099,6 +1101,9 @@ export default function AdminDashboard() {
             <TabsTrigger value="referrals" data-testid="admin-tab-referrals" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
               Marketing → Referral Codes
             </TabsTrigger>
+            <TabsTrigger value="feedback" data-testid="admin-tab-feedback" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
+              Reviews & Moderation
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="trips" className="mt-6 space-y-6">
@@ -1182,8 +1187,11 @@ export default function AdminDashboard() {
                       </div>
                     </DialogContent>
                   </Dialog>
+                  <Button size="sm" variant="outline" className="border-amber-600/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10 transition-colors text-xs gap-1 rounded-full cursor-pointer" onClick={() => setMemoriesTripModal(t)}>
+                    <ImageIcon className="h-3 w-3" /> Memories Gallery
+                  </Button>
                   <Button size="sm" variant="outline" className="border-border text-foreground hover:bg-muted transition-colors" onClick={()=>{setEditing(t);setEditorOpen(true);}} data-testid={`edit-trip-${t.id}`}><Edit className="h-3 w-3"/></Button>
-                  <Button size="sm" variant="destructive" className="bg-destructive text-white hover:bg-destructive/90 transition-colors" onClick={()=>removeTrip(t.id)} data-testid={`delete-trip-${t.id}`}><Trash2 className="h-3 w-3"/></Button>
+                  <Button size="sm" variant="destructive" className="bg-destructive text-white hover:bg-destructive/90 transition-colors cursor-pointer" onClick={()=>removeTrip(t.id)} data-testid={`delete-trip-${t.id}`}><Trash2 className="h-3 w-3"/></Button>
                 </div>
               </div>
             ))}
@@ -1342,15 +1350,25 @@ export default function AdminDashboard() {
                 </tr></thead>
                 <tbody>
                   {students.map(s => {
-                    const studentTrips = trips.filter(t => (t.assigned_student_ids || []).includes(s.id) || (s.trip_ids || []).includes(t.id));
+                    const studentTrips = trips.filter(t => 
+                      (t.assigned_student_ids || []).includes(s.id) || 
+                      (s.user_id && (t.assigned_student_ids || []).includes(s.user_id)) || 
+                      (s.trip_ids || []).includes(t.id)
+                    );
+                    const contact = s.contact_number || s.phone || s.student_contact || "";
+                    const parentContact = s.parent_contact_number || s.parent_contact || s.emergency_contact || "";
+
                     return (
-                      <tr key={s.id} className="border-b border-border/50 text-foreground/90" data-testid={`admin-student-${s.id}`}>
-                        <td className="p-3 font-semibold whitespace-nowrap">{s.full_name}</td>
+                      <tr key={s.id || s.user_id} className="border-b border-border/50 text-foreground/90" data-testid={`admin-student-${s.id}`}>
+                        <td className="p-3 font-semibold whitespace-nowrap">
+                          <div>{s.full_name}</div>
+                          {s.email && <div className="text-[11px] font-normal text-muted-foreground">{s.email}</div>}
+                        </td>
                         <td className="p-3">{s.age || "—"}</td>
-                        <td className="p-3 whitespace-nowrap">{s.contact_number || "—"}</td>
-                        <td className="p-3 whitespace-nowrap">{s.parent_contact_number || "—"}</td>
+                        <td className="p-3 whitespace-nowrap font-medium">{contact || "—"}</td>
+                        <td className="p-3 whitespace-nowrap">{parentContact || "—"}</td>
                         <td className="p-3">{s.blood_group || "—"}</td>
-                        <td className="p-3 font-bold text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]">{(s.trip_ids||[]).length}</td>
+                        <td className="p-3 font-bold text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_32%)]">{studentTrips.length}</td>
                         <td className="p-3">
                           <Dialog>
                             <DialogTrigger asChild>
@@ -1508,7 +1526,25 @@ export default function AdminDashboard() {
           <TabsContent value="referrals" className="mt-6">
             <AdminReferralsManager />
           </TabsContent>
+
+          <TabsContent value="feedback" className="mt-6">
+            <AdminFeedbackManager />
+          </TabsContent>
         </Tabs>
+
+        {/* TRIP MEMORIES DIALOG */}
+        {memoriesTripModal && (
+          <Dialog open={Boolean(memoriesTripModal)} onOpenChange={(op) => { if (!op) setMemoriesTripModal(null); }}>
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 border border-border bg-card">
+              <DialogHeader className="border-b border-border pb-4">
+                <DialogTitle className="text-xl font-bold font-display text-foreground">
+                  Trip Memories & Photo Gallery — {memoriesTripModal.name}
+                </DialogTitle>
+              </DialogHeader>
+              <AdminMemoriesManager trip={memoriesTripModal} />
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
     </div>
   );

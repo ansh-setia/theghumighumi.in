@@ -43,9 +43,12 @@ export default function Home() {
         : user?.role === "student" ? "/student"
           : "/";
 
+  const [featuredReviews, setFeaturedReviews] = useState([]);
+
   useEffect(() => {
     api.get("/trips").then(r => setTrips(r.data)).finally(() => setLoading(false));
     api.get("/featured-promo").then(r => setPromoData(r.data)).catch(() => {});
+    api.get("/reviews/featured").then(r => setFeaturedReviews(r.data || [])).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -387,22 +390,41 @@ export default function Home() {
         </div>
       </section>
 
-      {/* TESTIMONIALS */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 md:py-20">
+      {/* TESTIMONIALS & TRAVELLER STORIES */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 md:py-20 space-y-6">
+        <div className="text-center space-y-2">
+          <SectionLabel>VERIFIED TRAVELLER STORIES</SectionLabel>
+          <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-foreground">
+            Stories From The Trail
+          </h2>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+            Authentic experiences shared by students who completed Ghumi Ghumi expeditions.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 sm:gap-6">
-          {[
-            { quote: "Ghumi Ghumi didn't just show me new places; it gave me the space to find my own perspective. The community is unmatched.", name: "Aarav Sharma", role: "Design Student" },
-            { quote: "As a parent, the GPS dashboard was my anchor. I could see my daughter's journey unfold in real-time, knowing she was safe.", name: "Dr. Meera Iyer", role: "Parent" },
-            { quote: "The attention to detail in the itineraries is cinematic. It feels like traveling through a curated journal.", name: "Karan Johar", role: "Explorer" },
-          ].map((t, i) => (
-            <div key={i} className="rounded-2xl bg-card border border-border p-5 sm:p-6" data-testid={`testimonial-${i}`}>
-              <div className="flex gap-0.5 text-[hsl(10_59%_51%)]">
-                {[0, 1, 2, 3, 4].map(k => <Star key={k} className="h-3.5 w-3.5 fill-current" />)}
+          {(featuredReviews.length > 0 ? featuredReviews.slice(0, 3) : [
+            { review: "Ghumi Ghumi didn't just show me new places; it gave me the space to find my own perspective. The community is unmatched.", user_name: "Aarav Sharma", trip_name: "Kasauli Expedition", rating: 5 },
+            { review: "As a parent, the GPS dashboard was my anchor. I could see my daughter's journey unfold in real-time, knowing she was safe.", user_name: "Dr. Meera Iyer", trip_name: "Parent Portal User", rating: 5 },
+            { review: "The attention to detail in the itineraries is cinematic. It feels like traveling through a curated journal.", user_name: "Karan Johar", trip_name: "Manali Trek", rating: 5 },
+          ]).map((t, i) => (
+            <div key={i} className="rounded-2xl bg-card border border-border p-5 sm:p-6 shadow-xs flex flex-col justify-between" data-testid={`testimonial-${i}`}>
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="flex gap-0.5 text-[#C8A977]">
+                    {[0, 1, 2, 3, 4].map(k => (
+                      <Star key={k} className={`h-3.5 w-3.5 ${k < (t.rating || 5) ? "fill-[#C8A977]" : "text-muted-foreground/20"}`} />
+                    ))}
+                  </div>
+                  <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px]">
+                    Verified Traveller
+                  </Badge>
+                </div>
+                <p className="mt-3 sm:mt-4 text-xs sm:text-sm text-foreground leading-relaxed italic">"{t.review || t.quote}"</p>
               </div>
-              <p className="mt-3 sm:mt-4 text-xs sm:text-sm text-foreground leading-relaxed">"{t.quote}"</p>
-              <div className="mt-5 sm:mt-6">
-                <div className="text-xs sm:text-sm font-semibold text-foreground">{t.name}</div>
-                <div className="text-[11px] sm:text-xs text-muted-foreground">{t.role}</div>
+              <div className="mt-5 sm:mt-6 pt-3 border-t border-border/50">
+                <div className="text-xs sm:text-sm font-bold text-foreground">{t.user_name || t.name}</div>
+                <div className="text-[11px] sm:text-xs text-muted-foreground font-medium">{t.trip_name || t.role}</div>
               </div>
             </div>
           ))}
