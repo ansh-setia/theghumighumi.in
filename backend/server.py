@@ -2107,10 +2107,10 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         "_id": 0, "id": 1, "session_id": 1, "user_id": 1, "trip_id": 1,
         "student_name": 1, "student_contact": 1, "contact_number": 1,
         "parent_contact": 1, "parent_contact_number": 1, "student_email": 1,
-        "trip_name": 1, "amount": 1, "sharing_type": 1, "contact_status": 1,
+        "trip_name": 1, "amount": 1, "sharing_type": 1, "status": 1, "contact_status": 1,
         "created_at": 1, "paid_at": 1
     }
-    raw_payments = await db.payments.find({"status": "paid"}, pmt_proj).sort("created_at", -1).to_list(300)
+    raw_payments = await db.payments.find({"status": {"$ne": "cancelled"}}, pmt_proj).sort("created_at", -1).to_list(300)
     t_pmt = time.perf_counter()
 
     user_ids = list(set(p.get("user_id") for p in raw_payments if p.get("user_id")))
@@ -2145,7 +2145,9 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         student_email = p.get("student_email") or (user.get("email") if user else "")
         trip_name = p.get("trip_name") or (trip.get("name") if trip else "Trip")
         trip_dest = trip.get("destination", "") if trip else ""
+        trip_code = trip.get("trip_code", "") if trip else ""
         date_val = p.get("created_at") or p.get("paid_at") or now_iso()
+        payment_st = p.get("status", "paid")
 
         enrollments.append({
             "id": p.get("id") or p.get("session_id", new_id()),
@@ -2160,8 +2162,11 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
             "student_email": student_email,
             "trip_name": trip_name,
             "trip_destination": trip_dest,
+            "trip_code": trip_code,
             "amount": p.get("amount", 0),
             "sharing_type": p.get("sharing_type", "single"),
+            "status": payment_st,
+            "payment_status": payment_st,
             "contact_status": p.get("contact_status", "pending"),
             "created_at": date_val,
             "paid_at": date_val,
@@ -2172,6 +2177,47 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
 
     set_cache("admin_enrollments_list", enrollments, ttl_seconds=8)
     return enrollments
+
+@api.patch("/admin/enrollments/{enrollment_id}/payment-status")
+async def update_enrollment_payment_status(enrollment_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
+    status = body.get("status", "paid")
+    pmt = await db.payments.find_one({"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]})
+    if not pmt:
+        raise HTTPException(404, "Enrollment not found")
+
+    await db.payments.update_one(
+        {"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]},
+        {"$set": {"status": status, "updated_at": now_iso()}}
+    )
+
+    user_id = pmt.get("user_id")
+    trip_id = pmt.get("trip_id")
+
+    if status == "paid" and user_id and trip_id:
+        await db.students.update_one(
+            {"$or": [{"user_id": user_id}, {"id": user_id}]},
+            {"$addToSet": {"trip_ids": trip_id}}
+        )
+        await db.trips.update_one(
+            {"id": trip_id},
+            {"$addToSet": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
+        )
+    elif status != "paid" and user_id and trip_id:
+        await db.students.update_one(
+            {"$or": [{"user_id": user_id}, {"id": user_id}]},
+            {"$pull": {"trip_ids": trip_id}}
+        )
+        await db.trips.update_one(
+            {"id": trip_id},
+            {"$pull": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
+        )
+
+    invalidate_cache("admin_enrollments_list")
+    invalidate_cache("admin_stats")
+    invalidate_cache("public_trips")
+    if trip_id:
+        invalidate_cache(f"trip_detail:{trip_id}")
+    return {"ok": True, "status": status}
 
 @api.patch("/admin/enrollments/{enrollment_id}/contact-status")
 async def update_enrollment_contact_status(enrollment_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):

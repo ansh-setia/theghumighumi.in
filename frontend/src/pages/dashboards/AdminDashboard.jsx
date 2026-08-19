@@ -506,6 +506,8 @@ export default function AdminDashboard() {
   const [alerts, setAlerts] = useState([]);
   const [enrollments, setEnrollments] = useState([]);
   const [enrollmentFilter, setEnrollmentFilter] = useState("all");
+  const [selectedEnrollmentTripId, setSelectedEnrollmentTripId] = useState("all");
+  const [enrollmentPaymentFilter, setEnrollmentPaymentFilter] = useState("all");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [tlDialog, setTlDialog] = useState(false);
@@ -789,6 +791,18 @@ export default function AdminDashboard() {
         ...prev,
         pending_contacts: nextStatus === "contacted" ? Math.max(0, (prev.pending_contacts || 1) - 1) : (prev.pending_contacts || 0) + 1
       }));
+    } catch (err) {
+      toast.error(formatErr(err));
+    }
+  };
+
+  const togglePaymentStatus = async (enrollmentId, currentStatus) => {
+    const nextStatus = currentStatus === "paid" ? "unpaid" : "paid";
+    try {
+      await api.patch(`/admin/enrollments/${enrollmentId}/payment-status`, { status: nextStatus });
+      toast.success(`Payment status marked as ${nextStatus.toUpperCase()}`);
+      setEnrollments(prev => prev.map(e => (e.id === enrollmentId || e.session_id === enrollmentId) ? { ...e, status: nextStatus, payment_status: nextStatus } : e));
+      loadAll();
     } catch (err) {
       toast.error(formatErr(err));
     }
@@ -1197,59 +1211,117 @@ export default function AdminDashboard() {
             ))}
           </TabsContent>
 
-          {/* DEDICATED ENROLLMENTS & FOLLOW-UPS TAB */}
+          {/* DEDICATED ENROLLMENTS & ATTENDED STUDENTS DIRECTORY TAB */}
           <TabsContent value="enrollments" className="mt-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border border-border rounded-lg p-4">
-              <div>
-                <h3 className="font-display text-base sm:text-lg font-semibold text-foreground">Student Enrollments & Contact Log</h3>
-                <p className="text-xs text-muted-foreground">Manage student follow-ups. Latest enrollments are sorted at the top.</p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card border border-border rounded-lg p-4 sm:p-5 shadow-xs">
+              <div className="space-y-1">
+                <h3 className="font-display text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
+                  <span>🎓 Enrolled & Attended Students Directory</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  View and manage student trip attendance, payment verification, and follow-up status.
+                </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant={enrollmentFilter === "all" ? "default" : "outline"}
-                  onClick={() => setEnrollmentFilter("all")}
-                  className="rounded-full text-xs"
-                >
-                  All ({enrollments.length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={enrollmentFilter === "pending" ? "default" : "outline"}
-                  onClick={() => setEnrollmentFilter("pending")}
-                  className="rounded-full text-xs bg-amber-500 hover:bg-amber-600 text-white"
-                >
-                  Pending ({enrollments.filter(e => e.contact_status !== "contacted").length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={enrollmentFilter === "contacted" ? "default" : "outline"}
-                  onClick={() => setEnrollmentFilter("contacted")}
-                  className="rounded-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  Contacted ({enrollments.filter(e => e.contact_status === "contacted").length})
-                </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                {/* TRIP SELECTOR DROPDOWN */}
+                <div className="min-w-[200px]">
+                  <select
+                    value={selectedEnrollmentTripId}
+                    onChange={(e) => setSelectedEnrollmentTripId(e.target.value)}
+                    className="w-full h-9 text-xs rounded-full border border-border bg-background px-3 font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                    data-testid="admin-enrollment-trip-select"
+                  >
+                    <option value="all">All Expeditions ({enrollments.length})</option>
+                    {trips.map(t => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.destination})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* PAYMENT STATUS FILTER */}
+                <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-full border border-border/60">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase px-2">Payment:</span>
+                  <button
+                    type="button"
+                    onClick={() => setEnrollmentPaymentFilter("all")}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${enrollmentPaymentFilter === "all" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEnrollmentPaymentFilter("paid")}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${enrollmentPaymentFilter === "paid" ? "bg-emerald-600 text-white shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Paid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEnrollmentPaymentFilter("unpaid")}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${enrollmentPaymentFilter === "unpaid" ? "bg-rose-600 text-white shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Unpaid
+                  </button>
+                </div>
+
+                {/* CONTACT FOLLOW-UP FILTER */}
+                <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-full border border-border/60">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase px-2">Contact:</span>
+                  <button
+                    type="button"
+                    onClick={() => setEnrollmentFilter("all")}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${enrollmentFilter === "all" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEnrollmentFilter("pending")}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${enrollmentFilter === "pending" ? "bg-amber-500 text-white shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Pending
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEnrollmentFilter("contacted")}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${enrollmentFilter === "contacted" ? "bg-emerald-600 text-white shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    Contacted
+                  </button>
+                </div>
               </div>
             </div>
 
             <div className="bg-card border border-border rounded-md overflow-x-auto shadow-sm scrollbar-none">
-              <table className="w-full text-xs sm:text-sm min-w-[640px]">
+              <table className="w-full text-xs sm:text-sm min-w-[780px]">
                 <thead>
                   <tr className="border-b border-border text-left bg-muted">
                     <th className="p-3 label-caps text-muted-foreground">Student Name</th>
-                    <th className="p-3 label-caps text-muted-foreground">Trip / Destination</th>
+                    <th className="p-3 label-caps text-muted-foreground">Enrolled Expedition</th>
                     <th className="p-3 label-caps text-muted-foreground">Contact Info</th>
-                    <th className="p-3 label-caps text-muted-foreground">Enrolled Date</th>
-                    <th className="p-3 label-caps text-muted-foreground">Status</th>
-                    <th className="p-3 label-caps text-muted-foreground">Action</th>
+                    <th className="p-3 label-caps text-muted-foreground">Sharing & Date</th>
+                    <th className="p-3 label-caps text-muted-foreground text-center">Payment Status</th>
+                    <th className="p-3 label-caps text-muted-foreground text-center">Contact Status</th>
+                    <th className="p-3 label-caps text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {enrollments
-                    .filter(e => enrollmentFilter === "all" ? true : enrollmentFilter === "pending" ? e.contact_status !== "contacted" : e.contact_status === "contacted")
+                    .filter(item => {
+                      if (selectedEnrollmentTripId !== "all" && item.trip_id !== selectedEnrollmentTripId) return false;
+                      if (enrollmentFilter === "pending" && item.contact_status === "contacted") return false;
+                      if (enrollmentFilter === "contacted" && item.contact_status !== "contacted") return false;
+                      const isPaid = item.status === "paid" || item.payment_status === "paid";
+                      if (enrollmentPaymentFilter === "paid" && !isPaid) return false;
+                      if (enrollmentPaymentFilter === "unpaid" && isPaid) return false;
+                      return true;
+                    })
                     .map((item) => {
                       const isContacted = item.contact_status === "contacted";
+                      const isPaid = item.status === "paid" || item.payment_status === "paid";
                       const phoneNum = item.student_contact || item.contact_number || item.parent_contact_number || item.parent_contact || "";
                       const cleanPhone = phoneNum.replace(/\D/g, "");
                       const parentPhoneNum = item.parent_contact || item.parent_contact_number || "";
@@ -1268,25 +1340,56 @@ export default function AdminDashboard() {
                       return (
                         <tr key={enrollmentKey} className="border-b border-border/50 text-foreground/90 hover:bg-muted/30 transition-colors">
                           <td className="p-3 font-semibold">
-                            <div>{item.student_name}</div>
+                            <div className="text-foreground font-bold">{item.student_name}</div>
                             <div className="text-xs font-normal text-muted-foreground">{item.student_email}</div>
                           </td>
                           <td className="p-3">
-                            <div className="font-medium text-foreground">{item.trip_name}</div>
+                            <div className="font-semibold text-foreground">{item.trip_name}</div>
                             <div className="text-xs text-muted-foreground">{item.trip_destination} {item.trip_code && `(${item.trip_code})`}</div>
                           </td>
                           <td className="p-3 text-xs">
-                            <div>{phoneNum || "No phone"}</div>
-                            {parentPhoneNum && <div className="text-muted-foreground">Parent: {parentPhoneNum}</div>}
+                            <div className="font-medium text-foreground">{phoneNum || "No phone"}</div>
+                            {parentPhoneNum && <div className="text-muted-foreground text-[11px]">Parent: {parentPhoneNum}</div>}
                           </td>
                           <td className="p-3 text-xs whitespace-nowrap">
-                            {dateDisplay}
+                            <div className="capitalize font-medium">{item.sharing_type || "Single"} Sharing</div>
+                            <div className="text-muted-foreground text-[11px]">{dateDisplay}</div>
                           </td>
-                          <td className="p-3">
-                            <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 text-xs" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 text-xs"}>
-                              {isContacted ? "✅ Contacted" : "⏳ Pending"}
-                            </Badge>
+                          {/* SEPARATE PAYMENT STATUS COLUMN */}
+                          <td className="p-3 text-center">
+                            <div className="flex flex-col items-center gap-1">
+                              <Badge className={isPaid ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 text-xs font-semibold" : "bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950 dark:text-rose-200 text-xs font-semibold"}>
+                                {isPaid ? "💰 Paid" : "⏳ Unpaid / Pending"}
+                              </Badge>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => togglePaymentStatus(enrollmentKey, item.status || item.payment_status)}
+                                className="rounded-full text-[11px] h-6 px-2.5 border-border cursor-pointer"
+                                data-testid={`toggle-payment-${enrollmentKey}`}
+                              >
+                                {isPaid ? "Mark Unpaid" : "Mark Paid"}
+                              </Button>
+                            </div>
                           </td>
+                          {/* SEPARATE CONTACT STATUS COLUMN */}
+                          <td className="p-3 text-center">
+                            <div className="flex flex-col items-center gap-1">
+                              <Badge className={isContacted ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 text-xs font-semibold" : "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 text-xs font-semibold"}>
+                                {isContacted ? "✅ Contacted" : "⏳ Pending Follow-up"}
+                              </Badge>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => toggleContactStatus(enrollmentKey, item.contact_status)}
+                                className="rounded-full text-[11px] h-6 px-2.5 border-border cursor-pointer"
+                                data-testid={`toggle-contact-${enrollmentKey}`}
+                              >
+                                {isContacted ? "Mark Pending" : "Mark Contacted"}
+                              </Button>
+                            </div>
+                          </td>
+                          {/* ACTIONS COLUMN */}
                           <td className="p-3">
                             <div className="flex items-center gap-2">
                               {cleanPhone && (
@@ -1302,20 +1405,11 @@ export default function AdminDashboard() {
 
                               <Button
                                 size="sm"
-                                variant="outline"
-                                onClick={() => toggleContactStatus(enrollmentKey, item.contact_status)}
-                                className="rounded-full text-xs border-border"
-                              >
-                                {isContacted ? "Mark Pending" : "Mark Contacted"}
-                              </Button>
-
-                              <Button
-                                size="sm"
                                 variant="ghost"
                                 title="Remove student from trip"
                                 data-testid={`remove-enrollment-${enrollmentKey}`}
                                 onClick={() => removeEnrollment(enrollmentKey, item.student_name, item.trip_name)}
-                                className="rounded-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive px-2.5 flex items-center gap-1"
+                                className="rounded-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive px-2.5 flex items-center gap-1 cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" /> Remove
                               </Button>
@@ -1326,8 +1420,8 @@ export default function AdminDashboard() {
                     })}
                   {enrollments.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="p-6 text-center text-muted-foreground">
-                        No enrollments found.
+                      <td colSpan={7} className="p-6 text-center text-muted-foreground">
+                        No student enrollments found.
                       </td>
                     </tr>
                   )}
