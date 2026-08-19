@@ -20,6 +20,7 @@ import AdminFeaturedPromoManager from "@/components/AdminFeaturedPromoManager";
 import AdminReferralsManager from "@/components/AdminReferralsManager";
 import AdminFeedbackManager from "@/components/AdminFeedbackManager";
 import AdminMemoriesManager from "@/components/AdminMemoriesManager";
+import EarlyBirdAdminSection from "@/components/EarlyBirdAdminSection";
 
 const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
