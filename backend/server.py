@@ -1248,13 +1248,25 @@ async def reset_parent_password(trip_id: str, body: dict, admin: dict = Depends(
 async def get_public_featured_promo():
     config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
     if not config:
-        config = {"id": "featured_promo", "enabled": True}
+        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0}) or await db.trips.find_one({}, {"_id": 0})
+        config = {
+            "id": "featured_promo",
+            "enabled": True,
+            "trip_id": first_trip["id"] if first_trip else "",
+            "redisplay_hours": 24,
+            "priority": 1,
+        }
 
-    # If promo is explicitly disabled by admin for a configured trip
-    if config.get("enabled") is False and config.get("trip_id"):
-        return {"active": False, "promo": None}
+    is_enabled = bool(config.get("enabled", True))
+    if not is_enabled:
+        return {"active": False, "config": config, "trip": None}
 
-    # Fetch configured trip or fallback to first active/upcoming trip
+    now_str = now_iso()
+    if config.get("promo_start") and now_str < config["promo_start"]:
+        return {"active": False, "config": config, "trip": None}
+    if config.get("promo_end") and now_str > config["promo_end"]:
+        return {"active": False, "config": config, "trip": None}
+
     trip_id = config.get("trip_id")
     trip = None
     if trip_id:
@@ -1266,11 +1278,11 @@ async def get_public_featured_promo():
         trip = await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
 
     if not trip:
-        return {"active": False, "promo": None}
+        return {"active": False, "config": config, "trip": None}
 
     return {
         "active": True,
-        "config": {**config, "enabled": True, "trip_id": trip["id"]},
+        "config": {**config, "enabled": True, "redisplay_hours": config.get("redisplay_hours", 24), "trip_id": trip["id"]},
         "trip": trip
     }
 
@@ -1299,6 +1311,7 @@ async def update_admin_featured_promo(body: dict, admin: dict = Depends(require_
         "trip_id": body.get("trip_id", ""),
         "promo_start": body.get("promo_start", ""),
         "promo_end": body.get("promo_end", ""),
+        "redisplay_hours": int(body.get("redisplay_hours", 24)),
         "priority": int(body.get("priority", 1)),
         "updated_at": now_iso()
     }

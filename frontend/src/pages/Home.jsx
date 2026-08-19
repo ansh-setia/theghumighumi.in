@@ -223,6 +223,54 @@ export default function Home() {
         </div>
       </section>
 
+      {/* FEATURED EXPEDITION SPOTLIGHT PROMOTION SECTION */}
+      {promoData?.active && promoData?.trip && (
+        <section className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8" data-testid="homepage-featured-promo-section">
+          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[hsl(150_25%_14%)] via-[hsl(150_25%_18%)] to-emerald-900 text-white border border-emerald-500/30 shadow-2xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center group">
+            <div className="lg:col-span-7 space-y-4 z-10">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="bg-[#C8A977] text-black font-bold text-xs px-3 py-1 uppercase tracking-wider">
+                  ⭐ Featured Expedition
+                </Badge>
+                {promoData.trip.destination && (
+                  <Badge className="bg-white/10 text-white border border-white/20 text-xs px-3 py-1 font-medium">
+                    📍 {promoData.trip.destination}
+                  </Badge>
+                )}
+              </div>
+
+              <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+                {promoData.trip.name}
+              </h2>
+
+              <p className="text-xs sm:text-sm text-white/80 leading-relaxed line-clamp-2 max-w-xl">
+                {promoData.trip.description || "An exclusive student expedition. Reserve your seat early to lock in special pricing."}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <Link to={`/trips/${promoData.trip.slug || promoData.trip.id}`}>
+                  <Button className="rounded-full bg-[#CE4C34] hover:bg-[#b03d27] text-white text-xs sm:text-sm px-8 h-12 font-bold shadow-md transition-all cursor-pointer">
+                    Explore Featured Trip →
+                  </Button>
+                </Link>
+                <div className="text-xs text-white/80 font-medium">
+                  Starting from <span className="font-mono text-lg font-bold text-[#C8A977]">{inr(promoData.trip.price)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 relative aspect-[16/10] sm:aspect-[4/3] rounded-2xl overflow-hidden border border-white/20 shadow-xl group-hover:scale-[1.02] transition-transform duration-500">
+              <img
+                src={promoData.trip.images?.[0] || STORY_1}
+                alt={promoData.trip.name}
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* STORIES NOT DESTINATIONS */}
       <section id="stories" className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
