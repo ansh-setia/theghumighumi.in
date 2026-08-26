@@ -35,7 +35,7 @@
   }
 
   const DEFAULT_API = resolveApiUrl();
-  const WHATSAPP_NUMBER = "919876543210"; // Ghumi Ghumi Official Booking Desk
+  const WHATSAPP_NUMBER = window.GHUMI_WHATSAPP_NUMBER || "919876543210"; // Ghumi Ghumi Official Booking Desk
 
   async function initGhumiWidget() {
     const container = document.getElementById("ghumi-trip-widget") || document.getElementById("ghumi-booking-widget");

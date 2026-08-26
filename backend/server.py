@@ -3114,10 +3114,26 @@ async def app_root_healthcheck():
 
 app.include_router(api)
 
-cors_origins = os.environ.get('CORS_ORIGINS', '*').split(',')
+cors_env = os.environ.get('CORS_ORIGINS', '')
+if cors_env and cors_env != '*':
+    cors_origins = [o.strip() for o in cors_env.split(',') if o.strip()]
+else:
+    cors_origins = [
+        "https://theghumighumi.in",
+        "https://www.theghumighumi.in",
+        "https://api.theghumighumi.in",
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://localhost:8080",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:8080",
+    ]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
+    allow_origin_regex=r"https://.*\.theghumighumi\.in|https://theghumighumi\.in|http://localhost:\d+",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
