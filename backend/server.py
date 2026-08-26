@@ -690,6 +690,18 @@ class TripMemoryCreate(BaseModel):
     sort_order: Optional[int] = 0
     is_featured: Optional[bool] = False
 
+class WidgetBookingCreate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    tripId: Optional[str] = None
+    trip_id: Optional[str] = None
+    travellerName: Optional[str] = None
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    contact_number: Optional[str] = None
+    email: Optional[str] = None
+    seats: Optional[int] = 1
+    notes: Optional[str] = None
+
 async def sync_trip_completion_statuses():
     """Automatically marks trips as COMPLETED when their end_date has passed."""
     try:
@@ -1143,6 +1155,168 @@ async def get_trip_public(trip_id_or_slug: str):
     trip["itinerary"] = itinerary
     set_cache(cache_key, trip, ttl_seconds=300)
     return trip
+
+def format_trip_for_widget(t: dict, enrolled_count: int = 0) -> dict:
+    max_seats = t.get("max_students", 30) or 30
+    remaining = max(1, max_seats - enrolled_count)
+    
+    start_d = t.get("start_date", "")
+    end_d = t.get("end_date", "")
+    duration_str = "2N / 3D"
+    if start_d and end_d:
+        try:
+            d1 = datetime.strptime(start_d[:10], "%Y-%m-%d")
+            d2 = datetime.strptime(end_d[:10], "%Y-%m-%d")
+            days = max(1, (d2 - d1).days + 1)
+            nights = max(1, days - 1)
+            duration_str = f"{nights}N / {days}D"
+        except Exception:
+            duration_str = "Weekend Trip"
+    elif t.get("estimated_duration"):
+        duration_str = t["estimated_duration"]
+
+    price = float(t.get("price", 0))
+    if t.get("early_bird_enabled") and t.get("early_bird_price"):
+        price = float(t["early_bird_price"])
+
+    summary = t.get("description") or t.get("travel_details") or "Curated student expedition with verified trek leaders, scenic campsites, and all-inclusive transport from ISBT 43."
+    clean_summary = re.sub(r'<[^>]+>', '', str(summary)).strip()
+    if len(clean_summary) > 160:
+        clean_summary = clean_summary[:157] + "..."
+
+    return {
+        "id": t.get("id"),
+        "title": t.get("name", "Student Expedition"),
+        "destination": t.get("destination", "Himachal Pradesh"),
+        "duration": duration_str,
+        "remainingSeats": remaining,
+        "summary": clean_summary,
+        "price": int(price),
+        "startDate": t.get("start_date"),
+        "endDate": t.get("end_date"),
+        "slug": t.get("slug") or generate_slug(t.get("name", "")),
+        "images": t.get("images", []),
+        "departure": "Chandigarh ISBT 43"
+    }
+
+# ---------- STANDALONE WIDGET & V1 SDK ENDPOINTS ----------
+@api.get("/v1/trips")
+@app.get("/api/v1/trips")
+@api.get("/widget/trips")
+async def get_widget_trips(status: Optional[str] = None, limit: int = 20):
+    cache_key = f"widget_trips:{status}:{limit}"
+    cached = get_cache(cache_key)
+    if cached:
+        return cached
+
+    q = {}
+    if status and status != "all":
+        q["status"] = status
+    else:
+        q["status"] = {"$in": ["upcoming", "ongoing"]}
+    
+    trips_fut = db.trips.find(q).sort("start_date", 1).limit(limit).to_list(limit)
+    counts_fut = db.students.aggregate([
+        {"$unwind": "$trip_ids"},
+        {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
+    ]).to_list(1000)
+
+    raw_trips, counts_list = await asyncio.gather(trips_fut, counts_fut)
+    counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
+
+    if not raw_trips:
+        raw_trips = await db.trips.find({}).sort("start_date", 1).limit(limit).to_list(limit)
+
+    formatted = [format_trip_for_widget(t, counts_map.get(t.get("id"), 0)) for t in raw_trips]
+    
+    response_data = {
+        "ok": True,
+        "data": formatted,
+        "count": len(formatted),
+        "source": "theghumighumi.in"
+    }
+    set_cache(cache_key, response_data, ttl_seconds=120)
+    return response_data
+
+@api.post("/v1/bookings")
+@app.post("/api/v1/bookings")
+@api.post("/widget/bookings")
+async def create_widget_booking(req: WidgetBookingCreate):
+    tid = req.tripId or req.trip_id
+    traveller = req.travellerName or req.name
+    phone = req.phone or req.contact_number
+    seats = max(1, req.seats or 1)
+
+    if not traveller or not str(traveller).strip():
+        raise HTTPException(400, "Traveller name is required")
+    if not phone or not str(phone).strip():
+        raise HTTPException(400, "WhatsApp contact number is required")
+
+    trip = None
+    if tid:
+        trip = await db.trips.find_one({"$or": [{"id": tid}, {"slug": tid}]})
+
+    booking_id = f"GHUMI-{secrets.token_hex(3).upper()}"
+    now = now_iso()
+
+    doc = {
+        "id": new_id(),
+        "booking_id": booking_id,
+        "trip_id": trip["id"] if trip else (tid or "custom-inquiry"),
+        "trip_name": trip.get("name") if trip else "Weekend Expedition",
+        "trip_destination": trip.get("destination") if trip else "Chandigarh ISBT 43",
+        "traveller_name": str(traveller).strip(),
+        "phone": str(phone).strip(),
+        "email": str(req.email).strip() if req.email else "",
+        "seats": seats,
+        "status": "reserved",
+        "contact_status": "pending",
+        "pickup_location": "ISBT Sector 43 Chandigarh",
+        "source": "widget_standalone",
+        "created_at": now,
+        "updated_at": now
+    }
+
+    await db.bookings.insert_one(doc)
+    logger.info(f"New widget reservation created: {booking_id} for {traveller} ({phone})")
+
+    invalidate_cache("widget_trips:upcoming:20")
+    invalidate_cache("public_trips")
+
+    return {
+        "ok": True,
+        "success": True,
+        "bookingId": booking_id,
+        "booking_id": booking_id,
+        "tripId": trip["id"] if trip else tid,
+        "tripTitle": trip.get("name") if trip else "Weekend Expedition",
+        "travellerName": traveller,
+        "seats": seats,
+        "message": "Seat reserved successfully! Our team will contact you on WhatsApp."
+    }
+
+@app.get("/sdk/theghumighumi-widget.js")
+@api.get("/sdk/theghumighumi-widget.js")
+@app.get("/api/sdk/theghumighumi-widget.js")
+@app.get("/v1/widget.js")
+async def serve_widget_script():
+    static_file = ROOT_DIR / "static" / "theghumighumi-widget.js"
+    if static_file.exists():
+        content = static_file.read_text(encoding="utf-8")
+    else:
+        fe_file = ROOT_DIR.parent / "frontend" / "public" / "sdk" / "theghumighumi-widget.js"
+        if fe_file.exists():
+            content = fe_file.read_text(encoding="utf-8")
+        else:
+            content = "console.error('Ghumi Ghumi widget script not found');"
+    return Response(
+        content=content,
+        media_type="application/javascript",
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, max-age=300"
+        }
+    )
 
 @api.post("/admin/trips")
 async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admin"))):
