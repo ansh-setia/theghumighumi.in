@@ -341,7 +341,7 @@ export default function Home() {
                       <div className="space-y-0.5">
                         <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">From</div>
                         <div className="flex items-baseline gap-2">
-                          {pricing.isEarlyBird ? (
+                          {pricing.isEarlyBird && pricing.basePrice > pricing.effectivePrice ? (
                             <>
                               <span className="text-xl sm:text-2xl font-extrabold text-foreground font-mono tracking-tight">
                                 {inr(pricing.effectivePrice)}
@@ -355,7 +355,7 @@ export default function Home() {
                             </>
                           ) : (
                             <span className="text-xl sm:text-2xl font-extrabold text-foreground font-mono tracking-tight">
-                              {inr(pricing.basePrice)}
+                              {inr(pricing.effectivePrice)}
                             </span>
                           )}
                           <span className="text-xs text-muted-foreground">/ person</span>

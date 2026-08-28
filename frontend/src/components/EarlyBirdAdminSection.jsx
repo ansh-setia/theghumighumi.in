@@ -19,7 +19,7 @@ export default function EarlyBirdAdminSection({ form, patch }) {
   const errors = [];
   if (enabled) {
     if (ebPrice !== "" && parseFloat(ebPrice) > basePrice) {
-      errors.push("Single sharing Early Bird Price cannot be higher than Base Price");
+      errors.push("Base Early Bird Price cannot be higher than Base Price");
     }
     if (ebPrice !== "" && parseFloat(ebPrice) < 0) {
       errors.push("Price cannot be negative");
@@ -29,7 +29,7 @@ export default function EarlyBirdAdminSection({ form, patch }) {
     }
   }
 
-  // Live preview calculations for Single Sharing
+  // Live preview calculations for Base Price
   const previewBase = basePrice;
   const previewEb = ebPrice !== "" ? parseFloat(ebPrice) : basePrice;
   const isDiscounted = enabled && previewEb < previewBase;
@@ -114,41 +114,24 @@ export default function EarlyBirdAdminSection({ form, patch }) {
               </span>
 
               <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-4 gap-3">
-                {/* SINGLE SHARING */}
+                {/* QUAD SHARING */}
                 <div className="p-3 rounded-lg border border-border bg-background space-y-2">
-                  <div className="text-xs font-bold text-foreground">Single Sharing</div>
-                  <div className="text-[11px] text-muted-foreground">Base: {inr(basePrice)}</div>
+                  <div className="text-xs font-bold text-foreground">Quad Sharing</div>
+                  <div className="text-[11px] text-muted-foreground">Base: {inr(form.sharing?.quad || 0)}</div>
                   <div>
                     <Label className="text-[10px] text-muted-foreground">Early Bird Price</Label>
                     <Input
                       type="number"
-                      placeholder="₹7999"
-                      value={ebPrice}
-                      onChange={(e) => patch("early_bird_price", e.target.value ? parseFloat(e.target.value) : null)}
-                      className="mt-0.5 text-xs bg-card"
-                      data-testid="eb-price-single"
-                    />
-                  </div>
-                </div>
-
-                {/* DOUBLE SHARING */}
-                <div className="p-3 rounded-lg border border-border bg-background space-y-2">
-                  <div className="text-xs font-bold text-foreground">Double Sharing</div>
-                  <div className="text-[11px] text-muted-foreground">Base: {inr(form.sharing?.double || 0)}</div>
-                  <div>
-                    <Label className="text-[10px] text-muted-foreground">Early Bird Price</Label>
-                    <Input
-                      type="number"
-                      placeholder="₹6999"
-                      value={ebSharing.double ?? ""}
+                      placeholder="₹4999"
+                      value={ebSharing.quad ?? ""}
                       onChange={(e) =>
                         patch("early_bird_sharing", {
                           ...ebSharing,
-                          double: e.target.value ? parseFloat(e.target.value) : null,
+                          quad: e.target.value ? parseFloat(e.target.value) : null,
                         })
                       }
                       className="mt-0.5 text-xs bg-card"
-                      data-testid="eb-price-double"
+                      data-testid="eb-price-quad"
                     />
                   </div>
                 </div>
@@ -175,24 +158,41 @@ export default function EarlyBirdAdminSection({ form, patch }) {
                   </div>
                 </div>
 
-                {/* QUAD SHARING */}
+                {/* DOUBLE SHARING */}
                 <div className="p-3 rounded-lg border border-border bg-background space-y-2">
-                  <div className="text-xs font-bold text-foreground">Quad Sharing</div>
-                  <div className="text-[11px] text-muted-foreground">Base: {inr(form.sharing?.quad || 0)}</div>
+                  <div className="text-xs font-bold text-foreground">Double Sharing</div>
+                  <div className="text-[11px] text-muted-foreground">Base: {inr(form.sharing?.double || 0)}</div>
+                  <div>
+                    <Label className="text-[10px] text-muted-foreground">Early Bird Price</Label>
+                    <Input
+                      type="number"
+                      placeholder="₹6999"
+                      value={ebSharing.double ?? ""}
+                      onChange={(e) =>
+                        patch("early_bird_sharing", {
+                          ...ebSharing,
+                          double: e.target.value ? parseFloat(e.target.value) : null,
+                        })
+                      }
+                      className="mt-0.5 text-xs bg-card"
+                      data-testid="eb-price-double"
+                    />
+                  </div>
+                </div>
+
+                {/* BASE / DEFAULT PRICE */}
+                <div className="p-3 rounded-lg border border-border bg-background space-y-2">
+                  <div className="text-xs font-bold text-foreground">Base Trip Price</div>
+                  <div className="text-[11px] text-muted-foreground">Base: {inr(basePrice)}</div>
                   <div>
                     <Label className="text-[10px] text-muted-foreground">Early Bird Price</Label>
                     <Input
                       type="number"
                       placeholder="₹4999"
-                      value={ebSharing.quad ?? ""}
-                      onChange={(e) =>
-                        patch("early_bird_sharing", {
-                          ...ebSharing,
-                          quad: e.target.value ? parseFloat(e.target.value) : null,
-                        })
-                      }
+                      value={ebPrice}
+                      onChange={(e) => patch("early_bird_price", e.target.value ? parseFloat(e.target.value) : null)}
                       className="mt-0.5 text-xs bg-card"
-                      data-testid="eb-price-quad"
+                      data-testid="eb-price-base"
                     />
                   </div>
                 </div>

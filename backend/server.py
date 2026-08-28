@@ -651,7 +651,7 @@ class LocationUpdate(BaseModel):
 
 class CheckoutStart(BaseModel):
     trip_id: str
-    sharing_type: Literal["single", "double", "triple", "quad"] = "single"
+    sharing_type: Literal["quad", "triple", "double", "single"] = "quad"
     origin_url: str
     referral_code: Optional[str] = None
 
@@ -2780,23 +2780,35 @@ def is_early_bird_active(trip: dict) -> bool:
 
     return True
 
-def get_effective_price(trip: dict, sharing_type: str = "single") -> float:
-    base_price = float(trip.get("price", 0))
+def get_effective_price(trip: dict, sharing_type: str = "quad") -> float:
+    # Gather all non-zero base prices to ensure base_price is never 0
+    all_prices = []
+    if trip.get("price") and float(trip.get("price")) > 0:
+        all_prices.append(float(trip.get("price")))
+    
     sh = trip.get("sharing") or {}
-    if sharing_type in sh and sh[sharing_type] is not None:
+    for k in ["quad", "triple", "double"]:
+        if k in sh and sh[k] is not None and float(sh[k]) > 0:
+            all_prices.append(float(sh[k]))
+            
+    default_base = min(all_prices) if all_prices else float(trip.get("price", 0) or 0)
+    
+    base_price = default_base
+    if sharing_type in sh and sh[sharing_type] is not None and float(sh[sharing_type]) > 0:
         base_price = float(sh[sharing_type])
+    elif trip.get("price") and float(trip.get("price")) > 0:
+        base_price = float(trip.get("price"))
 
     if is_early_bird_active(trip):
         eb_price = trip.get("early_bird_price")
         eb_sh = trip.get("early_bird_sharing") or {}
-        if sharing_type == "single" and eb_price is not None:
-            return float(eb_price)
-        elif sharing_type in eb_sh and eb_sh[sharing_type] is not None:
+        if sharing_type in eb_sh and eb_sh[sharing_type] is not None and float(eb_sh[sharing_type]) > 0:
             return float(eb_sh[sharing_type])
-        elif eb_price is not None and sharing_type == "single":
+        elif eb_price is not None and float(eb_price) > 0:
             return float(eb_price)
 
     return base_price
+
 
 @api.post("/payments/checkout")
 async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles("student"))):

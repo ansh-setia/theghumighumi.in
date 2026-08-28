@@ -18,48 +18,98 @@ export function isEarlyBirdActive(trip) {
     if (now > end) return false;
   }
 
-  // Active if price or any sharing price is set
+  // Active if early bird price or any sharing early bird price is set
   const ebPrice = trip.early_bird_price;
   const ebSharing = trip.early_bird_sharing || {};
-  const hasPrice = (ebPrice && ebPrice > 0) || Object.values(ebSharing).some((v) => v && v > 0);
+  const hasPrice =
+    (ebPrice !== null && ebPrice !== undefined && Number(ebPrice) > 0) ||
+    Object.values(ebSharing).some((v) => v !== null && v !== undefined && Number(v) > 0);
 
   return Boolean(hasPrice);
 }
 
-export function getPricingDetails(trip, sharingType = "single") {
+/**
+ * Returns all valid non-zero base prices configured for this trip
+ */
+export function getTripAllValidPrices(trip) {
+  if (!trip) return [];
+  const prices = [];
+  if (trip.price !== null && trip.price !== undefined && Number(trip.price) > 0) {
+    prices.push(Number(trip.price));
+  }
+  if (trip.sharing) {
+    ["quad", "triple", "double"].forEach((k) => {
+      const val = trip.sharing[k];
+      if (val !== null && val !== undefined && Number(val) > 0) {
+        prices.push(Number(val));
+      }
+    });
+  }
+  return prices;
+}
+
+/**
+ * Gets pricing details for a specific sharing option ('quad', 'triple', 'double').
+ * If admin provided a specific base price for that sharing option or trip.price > 0, it uses that.
+ * Otherwise, it uses the lowest available non-zero price so price is never 0.
+ */
+export function getPricingDetails(trip, sharingType = "quad") {
   if (!trip) {
     return {
       basePrice: 0,
       effectivePrice: 0,
+      earlyBirdPrice: null,
       isEarlyBird: false,
       discountAmount: 0,
       discountPercent: 0,
+      offerEnd: null,
     };
   }
 
-  let basePrice = trip.price || 0;
-  if (sharingType !== "single" && trip.sharing && trip.sharing[sharingType]) {
-    basePrice = trip.sharing[sharingType];
+  const allValidPrices = getTripAllValidPrices(trip);
+  const lowestBasePrice =
+    allValidPrices.length > 0
+      ? Math.min(...allValidPrices)
+      : Number(trip.price) > 0
+      ? Number(trip.price)
+      : 0;
+
+  let basePrice = 0;
+  if (trip.sharing && trip.sharing[sharingType] !== null && trip.sharing[sharingType] !== undefined && Number(trip.sharing[sharingType]) > 0) {
+    basePrice = Number(trip.sharing[sharingType]);
+  } else if (trip.price !== null && trip.price !== undefined && Number(trip.price) > 0) {
+    basePrice = Number(trip.price);
+  } else {
+    basePrice = lowestBasePrice;
   }
 
   const active = isEarlyBirdActive(trip);
 
   let earlyBirdPrice = null;
-  if (sharingType === "single" && trip.early_bird_price) {
-    earlyBirdPrice = trip.early_bird_price;
-  } else if (sharingType !== "single" && trip.early_bird_sharing && trip.early_bird_sharing[sharingType]) {
-    earlyBirdPrice = trip.early_bird_sharing[sharingType];
-  } else if (trip.early_bird_price && sharingType === "single") {
-    earlyBirdPrice = trip.early_bird_price;
+  if (
+    trip.early_bird_sharing &&
+    trip.early_bird_sharing[sharingType] !== null &&
+    trip.early_bird_sharing[sharingType] !== undefined &&
+    Number(trip.early_bird_sharing[sharingType]) > 0
+  ) {
+    earlyBirdPrice = Number(trip.early_bird_sharing[sharingType]);
+  } else if (trip.early_bird_price !== null && trip.early_bird_price !== undefined && Number(trip.early_bird_price) > 0) {
+    earlyBirdPrice = Number(trip.early_bird_price);
   }
 
-  const isEarlyBird = active && earlyBirdPrice !== null && earlyBirdPrice < basePrice;
-  const effectivePrice = isEarlyBird ? earlyBirdPrice : basePrice;
+  const isEarlyBird =
+    active &&
+    earlyBirdPrice !== null &&
+    earlyBirdPrice > 0 &&
+    basePrice > 0 &&
+    earlyBirdPrice < basePrice;
+
+  const effectivePrice = isEarlyBird ? earlyBirdPrice : (basePrice > 0 ? basePrice : lowestBasePrice);
   const discountAmount = isEarlyBird ? Math.max(0, basePrice - earlyBirdPrice) : 0;
   const discountPercent = isEarlyBird && basePrice > 0 ? Math.round((discountAmount / basePrice) * 100) : 0;
 
   return {
-    basePrice,
+    basePrice: basePrice > 0 ? basePrice : effectivePrice,
     effectivePrice,
     earlyBirdPrice,
     isEarlyBird,
@@ -69,13 +119,18 @@ export function getPricingDetails(trip, sharingType = "single") {
   };
 }
 
+/**
+ * Returns the cheapest available sharing pricing tier for a trip.
+ * Completely excludes "single" sharing.
+ */
 export function getCheapestPricingDetails(trip) {
   if (!trip) {
     return {
-      sharingType: "single",
-      label: "Single (per head)",
+      sharingType: "quad",
+      label: "Quad sharing",
       basePrice: 0,
       effectivePrice: 0,
+      earlyBirdPrice: null,
       isEarlyBird: false,
       discountAmount: 0,
       discountPercent: 0,
@@ -84,21 +139,22 @@ export function getCheapestPricingDetails(trip) {
   }
 
   const sharingKeys = [
-    { key: "single", label: "Single (per head)" },
-    { key: "double", label: "Double sharing" },
-    { key: "triple", label: "Triple sharing" },
     { key: "quad", label: "Quad sharing" },
+    { key: "triple", label: "Triple sharing" },
+    { key: "double", label: "Double sharing" },
   ];
 
+  // Options that have a valid base price or early bird price
   const validOptions = sharingKeys.filter((k) => {
-    if (k.key === "single") return true;
-    const hasBaseSharing = trip.sharing && trip.sharing[k.key] && trip.sharing[k.key] > 0;
-    const hasEbSharing = trip.early_bird_sharing && trip.early_bird_sharing[k.key] && trip.early_bird_sharing[k.key] > 0;
-    return hasBaseSharing || hasEbSharing;
+    const hasBase = trip.sharing && trip.sharing[k.key] !== null && trip.sharing[k.key] !== undefined && Number(trip.sharing[k.key]) > 0;
+    const hasEb = trip.early_bird_sharing && trip.early_bird_sharing[k.key] !== null && trip.early_bird_sharing[k.key] !== undefined && Number(trip.early_bird_sharing[k.key]) > 0;
+    return Boolean(hasBase || hasEb);
   });
 
+  const optionsToCheck = validOptions.length > 0 ? validOptions : sharingKeys;
+
   let cheapest = null;
-  for (const opt of validOptions) {
+  for (const opt of optionsToCheck) {
     const details = getPricingDetails(trip, opt.key);
     if (details.effectivePrice > 0) {
       if (!cheapest || details.effectivePrice < cheapest.effectivePrice) {
@@ -112,11 +168,11 @@ export function getCheapestPricingDetails(trip) {
   }
 
   if (!cheapest) {
-    const singleDetails = getPricingDetails(trip, "single");
+    const fallbackDetails = getPricingDetails(trip, "quad");
     cheapest = {
-      sharingType: "single",
-      label: "Single (per head)",
-      ...singleDetails,
+      sharingType: "quad",
+      label: "Quad sharing",
+      ...fallbackDetails,
     };
   }
 
@@ -138,4 +194,3 @@ export function getCountdownTime(offerEndStr) {
 
   return { days, hours, mins, secs, diff };
 }
-

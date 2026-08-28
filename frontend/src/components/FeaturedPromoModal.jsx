@@ -166,7 +166,7 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
                 <div className="space-y-1">
                   <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">From</div>
                   <div className="flex items-baseline gap-2 flex-wrap">
-                    {pricing.isEarlyBird ? (
+                    {pricing.isEarlyBird && pricing.basePrice > pricing.effectivePrice ? (
                       <>
                         <span className="text-2xl sm:text-3xl font-extrabold text-foreground font-mono tracking-tight">
                           {inr(pricing.effectivePrice)}
@@ -180,7 +180,7 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
                       </>
                     ) : (
                       <span className="text-2xl sm:text-3xl font-extrabold text-foreground font-mono tracking-tight">
-                        {inr(pricing.basePrice)}
+                        {inr(pricing.effectivePrice)}
                       </span>
                     )}
                   </div>

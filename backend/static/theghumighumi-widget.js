@@ -82,20 +82,22 @@
         const remainingSeats = t.remainingSeats !== undefined ? t.remainingSeats : Math.max(1, (t.max_students || 30) - (t.enrolled_count || 0));
         const summary = t.summary || t.description || t.travel_details || "Curated student expedition with verified trek leaders, scenic campsites, and all-inclusive transport from ISBT 43.";
         
-        let price = Number(t.price || 4999);
-        if (t.early_bird_enabled && t.early_bird_price) {
-          price = Math.min(price, Number(t.early_bird_price));
+        const validPrices = [];
+        if (t.price && Number(t.price) > 0) validPrices.push(Number(t.price));
+        if (t.early_bird_enabled && t.early_bird_price && Number(t.early_bird_price) > 0) {
+          validPrices.push(Number(t.early_bird_price));
         }
         if (t.sharing) {
           Object.values(t.sharing).forEach(v => {
-            if (v && Number(v) > 0) price = Math.min(price, Number(v));
+            if (v && Number(v) > 0) validPrices.push(Number(v));
           });
         }
         if (t.early_bird_enabled && t.early_bird_sharing) {
           Object.values(t.early_bird_sharing).forEach(v => {
-            if (v && Number(v) > 0) price = Math.min(price, Number(v));
+            if (v && Number(v) > 0) validPrices.push(Number(v));
           });
         }
+        const price = validPrices.length > 0 ? Math.min(...validPrices) : 4999;
 
         const id = t.id || t._id || t.slug;
         return { id, title, destination, duration, remainingSeats, summary, price };

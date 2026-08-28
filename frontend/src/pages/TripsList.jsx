@@ -218,7 +218,7 @@ export default function TripsList() {
                     <div className="mb-6 space-y-1">
                       {(() => {
                         const pricing = getCheapestPricingDetails(t);
-                        return pricing.isEarlyBird ? (
+                        return pricing.isEarlyBird && pricing.basePrice > pricing.effectivePrice ? (
                           <div className="flex flex-col">
                             <div className="flex items-center gap-2">
                               <span className="text-xs text-muted-foreground font-semibold">From</span>

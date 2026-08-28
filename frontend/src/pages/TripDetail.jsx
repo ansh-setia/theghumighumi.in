@@ -36,20 +36,19 @@ const FEATURED_IMAGES = [
 const sharingOptions = (trip) => {
   if (!trip) return [];
   const keys = [
-    { key: "single", label: "Single (per head)" },
-    { key: "double", label: "Double sharing" },
-    { key: "triple", label: "Triple sharing" },
     { key: "quad", label: "Quad sharing" },
+    { key: "triple", label: "Triple sharing" },
+    { key: "double", label: "Double sharing" },
   ];
 
-  return keys
-    .filter((k) => {
-      if (k.key === "single") return true;
-      const hasBase = trip.sharing && trip.sharing[k.key] && trip.sharing[k.key] > 0;
-      const hasEb = trip.early_bird_sharing && trip.early_bird_sharing[k.key] && trip.early_bird_sharing[k.key] > 0;
-      return Boolean(hasBase || hasEb);
-    })
-    .map((k) => {
+  const filtered = keys.filter((k) => {
+    const hasBase = trip.sharing && trip.sharing[k.key] !== null && trip.sharing[k.key] !== undefined && Number(trip.sharing[k.key]) > 0;
+    const hasEb = trip.early_bird_sharing && trip.early_bird_sharing[k.key] !== null && trip.early_bird_sharing[k.key] !== undefined && Number(trip.early_bird_sharing[k.key]) > 0;
+    return Boolean(hasBase || hasEb);
+  });
+
+  if (filtered.length > 0) {
+    return filtered.map((k) => {
       const details = getPricingDetails(trip, k.key);
       return {
         key: k.key,
@@ -61,7 +60,22 @@ const sharingOptions = (trip) => {
         discountPercent: details.discountPercent,
       };
     });
+  }
+
+  const defaultDetails = getCheapestPricingDetails(trip);
+  return [
+    {
+      key: defaultDetails.sharingType || "quad",
+      label: defaultDetails.label || "Quad sharing",
+      amount: defaultDetails.effectivePrice,
+      basePrice: defaultDetails.basePrice,
+      isEarlyBird: defaultDetails.isEarlyBird,
+      discountAmount: defaultDetails.discountAmount,
+      discountPercent: defaultDetails.discountPercent,
+    },
+  ];
 };
+
 
 
 function formatTime12h(timeStr) {
@@ -421,10 +435,10 @@ function BoutiqueReservationPanel({
           <div className="flex items-baseline gap-3 flex-wrap">
             {/* HERO PRICE 48-56px */}
             <span className="font-display text-4xl sm:text-5xl font-extrabold text-foreground font-mono tracking-tight transition-all duration-300">
-              {inr(chosen?.amount)}
+              {inr(chosen?.amount || chosen?.effectivePrice)}
             </span>
 
-            {chosen?.isEarlyBird && (
+            {chosen?.isEarlyBird && chosen?.basePrice > (chosen?.amount || chosen?.effectivePrice) && (
               <div className="flex items-center gap-2">
                 <span className="text-sm sm:text-base text-muted-foreground line-through font-mono">
                   {inr(chosen.basePrice)}
@@ -486,7 +500,7 @@ function BoutiqueReservationPanel({
                 </div>
 
                 <div className="flex items-baseline gap-1.5 font-mono text-xs sm:text-sm font-bold">
-                  {o.isEarlyBird && (
+                  {o.isEarlyBird && o.basePrice > o.amount && (
                     <span className={`text-[11px] line-through font-normal ${isSelected ? "text-white/70" : "text-muted-foreground"}`}>
                       {inr(o.basePrice)}
                     </span>
@@ -674,7 +688,7 @@ export default function TripDetail() {
   const nav = useNavigate();
   const { user } = useAuth();
   const [trip, setTrip] = useState(null);
-  const [sharing, setSharing] = useState("single");
+  const [sharing, setSharing] = useState("quad");
   const [paying, setPaying] = useState(false);
   const [enrolledSuccess, setEnrolledSuccess] = useState(false);
   const [heroImgIdx, setHeroImgIdx] = useState(0);
