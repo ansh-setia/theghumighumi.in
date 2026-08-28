@@ -5,8 +5,9 @@ import {
   ShieldCheck, Radio, Layers, Check, Star, ChevronRight
 } from "lucide-react";
 import { api, inr, prefetchTripDetail } from "@/lib/api";
-import { getPricingDetails } from "@/lib/earlyBird";
+import { getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
 import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
@@ -254,7 +255,7 @@ export default function Home() {
                   </Button>
                 </Link>
                 <div className="text-xs text-white/80 font-medium">
-                  Starting from <span className="font-mono text-lg font-bold text-[#C8A977]">{inr(promoData.trip.price)}</span>
+                  Starting from <span className="font-mono text-lg font-bold text-[#C8A977]">{inr(getCheapestPricingDetails(promoData.trip).effectivePrice)}</span>
                 </div>
               </div>
             </div>
@@ -287,7 +288,8 @@ export default function Home() {
             { id: "demo-1", name: "The High Altitudes of Spiti", destination: "Spiti Valley", images: [STORY_1], description: "A 12-day meditation on space and spirit in the middle land.", price: 18500 },
             { id: "demo-2", name: "Backwaters & Biodiversity", destination: "Kerala", images: [STORY_2], description: "Exploring the delicate ecosystem of Kerala's lush coast.", price: 14500 },
           ]).map((t, i) => {
-            const pricing = getPricingDetails(t, "single");
+            const pricing = getCheapestPricingDetails(t);
+
             return (
               <Link
                 key={t.id}

@@ -43,8 +43,13 @@ const sharingOptions = (trip) => {
   ];
 
   return keys
-    .filter(k => k.key === "single" || (trip.sharing && trip.sharing[k.key]))
-    .map(k => {
+    .filter((k) => {
+      if (k.key === "single") return true;
+      const hasBase = trip.sharing && trip.sharing[k.key] && trip.sharing[k.key] > 0;
+      const hasEb = trip.early_bird_sharing && trip.early_bird_sharing[k.key] && trip.early_bird_sharing[k.key] > 0;
+      return Boolean(hasBase || hasEb);
+    })
+    .map((k) => {
       const details = getPricingDetails(trip, k.key);
       return {
         key: k.key,
@@ -57,6 +62,7 @@ const sharingOptions = (trip) => {
       };
     });
 };
+
 
 function formatTime12h(timeStr) {
   if (!timeStr) return "";
@@ -730,6 +736,13 @@ export default function TripDetail() {
     fetchTripDetail(id).then(t => {
       setTrip(t);
       if (t) {
+        // Auto-select cheapest pricing option as default
+        const calculatedOpts = sharingOptions(t);
+        const cheapestOpt = calculatedOpts.reduce((min, o) => (!min || o.amount < min.amount ? o : min), null);
+        if (cheapestOpt) {
+          setSharing(cheapestOpt.key);
+        }
+
         document.title = `${t.name} — Ghumi Ghumi Student Expeditions`;
         
         // Dynamic Canonical Link & Open Graph Meta Tags
@@ -771,7 +784,9 @@ export default function TripDetail() {
   const gallery = trip.images && trip.images.length ? trip.images : GALLERY_FALLBACK;
   const opts = sharingOptions(trip);
   const days = Math.max(1, Math.ceil((new Date(trip.end_date) - new Date(trip.start_date)) / 86400000));
-  const chosen = opts.find(o => o.key === sharing);
+  const cheapestOption = opts.reduce((min, o) => (!min || o.amount < min.amount ? o : min), null);
+  const chosen = opts.find(o => o.key === sharing) || cheapestOption || opts[0];
+
 
   const mapMarkers = [];
   const polyline = [];

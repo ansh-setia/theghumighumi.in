@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { inr } from "@/lib/api";
-import { getPricingDetails } from "@/lib/earlyBird";
+import { getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
 import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
 import { Button } from "@/components/ui/button";
 import { X, ArrowRight, MapPin } from "lucide-react";
@@ -73,7 +73,8 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
 
   if (!isActive || !trip) return null;
 
-  const pricing = getPricingDetails(trip, "single");
+  const pricing = getCheapestPricingDetails(trip);
+
   const img = trip.images?.[0] || "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg";
 
   return (

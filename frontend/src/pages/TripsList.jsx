@@ -4,7 +4,7 @@ import { MapPin, ArrowRight, Clock, Users, Compass, ChevronDown, Check } from "l
 import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 
-import { isEarlyBirdActive, getPricingDetails } from "@/lib/earlyBird";
+import { isEarlyBirdActive, getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
 
 export default function TripsList() {
   const [trips, setTrips] = useState([]);
@@ -13,7 +13,7 @@ export default function TripsList() {
   const [isOpen, setIsOpen] = useState(false);
 
   const sortLabels = {
-    default: "Default Sorting",
+    default: "Latest Expeditions",
     "price-asc": "Price: Low to High",
     "price-desc": "Price: High to Low",
     "duration-asc": "Duration: Shortest First",
@@ -65,10 +65,10 @@ export default function TripsList() {
 
   const sorted = [...filtered].sort((a, b) => {
     if (sortBy === "price-asc") {
-      return a.price - b.price;
+      return getCheapestPricingDetails(a).effectivePrice - getCheapestPricingDetails(b).effectivePrice;
     }
     if (sortBy === "price-desc") {
-      return b.price - a.price;
+      return getCheapestPricingDetails(b).effectivePrice - getCheapestPricingDetails(a).effectivePrice;
     }
     if (sortBy === "duration-asc") {
       return getDurationDays(a) - getDurationDays(b);
@@ -76,8 +76,12 @@ export default function TripsList() {
     if (sortBy === "duration-desc") {
       return getDurationDays(b) - getDurationDays(a);
     }
-    return 0; // Default unsorted
+    // Default: latest trip first on the top
+    const da = new Date(a.start_date || a.created_at || 0).getTime();
+    const db = new Date(b.start_date || b.created_at || 0).getTime();
+    return db - da;
   });
+
 
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-16">
@@ -212,26 +216,30 @@ export default function TripsList() {
 
                     {/* Price and Dates */}
                     <div className="mb-6 space-y-1">
-                      {isEarlyBirdActive(t) ? (
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-muted-foreground font-semibold">From</span>
-                            <span className="text-xs text-muted-foreground line-through font-mono">{inr(t.price)}</span>
-                            <span className="text-[10px] font-bold text-white bg-[hsl(150_25%_18%)] px-2 py-0.5 rounded-full uppercase tracking-wider">Early Bird</span>
+                      {(() => {
+                        const pricing = getCheapestPricingDetails(t);
+                        return pricing.isEarlyBird ? (
+                          <div className="flex flex-col">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground font-semibold">From</span>
+                              <span className="text-xs text-muted-foreground line-through font-mono">{inr(pricing.basePrice)}</span>
+                              <span className="text-[10px] font-bold text-white bg-[hsl(150_25%_18%)] px-2 py-0.5 rounded-full uppercase tracking-wider">Early Bird</span>
+                            </div>
+                            <div className="text-xl font-extrabold text-foreground font-mono">
+                              {inr(pricing.effectivePrice)}
+                            </div>
                           </div>
-                          <div className="text-xl font-extrabold text-foreground font-mono">
-                            {inr(getPricingDetails(t).effectivePrice)}
+                        ) : (
+                          <div className="text-lg font-bold text-foreground">
+                            From {inr(pricing.effectivePrice)}
                           </div>
-                        </div>
-                      ) : (
-                        <div className="text-lg font-bold text-foreground">
-                          From {inr(t.price)}
-                        </div>
-                      )}
+                        );
+                      })()}
                       <div className="text-xs text-muted-foreground">
                         {start.toLocaleDateString("en-IN", { month: "short", day: "numeric" })} - {end.toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
                       </div>
                     </div>
+
 
                     {/* CTA Details Button */}
                     <span className="font-semibold text-xs uppercase tracking-wider text-primary underline hover:opacity-80 transition-opacity mt-auto inline-flex items-center gap-1.5">

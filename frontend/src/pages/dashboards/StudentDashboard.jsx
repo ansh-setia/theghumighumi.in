@@ -15,7 +15,8 @@ import { Calendar, MapPin, Camera, Route, Bell, User, Sparkles, Star, CheckCircl
 import { FeedbackModal } from "@/components/FeedbackModal";
 
 function StudentTripCard({ trip, onOpenFeedback, submittedFeedback }) {
-  const isCompleted = trip.status === "completed";
+  const isPastDate = trip.end_date && new Date(trip.end_date) < new Date();
+  const isCompleted = trip.status === "completed" || isPastDate;
   const hasSubmitted = Boolean(submittedFeedback);
 
   return (
@@ -29,7 +30,9 @@ function StudentTripCard({ trip, onOpenFeedback, submittedFeedback }) {
             <div className="label-caps text-white/80 text-[10px] sm:text-xs">{trip.destination}</div>
             <h3 className="font-display text-xl sm:text-2xl font-semibold leading-tight">{trip.name}</h3>
           </div>
-          <Badge className={`self-start xs:self-auto text-xs px-2.5 py-0.5 ${isCompleted ? "bg-amber-700 text-white" : "bg-[hsl(150_25%_18%)] text-white"}`}>{trip.status}</Badge>
+          <Badge className={`self-start xs:self-auto text-xs px-2.5 py-0.5 ${isCompleted ? "bg-emerald-700 text-white" : "bg-[hsl(150_25%_18%)] text-white"}`}>
+            {isCompleted ? "Completed" : trip.status}
+          </Badge>
         </div>
       </div>
       <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-foreground/90 bg-card">
@@ -40,25 +43,31 @@ function StudentTripCard({ trip, onOpenFeedback, submittedFeedback }) {
         </div>
 
         <div className="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
-          <Link to={`/trips/${trip.id}`}>
-            <Button variant="outline" size="sm" className="rounded-full text-xs h-9 cursor-pointer">
-              {isCompleted ? "View Memories →" : "View Trip Details"}
-            </Button>
-          </Link>
-          {isCompleted && (
-            hasSubmitted ? (
-              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 px-3 py-1 text-xs gap-1 font-medium">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Review Submitted ✓
-              </Badge>
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => onOpenFeedback(trip)}
-                className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white text-xs h-9 px-4 font-semibold gap-1.5 cursor-pointer shadow-xs"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#C8A977]" /> Tell us about your experience →
+          {!isCompleted ? (
+            <Link to={`/trips/${trip.slug || trip.id}`}>
+              <Button variant="outline" size="sm" className="rounded-full text-xs h-9 cursor-pointer">
+                View Trip Details
               </Button>
-            )
+            </Link>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 px-3 py-1 text-xs gap-1 font-semibold">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Completed
+              </Badge>
+              {hasSubmitted ? (
+                <Badge className="bg-muted text-muted-foreground border border-border px-3 py-1 text-xs gap-1 font-medium">
+                  Review Submitted ✓
+                </Badge>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => onOpenFeedback(trip)}
+                  className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white text-xs h-9 px-4 font-semibold gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#C8A977]" /> Tell us about your experience →
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -93,16 +102,26 @@ export default function StudentDashboard() {
         api.get("/me/pending-feedback").catch(() => ({ data: [] }))
       ]);
 
-      const tripsData = Array.isArray(tRes.data) ? tRes.data : [];
+      const rawTripsData = Array.isArray(tRes.data) ? tRes.data : [];
       const profileData = pRes.data || { full_name: user?.full_name || "" };
       const pendingData = Array.isArray(pfRes.data) ? pfRes.data : [];
 
-      setTrips(tripsData);
+      // Sort trips latest first and sync completed state for past trips
+      const sortedTrips = rawTripsData.map(t => {
+        const isPast = t.end_date && new Date(t.end_date) < new Date();
+        return isPast ? { ...t, status: "completed" } : t;
+      }).sort((a, b) => {
+        const da = new Date(a.start_date || a.created_at || 0).getTime();
+        const db = new Date(b.start_date || b.created_at || 0).getTime();
+        return db - da; // Latest trip first on top
+      });
+
+      setTrips(sortedTrips);
       setProfile(profileData);
       setPendingFeedbacks(pendingData);
 
       // Fetch user's submitted feedbacks for completed trips
-      const completedTrips = tripsData.filter(t => t.status === "completed");
+      const completedTrips = sortedTrips.filter(t => t.status === "completed");
       const fbMap = {};
       await Promise.all(completedTrips.map(async (ct) => {
         try {
@@ -112,12 +131,15 @@ export default function StudentDashboard() {
       }));
       setUserFeedbacks(fbMap);
 
-      if (tripsData[0]) {
-        setPhotoTripId(tripsData[0].id);
+      // Prioritize active/upcoming trip for itinerary and announcements; fallback to latest trip
+      const activeTrip = sortedTrips.find(t => t.status !== "completed") || sortedTrips[0];
+
+      if (activeTrip) {
+        setPhotoTripId(activeTrip.id);
         const [af, itn, att] = await Promise.all([
-          api.get(`/announcements/${tripsData[0].id}`).catch(()=>({data:[]})),
-          api.get(`/trips/${tripsData[0].id}/full`).catch(()=>({data:{itinerary:[]}})),
-          api.get(`/attendance/${tripsData[0].id}`).catch(()=>({data:[]})),
+          api.get(`/announcements/${activeTrip.id}`).catch(()=>({data:[]})),
+          api.get(`/trips/${activeTrip.id}/full`).catch(()=>({data:{itinerary:[]}})),
+          api.get(`/attendance/${activeTrip.id}`).catch(()=>({data:[]})),
         ]);
         setAnn(af.data || []);
         setItinerary(itn.data?.itinerary || []);
@@ -133,6 +155,7 @@ export default function StudentDashboard() {
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
+
 
   const saveProfile = async (e) => {
     e.preventDefault();

@@ -1087,7 +1087,7 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
         "images": {"$slice": 1}
     }
     
-    trips_fut = db.trips.find(q, proj).sort("start_date", 1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
+    trips_fut = db.trips.find(q, proj).sort("start_date", -1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
     counts_fut = db.students.aggregate([
         {"$unwind": "$trip_ids"},
         {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
@@ -1175,9 +1175,24 @@ def format_trip_for_widget(t: dict, enrolled_count: int = 0) -> dict:
     elif t.get("estimated_duration"):
         duration_str = t["estimated_duration"]
 
+    # Calculate cheapest price across all sharing options and early bird
     price = float(t.get("price", 0))
+    all_prices = [price] if price > 0 else []
     if t.get("early_bird_enabled") and t.get("early_bird_price"):
-        price = float(t["early_bird_price"])
+        all_prices.append(float(t["early_bird_price"]))
+    
+    sharing = t.get("sharing") or {}
+    for sh_k, sh_p in sharing.items():
+        if sh_p and float(sh_p) > 0:
+            all_prices.append(float(sh_p))
+            
+    eb_sharing = t.get("early_bird_sharing") or {}
+    if t.get("early_bird_enabled"):
+        for eb_k, eb_p in eb_sharing.items():
+            if eb_p and float(eb_p) > 0:
+                all_prices.append(float(eb_p))
+                
+    cheapest_price = min(all_prices) if all_prices else price
 
     summary = t.get("description") or t.get("travel_details") or "Curated student expedition with verified trek leaders, scenic campsites, and all-inclusive transport from ISBT 43."
     clean_summary = re.sub(r'<[^>]+>', '', str(summary)).strip()
@@ -1191,7 +1206,7 @@ def format_trip_for_widget(t: dict, enrolled_count: int = 0) -> dict:
         "duration": duration_str,
         "remainingSeats": remaining,
         "summary": clean_summary,
-        "price": int(price),
+        "price": int(cheapest_price),
         "startDate": t.get("start_date"),
         "endDate": t.get("end_date"),
         "slug": t.get("slug") or generate_slug(t.get("name", "")),
@@ -1215,7 +1230,7 @@ async def get_widget_trips(status: Optional[str] = None, limit: int = 20):
     else:
         q["status"] = {"$in": ["upcoming", "ongoing"]}
     
-    trips_fut = db.trips.find(q).sort("start_date", 1).limit(limit).to_list(limit)
+    trips_fut = db.trips.find(q).sort("start_date", -1).limit(limit).to_list(limit)
     counts_fut = db.students.aggregate([
         {"$unwind": "$trip_ids"},
         {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
@@ -1225,7 +1240,8 @@ async def get_widget_trips(status: Optional[str] = None, limit: int = 20):
     counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
 
     if not raw_trips:
-        raw_trips = await db.trips.find({}).sort("start_date", 1).limit(limit).to_list(limit)
+        raw_trips = await db.trips.find({}).sort("start_date", -1).limit(limit).to_list(limit)
+
 
     formatted = [format_trip_for_widget(t, counts_map.get(t.get("id"), 0)) for t in raw_trips]
     
@@ -2463,6 +2479,8 @@ async def update_student_profile(body: dict, user: dict = Depends(require_roles(
 
 @api.get("/me/trips")
 async def get_my_trips(user: dict = Depends(require_roles("student", "trek_leader"))):
+    await sync_trip_completion_statuses()
+
     if user.get("role") == "trek_leader":
         leader = await db.trek_leaders.find_one({"user_id": user["id"]}, {"_id": 0})
         tl_id = leader.get("id") if leader else None
@@ -2475,7 +2493,7 @@ async def get_my_trips(user: dict = Depends(require_roles("student", "trek_leade
                 {"assigned_leader_ids": {"$in": query_ids}},
                 {"assigned_trek_leader_ids": {"$in": query_ids}}
             ]
-        }, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).to_list(100)
+        }, {"_id": 0, "parent_password_hash": 0}).sort("start_date", -1).to_list(100)
         return trips
 
     student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
@@ -2490,14 +2508,16 @@ async def get_my_trips(user: dict = Depends(require_roles("student", "trek_leade
     if not trip_ids:
         return []
 
-    trips = await db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "parent_password_hash": 0}).to_list(100)
+    trips = await db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "parent_password_hash": 0}).sort("start_date", -1).to_list(100)
     return trips
 
 @api.get("/student/dashboard")
 async def get_student_dashboard(user: dict = Depends(require_roles("student"))):
+    await sync_trip_completion_statuses()
+
     # Execute profile, enrollments, and upcoming trips concurrently
     prof_fut = db.students.find_one({"user_id": user["id"]}, {"_id": 0})
-    trips_fut = db.trips.find({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0}).sort("start_date", 1).to_list(50)
+    trips_fut = db.trips.find({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0}).sort("start_date", -1).to_list(50)
     payments_fut = db.payments.find({"user_id": user["id"]}, {"_id": 0}).to_list(100)
 
     prof, upcoming_trips, payments = await asyncio.gather(prof_fut, trips_fut, payments_fut)
@@ -2505,7 +2525,7 @@ async def get_student_dashboard(user: dict = Depends(require_roles("student"))):
 
     enrolled_trips = []
     if enrolled_trip_ids:
-        enrolled_trips = await db.trips.find({"id": {"$in": enrolled_trip_ids}}, {"_id": 0, "parent_password_hash": 0}).to_list(50)
+        enrolled_trips = await db.trips.find({"id": {"$in": enrolled_trip_ids}}, {"_id": 0, "parent_password_hash": 0}).sort("start_date", -1).to_list(50)
 
     return {
         "profile": prof,
@@ -2513,6 +2533,7 @@ async def get_student_dashboard(user: dict = Depends(require_roles("student"))):
         "upcoming_trips": upcoming_trips,
         "payments": payments,
     }
+
 
 @api.get("/trek-leader/dashboard")
 async def get_trek_leader_dashboard(user: dict = Depends(require_roles("trek_leader"))):

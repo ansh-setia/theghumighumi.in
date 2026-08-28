@@ -69,6 +69,60 @@ export function getPricingDetails(trip, sharingType = "single") {
   };
 }
 
+export function getCheapestPricingDetails(trip) {
+  if (!trip) {
+    return {
+      sharingType: "single",
+      label: "Single (per head)",
+      basePrice: 0,
+      effectivePrice: 0,
+      isEarlyBird: false,
+      discountAmount: 0,
+      discountPercent: 0,
+      offerEnd: null,
+    };
+  }
+
+  const sharingKeys = [
+    { key: "single", label: "Single (per head)" },
+    { key: "double", label: "Double sharing" },
+    { key: "triple", label: "Triple sharing" },
+    { key: "quad", label: "Quad sharing" },
+  ];
+
+  const validOptions = sharingKeys.filter((k) => {
+    if (k.key === "single") return true;
+    const hasBaseSharing = trip.sharing && trip.sharing[k.key] && trip.sharing[k.key] > 0;
+    const hasEbSharing = trip.early_bird_sharing && trip.early_bird_sharing[k.key] && trip.early_bird_sharing[k.key] > 0;
+    return hasBaseSharing || hasEbSharing;
+  });
+
+  let cheapest = null;
+  for (const opt of validOptions) {
+    const details = getPricingDetails(trip, opt.key);
+    if (details.effectivePrice > 0) {
+      if (!cheapest || details.effectivePrice < cheapest.effectivePrice) {
+        cheapest = {
+          sharingType: opt.key,
+          label: opt.label,
+          ...details,
+        };
+      }
+    }
+  }
+
+  if (!cheapest) {
+    const singleDetails = getPricingDetails(trip, "single");
+    cheapest = {
+      sharingType: "single",
+      label: "Single (per head)",
+      ...singleDetails,
+    };
+  }
+
+  return cheapest;
+}
+
 export function getCountdownTime(offerEndStr) {
   if (!offerEndStr) return null;
   const end = new Date(offerEndStr).getTime();
@@ -84,3 +138,4 @@ export function getCountdownTime(offerEndStr) {
 
   return { days, hours, mins, secs, diff };
 }
+
