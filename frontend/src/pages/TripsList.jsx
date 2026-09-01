@@ -8,6 +8,7 @@ import { isEarlyBirdActive, getPricingDetails, getCheapestPricingDetails } from 
 
 export default function TripsList() {
   const [trips, setTrips] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [sortBy, setSortBy] = useState("default");
   const [isOpen, setIsOpen] = useState(false);
@@ -21,7 +22,10 @@ export default function TripsList() {
   };
 
   useEffect(() => {
-    api.get("/trips").then(r => setTrips(r.data));
+    api.get("/trips")
+      .then(r => setTrips(r.data || []))
+      .catch(() => setTrips([]))
+      .finally(() => setLoading(false));
   }, []);
 
   // Dynamic category mapping based on keywords
@@ -153,7 +157,18 @@ export default function TripsList() {
         </div>
 
         {/* Trip Grid */}
-        {sorted.length === 0 ? (
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="bg-card border border-border rounded-3xl p-6 animate-pulse space-y-4">
+                <div className="aspect-[4/3] rounded-2xl bg-muted" />
+                <div className="h-6 w-3/4 bg-muted rounded-md" />
+                <div className="h-4 w-full bg-muted rounded-md" />
+                <div className="h-10 w-full bg-muted rounded-xl" />
+              </div>
+            ))}
+          </div>
+        ) : sorted.length === 0 ? (
           <div className="bg-card border border-border rounded-3xl p-16 text-center text-muted-foreground" data-testid="trips-empty">
             No journeys match your selection.
           </div>
