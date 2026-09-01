@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight, ArrowUpRight, MapPin, Search, Users, Compass, BookOpen,
-  ShieldCheck, Radio, Layers, Check, Star, ChevronRight
+  ShieldCheck, Radio, Layers, Check, CheckCircle2, Star, ChevronRight
 } from "lucide-react";
 import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
@@ -304,33 +304,40 @@ export default function Home() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {featured.map((t, i) => {
-              const pricing = getCheapestPricingDetails(t);
+              {featured.map((t, i) => {
+                const pricing = getCheapestPricingDetails(t);
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const isCompleted = t.status === "completed" || (t.end_date && t.end_date.slice(0, 10) < todayStr);
 
-              return (
-                <Link
-                  key={t.id}
-                  to={`/trips/${t.slug || t.id}`}
-                  onMouseEnter={() => prefetchTripDetail(t.slug || t.id)}
-                  data-testid={`story-card-${i}`}
-                  className="group block card-lift bg-card border border-border/60 rounded-2xl sm:rounded-3xl p-5 hover:border-primary/40 transition-all duration-200 shadow-xs hover:-translate-y-1"
-                >
-                  {/* 16:10 ASPECT RATIO IMAGE BANNER WITH 2 SUBTLE OVERLAYS */}
-                  <div className="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-border/40 relative bg-muted">
-                    <img
-                      src={t.images?.[0] || STORY_1}
-                      alt={t.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+                return (
+                  <Link
+                    key={t.id}
+                    to={`/trips/${t.slug || t.id}`}
+                    onMouseEnter={() => prefetchTripDetail(t.slug || t.id)}
+                    data-testid={`story-card-${i}`}
+                    className="group block card-lift bg-card border border-border/60 rounded-2xl sm:rounded-3xl p-5 hover:border-primary/40 transition-all duration-200 shadow-xs hover:-translate-y-1"
+                  >
+                    {/* 16:10 ASPECT RATIO IMAGE BANNER WITH 2 SUBTLE OVERLAYS */}
+                    <div className="aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden border border-border/40 relative bg-muted">
+                      <img
+                        src={t.images?.[0] || STORY_1}
+                        alt={t.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
 
-                    {/* OVERLAY 1: TOP LEFT - EARLY BIRD */}
-                    {pricing.isEarlyBird && (
-                      <div className="absolute top-3.5 left-3.5 z-10 text-[10px] font-medium tracking-wider uppercase text-white/90 bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/15">
-                        Early Bird
-                      </div>
-                    )}
+                      {/* OVERLAY 1: COMPLETED / EARLY BIRD */}
+                      {isCompleted ? (
+                        <div className="absolute top-3.5 right-3.5 z-10 text-[10px] font-bold tracking-wider uppercase text-white bg-emerald-950/90 backdrop-blur-xs px-2.5 py-1 rounded-full border border-emerald-500/30 flex items-center gap-1 shadow-md">
+                          <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                          <span>Completed</span>
+                        </div>
+                      ) : pricing.isEarlyBird && (
+                        <div className="absolute top-3.5 left-3.5 z-10 text-[10px] font-medium tracking-wider uppercase text-white/90 bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/15">
+                          Early Bird
+                        </div>
+                      )}
 
                     {/* OVERLAY 2: BOTTOM LEFT - DESTINATION */}
                     {t.destination && (

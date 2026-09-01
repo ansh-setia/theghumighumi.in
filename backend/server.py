@@ -1090,9 +1090,15 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
     counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
 
     trips = []
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     for t in raw_trips:
         if not t.get("slug"):
             t["slug"] = generate_slug(t.get("name", ""))
+
+        if t.get("end_date") and str(t["end_date"])[:10] < today_str and t.get("status") != "completed":
+            t["status"] = "completed"
+            asyncio.create_task(db.trips.update_one({"id": t["id"]}, {"$set": {"status": "completed"}}))
+
         t["enrolled_count"] = counts_map.get(t["id"], 0)
         t["assigned_trek_leader_ids"] = list(set((t.get("assigned_trek_leader_ids") or []) + (t.get("assigned_leader_ids") or [])))
         t["assigned_student_ids"] = t.get("assigned_student_ids") or []
@@ -1106,26 +1112,40 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
 
 @api.get("/trips/{trip_id_or_slug}")
 async def get_trip_public(trip_id_or_slug: str):
-    cache_key = f"trip_detail:{trip_id_or_slug}"
+    decoded_param = urllib.parse.unquote(trip_id_or_slug).strip()
+    norm_param = generate_slug(decoded_param)
+
+    cache_key = f"trip_detail:{norm_param}"
     cached = get_cache(cache_key)
     if cached:
         return cached
 
-    # 1. Direct lookup by slug or id
+    # 1. Direct lookup by slug, id, or normalized slug
     trip = await db.trips.find_one(
-        {"$or": [{"slug": trip_id_or_slug}, {"id": trip_id_or_slug}]},
+        {"$or": [
+            {"slug": trip_id_or_slug},
+            {"slug": decoded_param},
+            {"slug": norm_param},
+            {"id": trip_id_or_slug},
+            {"id": decoded_param},
+            {"name": {"$regex": f"^{re.escape(decoded_param)}$", "$options": "i"}}
+        ]},
         {"_id": 0, "parent_password_hash": 0}
     )
 
-    # 2. Fallback: match computed slug against all trip names (for unmigrated legacy docs)
+    # 2. Fallback: match normalized slug against all trip names (for unmigrated legacy docs)
     if not trip:
-        all_trips = await db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).to_list(500)
+        all_trips = await db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).to_list(1000)
         for t in all_trips:
             computed = t.get("slug") or generate_slug(t.get("name", ""))
-            if computed == trip_id_or_slug or t.get("name", "").lower().replace(" ", "-") == trip_id_or_slug.lower():
+            raw_name_slug = generate_slug(t.get("name", ""))
+            if (computed == norm_param or computed == decoded_param or 
+                raw_name_slug == norm_param or raw_name_slug == decoded_param or
+                t.get("id") == decoded_param or t.get("id") == trip_id_or_slug):
                 trip = t
-                # Persist slug immediately into database
-                await db.trips.update_one({"id": trip["id"]}, {"$set": {"slug": computed}})
+                # Persist slug immediately into database if missing
+                if not t.get("slug"):
+                    await db.trips.update_one({"id": trip["id"]}, {"$set": {"slug": computed}})
                 break
 
     if not trip:
@@ -1135,6 +1155,12 @@ async def get_trip_public(trip_id_or_slug: str):
     if not trip.get("slug"):
         trip["slug"] = generate_slug(trip["name"])
         await db.trips.update_one({"id": real_trip_id}, {"$set": {"slug": trip["slug"]}})
+
+    # Auto-sync trip status if end_date has passed
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if trip.get("end_date") and str(trip["end_date"])[:10] < today_str and trip.get("status") != "completed":
+        trip["status"] = "completed"
+        asyncio.create_task(db.trips.update_one({"id": real_trip_id}, {"$set": {"status": "completed"}}))
 
     # Parallelize enrollment count & itinerary fetch using actual trip ID
     enrolled_fut = db.students.count_documents({"trip_ids": real_trip_id})

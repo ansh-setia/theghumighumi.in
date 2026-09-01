@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, ArrowRight, Clock, Users, Compass, ChevronDown, Check } from "lucide-react";
+import { MapPin, ArrowRight, Clock, Users, Compass, ChevronDown, Check, CheckCircle2 } from "lucide-react";
 import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 
@@ -189,6 +189,8 @@ export default function TripsList() {
               
               // Calculate dynamic duration
               const durationLabel = getDurationLabel(t);
+              const todayStr = new Date().toISOString().slice(0, 10);
+              const isCompleted = t.status === "completed" || (t.end_date && t.end_date.slice(0, 10) < todayStr);
 
               return (
                 <Link
@@ -196,7 +198,7 @@ export default function TripsList() {
                   to={`/trips/${t.slug || t.id}`}
                   onMouseEnter={() => prefetchTripDetail(t.slug || t.id)}
                   data-testid={`trip-list-card-${t.id}`}
-                  className="card-lift group bg-card border border-border rounded-3xl overflow-hidden flex flex-col hover:-translate-y-1 transition-all duration-300 shadow-[0_8px_32px_rgba(15,47,42,0.03)]"
+                  className="card-lift group bg-card border border-border rounded-3xl overflow-hidden flex flex-col hover:-translate-y-1 transition-all duration-300 shadow-[0_8px_32px_rgba(15,47,42,0.03)] relative"
                 >
                   {/* Card Image Wrapper */}
                   <div className="aspect-[4/3] relative overflow-hidden">
@@ -210,6 +212,14 @@ export default function TripsList() {
                     <div className="absolute top-4 left-4 bg-background/90 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider text-primary border border-border/40">
                       {tripCat}
                     </div>
+
+                    {/* Completed Badge Overlay */}
+                    {isCompleted && (
+                      <div className="absolute top-4 right-4 bg-emerald-950/90 text-white backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border border-emerald-500/30 flex items-center gap-1.5 shadow-md z-10">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>Completed</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Card Info Section */}

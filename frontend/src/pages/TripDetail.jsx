@@ -789,11 +789,20 @@ export default function TripDetail() {
           },
           "url": `${window.location.origin}/trips/${t.slug || t.id}`
         });
+      } else {
+        toast.error("Trip not found");
       }
-    }).catch(() => nav("/trips"));
-  }, [id, nav]);
+    }).catch(err => {
+      toast.error(formatErr(err) || "Could not load trip details");
+    });
+  }, [id]);
 
-  if (!trip) return <div className="p-10 text-center text-muted-foreground">Loading trip…</div>;
+  if (!trip) return (
+    <div className="min-h-[50vh] flex flex-col items-center justify-center p-10 text-center space-y-4">
+      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      <p className="text-sm text-muted-foreground font-medium">Loading trip details…</p>
+    </div>
+  );
 
   const gallery = trip.images && trip.images.length ? trip.images : GALLERY_FALLBACK;
   const opts = sharingOptions(trip);
