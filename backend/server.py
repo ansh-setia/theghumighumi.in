@@ -1274,7 +1274,7 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
         await db.trips.update_one({"id": trip_id}, {"$set": data})
     
     invalidate_cache("public_trips")
-    invalidate_cache(f"trip_detail:{trip_id}")
+    invalidate_cache("trip_detail")
     updated = await db.trips.find_one({"id": trip_id}, {"_id": 0})
     return _sanitize_trip(updated)
 

@@ -721,6 +721,8 @@ export default function TripDetail() {
   const [publicReviews, setPublicReviews] = useState([]);
   const [reviewsStats, setReviewsStats] = useState({ total_reviews: 0, average_rating: 5.0 });
   const [publicMemories, setPublicMemories] = useState([]);
+  const [loadingDetail, setLoadingDetail] = useState(true);
+  const [detailError, setDetailError] = useState(null);
 
   useEffect(() => {
     if (trip?.id) {
@@ -747,60 +749,82 @@ export default function TripDetail() {
   }, [user, trip]);
 
   useEffect(() => {
-    fetchTripDetail(id).then(t => {
-      setTrip(t);
-      if (t) {
-        // Auto-select cheapest pricing option as default
-        const calculatedOpts = sharingOptions(t);
-        const cheapestOpt = calculatedOpts.reduce((min, o) => (!min || o.amount < min.amount ? o : min), null);
-        if (cheapestOpt) {
-          setSharing(cheapestOpt.key);
-        }
+    if (!id) return;
+    setLoadingDetail(true);
+    setDetailError(null);
 
-        document.title = `${t.name} — Ghumi Ghumi Student Expeditions`;
-        
-        // Dynamic Canonical Link & Open Graph Meta Tags
-        let canonical = document.querySelector("link[rel='canonical']");
-        if (!canonical) {
-          canonical = document.createElement("link");
-          canonical.setAttribute("rel", "canonical");
-          document.head.appendChild(canonical);
-        }
-        canonical.setAttribute("href", `${window.location.origin}/trips/${t.slug || t.id}`);
+    fetchTripDetail(id)
+      .then(t => {
+        if (t && (t.id || t.name)) {
+          setTrip(t);
+          setDetailError(null);
 
-        // JSON-LD Structured Data Schema
-        let schemaScript = document.getElementById("jsonld-trip-schema");
-        if (!schemaScript) {
-          schemaScript = document.createElement("script");
-          schemaScript.id = "jsonld-trip-schema";
-          schemaScript.type = "application/ld+json";
-          document.head.appendChild(schemaScript);
+          const calculatedOpts = sharingOptions(t);
+          const cheapestOpt = calculatedOpts.reduce((min, o) => (!min || o.amount < min.amount ? o : min), null);
+          if (cheapestOpt) {
+            setSharing(cheapestOpt.key);
+          }
+
+          document.title = `${t.name} — Ghumi Ghumi Student Expeditions`;
+          
+          let canonical = document.querySelector("link[rel='canonical']");
+          if (!canonical) {
+            canonical = document.createElement("link");
+            canonical.setAttribute("rel", "canonical");
+            document.head.appendChild(canonical);
+          }
+          canonical.setAttribute("href", `${window.location.origin}/trips/${t.slug || t.id}`);
+
+          let schemaScript = document.getElementById("jsonld-trip-schema");
+          if (!schemaScript) {
+            schemaScript = document.createElement("script");
+            schemaScript.id = "jsonld-trip-schema";
+            schemaScript.type = "application/ld+json";
+            document.head.appendChild(schemaScript);
+          }
+          schemaScript.text = JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "TouristTrip",
+            "name": t.name,
+            "description": t.description,
+            "touristType": "Student Travelers",
+            "offers": {
+              "@type": "Offer",
+              "price": t.price,
+              "priceCurrency": "INR"
+            },
+            "url": `${window.location.origin}/trips/${t.slug || t.id}`
+          });
+        } else {
+          setDetailError("Trip not found");
         }
-        schemaScript.text = JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "TouristTrip",
-          "name": t.name,
-          "description": t.description,
-          "touristType": "Student Travelers",
-          "offers": {
-            "@type": "Offer",
-            "price": t.price,
-            "priceCurrency": "INR"
-          },
-          "url": `${window.location.origin}/trips/${t.slug || t.id}`
-        });
-      } else {
-        toast.error("Trip not found");
-      }
-    }).catch(err => {
-      toast.error(formatErr(err) || "Could not load trip details");
-    });
+      })
+      .catch(err => {
+        setDetailError(formatErr(err) || "Expedition not found");
+      })
+      .finally(() => {
+        setLoadingDetail(false);
+      });
   }, [id]);
 
-  if (!trip) return (
+  if (loadingDetail) return (
     <div className="min-h-[50vh] flex flex-col items-center justify-center p-10 text-center space-y-4">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       <p className="text-sm text-muted-foreground font-medium">Loading trip details…</p>
+    </div>
+  );
+
+  if (detailError || !trip) return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center space-y-4">
+      <div className="bg-card border border-border rounded-3xl p-10 max-w-md mx-auto space-y-4 shadow-sm text-center">
+        <h2 className="text-2xl font-bold font-display text-foreground">Expedition Not Found</h2>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          {detailError || "The expedition you requested could not be loaded or may no longer be active."}
+        </p>
+        <Button onClick={() => nav("/trips")} className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white px-6">
+          Browse All Expeditions
+        </Button>
+      </div>
     </div>
   );
 
