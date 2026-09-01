@@ -55,10 +55,18 @@ export default function TripsList() {
 
   // Helper for dynamic duration calculation
   function getDurationDays(t) {
+    if (!t?.start_date || !t?.end_date) return 1;
     const start = new Date(t.start_date);
     const end = new Date(t.end_date);
-    const diffTime = Math.abs(end - start);
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
+    if (isNaN(start) || isNaN(end)) return 1;
+    return Math.max(1, Math.round(Math.abs(end - start) / (1000 * 60 * 60 * 24)) + 1);
+  }
+
+  function getDurationLabel(t) {
+    if (t?.estimated_duration) return t.estimated_duration;
+    const days = getDurationDays(t);
+    const nights = Math.max(0, days - 1);
+    return nights > 0 ? `${days}D / ${nights}N` : `${days} ${days === 1 ? "Day" : "Days"}`;
   }
 
   const filtered = trips.filter(t =>
@@ -180,10 +188,7 @@ export default function TripsList() {
               const difficulty = getDifficulty(tripCat);
               
               // Calculate dynamic duration
-              const start = new Date(t.start_date);
-              const end = new Date(t.end_date);
-              const diffTime = Math.abs(end - start);
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
+              const durationLabel = getDurationLabel(t);
 
               return (
                 <Link
@@ -217,7 +222,7 @@ export default function TripsList() {
                     <div className="flex items-center gap-4 text-muted-foreground text-xs mb-4 pb-4 border-b border-border/60">
                       <span className="flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" />
-                        {diffDays} {diffDays === 1 ? "Day" : "Days"}
+                        {durationLabel}
                       </span>
                       <span className="flex items-center gap-1">
                         <Users className="h-3.5 w-3.5" />

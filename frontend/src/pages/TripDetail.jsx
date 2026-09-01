@@ -454,7 +454,7 @@ function BoutiqueReservationPanel({
 
         {/* 2. TINY TRIP SUMMARY UNDER PRICE */}
         <div className="pt-3 flex flex-wrap items-center gap-y-1.5 gap-x-3 text-xs text-muted-foreground/90 font-medium">
-          <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> {days} Day Expedition</span>
+          <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> {durationText} Expedition</span>
           <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Meals Included</span>
           <span className="flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Verified Guide</span>
         </div>
@@ -797,7 +797,12 @@ export default function TripDetail() {
 
   const gallery = trip.images && trip.images.length ? trip.images : GALLERY_FALLBACK;
   const opts = sharingOptions(trip);
-  const days = Math.max(1, Math.ceil((new Date(trip.end_date) - new Date(trip.start_date)) / 86400000));
+  const days = (!trip.start_date || !trip.end_date) ? 1 : Math.max(1, Math.round(Math.abs(new Date(trip.end_date) - new Date(trip.start_date)) / 86400000) + 1);
+  const durationText = (() => {
+    if (trip.estimated_duration) return trip.estimated_duration;
+    const nights = Math.max(0, days - 1);
+    return nights > 0 ? `${days}D / ${nights}N` : `${days} ${days === 1 ? "Day" : "Days"}`;
+  })();
   const cheapestOption = opts.reduce((min, o) => (!min || o.amount < min.amount ? o : min), null);
   const chosen = opts.find(o => o.key === sharing) || cheapestOption || opts[0];
 
@@ -1168,7 +1173,7 @@ export default function TripDetail() {
                   <Badge variant="destructive" className="ml-1 text-[10px] py-0 px-1.5 bg-rose-600 hover:bg-rose-700 text-white">Full</Badge>
                 )}
               </span>
-              <Badge className="bg-card text-foreground border border-border hover:bg-card">{days} days</Badge>
+              <Badge className="bg-card text-foreground border border-border hover:bg-card">{durationText}</Badge>
               <Badge className="bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors">{trip.status}</Badge>
             </div>
             <p className="mt-6 text-base leading-relaxed text-foreground/90">{trip.description}</p>
