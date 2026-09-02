@@ -76,6 +76,13 @@ const sharingOptions = (trip) => {
   ];
 };
 
+function formatShortDate(d) {
+  if (!d) return "";
+  const dateObj = new Date(d);
+  if (isNaN(dateObj.getTime())) return "";
+  return dateObj.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
+}
+
 
 
 function formatTime12h(timeStr) {
@@ -1195,7 +1202,11 @@ export default function TripDetail() {
             <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
               <span className="flex items-center gap-1"><MapPin className="h-4 w-4 text-[hsl(150_25%_18%)]"/>{trip.destination}</span>
               <span className="flex items-center gap-1"><Calendar className="h-4 w-4 text-[hsl(150_25%_18%)]"/>
-                {new Date(trip.start_date).toLocaleDateString("en-IN",{day:"numeric",month:"short"})} → {new Date(trip.end_date).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
+                {trip.start_date && trip.end_date ? (
+                  `${formatShortDate(trip.start_date)} → ${formatShortDate(trip.end_date)}`
+                ) : (
+                  "Dates TBA"
+                )}
               </span>
               <span className="flex items-center gap-1">
                 <Users className="h-4 w-4 text-[hsl(150_25%_18%)]"/>
