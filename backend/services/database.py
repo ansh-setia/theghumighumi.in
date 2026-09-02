@@ -33,7 +33,7 @@ async def init_indexes():
         await db.users.create_index("role")
         await db.trips.create_index("id", unique=True)
         await db.trips.create_index("slug", sparse=True)
-        await db.trips.create_index("trip_code")
+        await db.trips.create_index("trip_code", unique=True, sparse=True)
         await db.trips.create_index([("status", 1), ("start_date", 1)])
         await db.payments.create_index([("user_id", 1), ("trip_id", 1)])
         await db.payments.create_index([("status", 1), ("created_at", -1)])
