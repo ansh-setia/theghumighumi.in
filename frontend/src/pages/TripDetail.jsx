@@ -76,13 +76,6 @@ const sharingOptions = (trip) => {
   ];
 };
 
-function formatShortDate(d) {
-  if (!d) return "";
-  const dateObj = new Date(d);
-  if (isNaN(dateObj.getTime())) return "";
-  return dateObj.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
-}
-
 
 
 function formatTime12h(timeStr) {
