@@ -12,7 +12,7 @@ import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCi
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
-import { getPricingDetails } from "@/lib/earlyBird";
+import { getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
 import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TermsAndConditionsModal } from "@/components/TermsAndConditionsModal";
