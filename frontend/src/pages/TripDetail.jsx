@@ -415,7 +415,9 @@ function BoutiqueReservationPanel({
 
   const calcDays = (!trip?.start_date || !trip?.end_date) ? 1 : Math.max(1, Math.round(Math.abs(new Date(trip.end_date) - new Date(trip.start_date)) / 86400000) + 1);
   const durationText = (() => {
-    if (trip?.estimated_duration) return trip.estimated_duration;
+    if (trip?.estimated_duration && !trip.estimated_duration.toLowerCase().includes("hr") && !trip.estimated_duration.toLowerCase().includes("min")) {
+      return trip.estimated_duration;
+    }
     const nights = Math.max(0, calcDays - 1);
     return nights > 0 ? `${calcDays}D / ${nights}N` : `${calcDays} ${calcDays === 1 ? "Day" : "Days"}`;
   })();
@@ -839,7 +841,9 @@ export default function TripDetail() {
   const opts = sharingOptions(trip);
   const days = (!trip.start_date || !trip.end_date) ? 1 : Math.max(1, Math.round(Math.abs(new Date(trip.end_date) - new Date(trip.start_date)) / 86400000) + 1);
   const durationText = (() => {
-    if (trip.estimated_duration) return trip.estimated_duration;
+    if (trip.estimated_duration && !trip.estimated_duration.toLowerCase().includes("hr") && !trip.estimated_duration.toLowerCase().includes("min")) {
+      return trip.estimated_duration;
+    }
     const nights = Math.max(0, days - 1);
     return nights > 0 ? `${days}D / ${nights}N` : `${days} ${days === 1 ? "Day" : "Days"}`;
   })();

@@ -63,7 +63,9 @@ export default function TripsList() {
   }
 
   function getDurationLabel(t) {
-    if (t?.estimated_duration) return t.estimated_duration;
+    if (t?.estimated_duration && !t.estimated_duration.toLowerCase().includes("hr") && !t.estimated_duration.toLowerCase().includes("min")) {
+      return t.estimated_duration;
+    }
     const days = getDurationDays(t);
     const nights = Math.max(0, days - 1);
     return nights > 0 ? `${days}D / ${nights}N` : `${days} ${days === 1 ? "Day" : "Days"}`;
