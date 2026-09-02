@@ -192,6 +192,10 @@ export default function TripsList() {
               const todayStr = new Date().toISOString().slice(0, 10);
               const isCompleted = t.status === "completed" || (t.end_date && t.end_date.slice(0, 10) < todayStr);
 
+              const startDate = t.start_date ? new Date(t.start_date) : null;
+              const endDate = t.end_date ? new Date(t.end_date) : null;
+              const hasValidDates = startDate && !isNaN(startDate.getTime()) && endDate && !isNaN(endDate.getTime());
+
               return (
                 <Link
                   key={t.id}
@@ -265,9 +269,11 @@ export default function TripsList() {
                           </div>
                         );
                       })()}
-                      <div className="text-xs text-muted-foreground">
-                        {start.toLocaleDateString("en-IN", { month: "short", day: "numeric" })} - {end.toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
-                      </div>
+                      {hasValidDates && (
+                        <div className="text-xs text-muted-foreground">
+                          {startDate.toLocaleDateString("en-IN", { month: "short", day: "numeric" })} - {endDate.toLocaleDateString("en-IN", { month: "short", day: "numeric" })}
+                        </div>
+                      )}
                     </div>
 
 
