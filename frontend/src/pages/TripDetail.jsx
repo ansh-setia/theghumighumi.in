@@ -413,6 +413,13 @@ function BoutiqueReservationPanel({
   const isFull = enrolled >= maxSeats;
   const seatsLeft = Math.max(0, maxSeats - enrolled);
 
+  const calcDays = (!trip?.start_date || !trip?.end_date) ? 1 : Math.max(1, Math.round(Math.abs(new Date(trip.end_date) - new Date(trip.start_date)) / 86400000) + 1);
+  const durationText = (() => {
+    if (trip?.estimated_duration) return trip.estimated_duration;
+    const nights = Math.max(0, calcDays - 1);
+    return nights > 0 ? `${calcDays}D / ${nights}N` : `${calcDays} ${calcDays === 1 ? "Day" : "Days"}`;
+  })();
+
   return (
     <div
       className="bg-[#FAF8F5] dark:bg-card border border-border/60 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 transition-all duration-300"
