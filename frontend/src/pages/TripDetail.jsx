@@ -843,6 +843,9 @@ export default function TripDetail() {
     const nights = Math.max(0, days - 1);
     return nights > 0 ? `${days}D / ${nights}N` : `${days} ${days === 1 ? "Day" : "Days"}`;
   })();
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const isCompleted = trip.status === "completed" || (trip.end_date && String(trip.end_date).slice(0, 10) < todayStr);
   const cheapestOption = opts.reduce((min, o) => (!min || o.amount < min.amount ? o : min), null);
   const chosen = opts.find(o => o.key === sharing) || cheapestOption || opts[0];
 
@@ -1195,8 +1198,8 @@ export default function TripDetail() {
         )}
 
         {/* HEADER */}
-        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
-          <div className="lg:col-span-8">
+        <div className="mt-8">
+          <div className="max-w-4xl">
             <span className="label-caps text-muted-foreground">Expedition</span>
             <h1 data-testid="trip-detail-name" className="mt-2 font-display text-4xl sm:text-5xl tracking-tight text-foreground font-semibold">{trip.name}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
@@ -1208,143 +1211,143 @@ export default function TripDetail() {
                   "Dates TBA"
                 )}
               </span>
-              <span className="flex items-center gap-1">
-                <Users className="h-4 w-4 text-[hsl(150_25%_18%)]"/>
-                {(trip.enrolled_count || 0) >= (trip.max_students || 30)
-                  ? "Fully Booked"
-                  : `${Math.max(0, (trip.max_students || 30) - (trip.enrolled_count || 0))} Seats Left`}
-                {(trip.enrolled_count || 0) >= (trip.max_students || 30) && (
-                  <Badge variant="destructive" className="ml-1 text-[10px] py-0 px-1.5 bg-rose-600 hover:bg-rose-700 text-white">Full</Badge>
-                )}
-              </span>
               <Badge className="bg-card text-foreground border border-border hover:bg-card">{durationText}</Badge>
-              <Badge className="bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white transition-colors">{trip.status}</Badge>
+              <Badge className={`${isCompleted ? "bg-emerald-950 text-white border border-emerald-500/30" : "bg-[hsl(150_25%_18%)] text-white"} transition-colors`}>
+                {isCompleted ? "Completed" : trip.status}
+              </Badge>
             </div>
-            <p className="mt-6 text-base leading-relaxed text-foreground/90">{trip.description}</p>
+            <p className="mt-6 text-base sm:text-lg leading-relaxed text-foreground/90">{trip.description}</p>
+          </div>
+        </div>
 
-            {/* MOBILE ONLY BOOKING PANEL (DISPLAYED FIRST BEFORE ITINERARY ON MOBILE) */}
-            <div className="block lg:hidden mt-8">
-              <BoutiqueReservationPanel
-                trip={trip}
-                chosen={chosen}
-                opts={opts}
-                sharing={sharing}
-                setSharing={setSharing}
-                paying={paying}
-                enrolledSuccess={enrolledSuccess}
-                isAlreadyEnrolled={isAlreadyEnrolled}
-                startCheckout={startCheckout}
-                user={user}
-                nav={nav}
-                days={days}
-                referralCodeInput={referralCodeInput}
-                setReferralCodeInput={setReferralCodeInput}
-                referralStatus={referralStatus}
-                setReferralStatus={setReferralStatus}
-                validatingRef={validatingRef}
-                handleApplyReferralCode={handleApplyReferralCode}
-                agreedTerms={agreedTerms}
-                setAgreedTerms={setAgreedTerms}
-                setShowTcModal={setShowTcModal}
-                isMobile={true}
-              />
-            </div>
+        {/* FOR ACTIVE TRIPS: SHOW BOOKING PANELS & ITINERARY TABS */}
+        {!isCompleted ? (
+          <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <div className="lg:col-span-8">
+              {/* MOBILE ONLY BOOKING PANEL */}
+              <div className="block lg:hidden mt-8">
+                <BoutiqueReservationPanel
+                  trip={trip}
+                  chosen={chosen}
+                  opts={opts}
+                  sharing={sharing}
+                  setSharing={setSharing}
+                  paying={paying}
+                  enrolledSuccess={enrolledSuccess}
+                  isAlreadyEnrolled={isAlreadyEnrolled}
+                  startCheckout={startCheckout}
+                  user={user}
+                  nav={nav}
+                  days={days}
+                  referralCodeInput={referralCodeInput}
+                  setReferralCodeInput={setReferralCodeInput}
+                  referralStatus={referralStatus}
+                  setReferralStatus={setReferralStatus}
+                  validatingRef={validatingRef}
+                  handleApplyReferralCode={handleApplyReferralCode}
+                  agreedTerms={agreedTerms}
+                  setAgreedTerms={setAgreedTerms}
+                  setShowTcModal={setShowTcModal}
+                  isMobile={true}
+                />
+              </div>
 
-            {/* TABS */}
-            <Tabs defaultValue="itinerary" className="mt-10">
-              <TabsList data-testid="trip-tabs" className="rounded-full bg-muted border border-border p-1 h-auto">
-                <TabsTrigger value="itinerary" data-testid="tab-itinerary" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Itinerary</TabsTrigger>
-                <TabsTrigger value="inclusions" data-testid="tab-inclusions" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Inclusions</TabsTrigger>
-                <TabsTrigger value="map" data-testid="tab-map" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Map</TabsTrigger>
-                <TabsTrigger value="travel" data-testid="tab-travel" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Travel</TabsTrigger>
-              </TabsList>
+              {/* TABS */}
+              <Tabs defaultValue="itinerary" className="mt-10">
+                <TabsList data-testid="trip-tabs" className="rounded-full bg-muted border border-border p-1 h-auto">
+                  <TabsTrigger value="itinerary" data-testid="tab-itinerary" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Itinerary</TabsTrigger>
+                  <TabsTrigger value="inclusions" data-testid="tab-inclusions" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Inclusions</TabsTrigger>
+                  <TabsTrigger value="map" data-testid="tab-map" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Map</TabsTrigger>
+                  <TabsTrigger value="travel" data-testid="tab-travel" className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all">Travel</TabsTrigger>
+                </TabsList>
 
-              <TabsContent value="itinerary" className="mt-6">
-                <EditorialItinerary trip={trip} />
-              </TabsContent>
+                <TabsContent value="itinerary" className="mt-6">
+                  <EditorialItinerary trip={trip} />
+                </TabsContent>
 
-              <TabsContent value="inclusions" className="mt-6 grid md:grid-cols-2 gap-6">
-                <Card className="bg-card border border-border rounded-md shadow-sm">
-                  <CardContent className="p-6">
-                    <span className="label-caps text-muted-foreground">Included</span>
-                    <ul className="mt-4 space-y-2">
-                      {(trip.inclusions || []).map((x,i) => (
-                        <li key={i} className="flex gap-2 text-sm text-foreground/90"><Check className="h-4 w-4 text-[hsl(150_25%_18%)] mt-0.5"/>{x}</li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-                <Card className="bg-card border border-border rounded-md shadow-sm">
-                  <CardContent className="p-6">
-                    <span className="label-caps text-muted-foreground">Not included</span>
-                    <ul className="mt-4 space-y-2">
-                      {(trip.exclusions || []).map((x,i) => (
-                        <li key={i} className="flex gap-2 text-sm text-muted-foreground"><X className="h-4 w-4 text-primary mt-0.5"/>{x}</li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-                {(trip.hotels || []).length > 0 && (
-                  <Card className="bg-card border border-border rounded-md md:col-span-2 shadow-sm">
+                <TabsContent value="inclusions" className="mt-6 grid md:grid-cols-2 gap-6">
+                  <Card className="bg-card border border-border rounded-md shadow-sm">
                     <CardContent className="p-6">
-                      <span className="label-caps flex items-center gap-2 text-muted-foreground"><Hotel className="h-4 w-4 text-[hsl(150_25%_18%)]"/>Hotels & stay</span>
+                      <span className="label-caps text-muted-foreground">Included</span>
                       <ul className="mt-4 space-y-2">
-                        {trip.hotels.map((h,i) => <li key={i} className="text-sm text-foreground/90">{h}</li>)}
+                        {(trip.inclusions || []).map((x,i) => (
+                          <li key={i} className="flex gap-2 text-sm text-foreground/90"><Check className="h-4 w-4 text-[hsl(150_25%_18%)] mt-0.5"/>{x}</li>
+                        ))}
                       </ul>
                     </CardContent>
                   </Card>
-                )}
-              </TabsContent>
+                  <Card className="bg-card border border-border rounded-md shadow-sm">
+                    <CardContent className="p-6">
+                      <span className="label-caps text-muted-foreground">Not included</span>
+                      <ul className="mt-4 space-y-2">
+                        {(trip.exclusions || []).map((x,i) => (
+                          <li key={i} className="flex gap-2 text-sm text-muted-foreground"><X className="h-4 w-4 text-primary mt-0.5"/>{x}</li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                  {(trip.hotels || []).length > 0 && (
+                    <Card className="bg-card border border-border rounded-md md:col-span-2 shadow-sm">
+                      <CardContent className="p-6">
+                        <span className="label-caps flex items-center gap-2 text-muted-foreground"><Hotel className="h-4 w-4 text-[hsl(150_25%_18%)]"/>Hotels & stay</span>
+                        <ul className="mt-4 space-y-2">
+                          {trip.hotels.map((h,i) => <li key={i} className="text-sm text-foreground/90">{h}</li>)}
+                        </ul>
+                      </CardContent>
+                    </Card>
+                  )}
+                </TabsContent>
 
-              <TabsContent value="map" className="mt-6">
-                <MapView markers={mapMarkers} polylinePoints={polyline} height="440px"/>
-                <p className="mt-3 text-xs text-muted-foreground">Route shown is planned; live tracking begins on trek day for parents.</p>
-              </TabsContent>
+                <TabsContent value="map" className="mt-6">
+                  <MapView markers={mapMarkers} polylinePoints={polyline} height="440px"/>
+                  <p className="mt-3 text-xs text-muted-foreground">Route shown is planned; live tracking begins on trek day for parents.</p>
+                </TabsContent>
 
-              <TabsContent value="travel" className="mt-6">
-                <Card className="bg-card border border-border rounded-md shadow-sm">
-                  <CardContent className="p-6">
-                    <span className="label-caps flex items-center gap-2 text-muted-foreground"><Bus className="h-4 w-4 text-[hsl(150_25%_18%)]"/>Travel details</span>
-                    <p className="mt-4 text-sm whitespace-pre-wrap text-foreground/90">{trip.travel_details || "Details will be shared closer to departure."}</p>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
-          </div>
-
-          {/* DESKTOP STICKY SIDEBAR BOOKING PANEL */}
-          <aside className="hidden lg:block lg:col-span-4">
-            <div className="sticky top-24">
-              <BoutiqueReservationPanel
-                trip={trip}
-                chosen={chosen}
-                opts={opts}
-                sharing={sharing}
-                setSharing={setSharing}
-                paying={paying}
-                enrolledSuccess={enrolledSuccess}
-                isAlreadyEnrolled={isAlreadyEnrolled}
-                startCheckout={startCheckout}
-                user={user}
-                nav={nav}
-                days={days}
-                referralCodeInput={referralCodeInput}
-                setReferralCodeInput={setReferralCodeInput}
-                referralStatus={referralStatus}
-                setReferralStatus={setReferralStatus}
-                validatingRef={validatingRef}
-                handleApplyReferralCode={handleApplyReferralCode}
-                agreedTerms={agreedTerms}
-                setAgreedTerms={setAgreedTerms}
-                setShowTcModal={setShowTcModal}
-                isMobile={false}
-              />
+                <TabsContent value="travel" className="mt-6">
+                  <Card className="bg-card border border-border rounded-md shadow-sm">
+                    <CardContent className="p-6">
+                      <span className="label-caps flex items-center gap-2 text-muted-foreground"><Bus className="h-4 w-4 text-[hsl(150_25%_18%)]"/>Travel details</span>
+                      <p className="mt-4 text-sm whitespace-pre-wrap text-foreground/90">{trip.travel_details || "Details will be shared closer to departure."}</p>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </div>
-          </aside>
-        </div>
 
-        {/* COMPLETED TRIP MEMORIES & TRAVELLER STORIES SECTION */}
-        {trip.status === "completed" && (
+            {/* DESKTOP STICKY SIDEBAR BOOKING PANEL */}
+            <aside className="hidden lg:block lg:col-span-4">
+              <div className="sticky top-24">
+                <BoutiqueReservationPanel
+                  trip={trip}
+                  chosen={chosen}
+                  opts={opts}
+                  sharing={sharing}
+                  setSharing={setSharing}
+                  paying={paying}
+                  enrolledSuccess={enrolledSuccess}
+                  isAlreadyEnrolled={isAlreadyEnrolled}
+                  startCheckout={startCheckout}
+                  user={user}
+                  nav={nav}
+                  days={days}
+                  referralCodeInput={referralCodeInput}
+                  setReferralCodeInput={setReferralCodeInput}
+                  referralStatus={referralStatus}
+                  setReferralStatus={setReferralStatus}
+                  validatingRef={validatingRef}
+                  handleApplyReferralCode={handleApplyReferralCode}
+                  agreedTerms={agreedTerms}
+                  setAgreedTerms={setAgreedTerms}
+                  setShowTcModal={setShowTcModal}
+                  isMobile={false}
+                />
+              </div>
+            </aside>
+          </div>
+        ) : null}
+
+        {/* FOR COMPLETED TRIPS: SHOW ONLY MEMORIES PHOTO GALLERY & REVIEWS */}
+        {isCompleted && (
           <div className="mt-12 space-y-12 border-t border-border/80 pt-10">
             {/* COMPLETED BANNER */}
             <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-emerald-950 via-[hsl(150_25%_18%)] to-emerald-900 text-white shadow-xl space-y-3">
