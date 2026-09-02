@@ -1429,7 +1429,7 @@ export default function TripDetail() {
                             </Badge>
                           </div>
                           <div className="text-[11px] text-muted-foreground mt-0.5">
-                            {trip.destination} Expedition · {new Date(rev.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}
+                            {trip.destination} Expedition · {formatShortDate(rev.created_at) || "Recent"}
                           </div>
                         </div>
                         <div className="flex items-center text-[#C8A977]">
