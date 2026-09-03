@@ -5,6 +5,7 @@ import { api, inr, prefetchTripDetail } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 
 import { isEarlyBirdActive, getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
+import SEO from "@/components/SEO";
 
 export default function TripsList() {
   const [trips, setTrips] = useState([]);
@@ -99,6 +100,11 @@ export default function TripsList() {
 
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-16">
+      <SEO
+        title="Upcoming Student Expeditions & Trips"
+        description="Browse handpicked expeditions for university students across India. Transparent sharing pricing, certified trek leaders, and verified peer travel community."
+        canonical="/trips"
+      />
       <div className="mx-auto max-w-6xl px-6">
         
         {/* Header Section */}

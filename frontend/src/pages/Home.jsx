@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
 import Logo from "@/components/Logo";
 import FeaturedPromoModal from "@/components/FeaturedPromoModal";
+import SEO from "@/components/SEO";
 
 const HERO_IMG = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=90";
 const STORY_1 = "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80";
@@ -67,6 +68,52 @@ export default function Home() {
 
   return (
     <div className="bg-background text-foreground">
+      <SEO
+        title="Students Explore Freely, Parents Stay Connected"
+        description="Curated student journeys where freedom finds reassurance. Safe, verified expeditions for university students with live parent tracking and 24/7 emergency response."
+        canonical="/"
+        schema={[
+          {
+            "@context": "https://schema.org",
+            "@type": "TravelAgency",
+            "name": "Ghumi Ghumi",
+            "alternateName": "TheGhumiGhumi",
+            "url": "https://theghumighumi.in",
+            "logo": "https://theghumighumi.in/logo.svg",
+            "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&h=630&q=85",
+            "description": "India's First Student Travel Platform. Curated student journeys where freedom finds reassurance.",
+            "telephone": "+919149151900",
+            "email": "ghumighumisite@gmail.com",
+            "priceRange": "₹1,499 - ₹12,999",
+            "address": {
+              "@type": "PostalAddress",
+              "addressCountry": "IN"
+            }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does Ghumi Ghumi ensure student safety on trips?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every Ghumi Ghumi expedition includes certified trek leaders, 24/7 medical response access, vetted accommodation, and an exclusive Parent Portal with real-time GPS check-ins and photo updates."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can parents track students during the trip?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Parents receive a secure login code to our dedicated Parent Portal, which displays live trek status, verified milestone updates, accommodation details, and direct contact with trip leaders."
+                }
+              }
+            ]
+          }
+        ]}
+      />
 
       {/* HERO SECTION */}
       <section className="p-2.5 sm:p-5 md:p-6 lg:p-8 bg-[#FAF7F2] dark:bg-[#121E16]">

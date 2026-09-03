@@ -1,6 +1,7 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 import { MapPin } from "lucide-react";
+import SEO from "@/components/SEO";
 
 const MOCK_BLOGS = {
   "kasauli": {
@@ -64,6 +65,32 @@ export default function BlogDetail() {
 
   return (
     <div className="bg-background text-foreground min-h-screen">
+      <SEO
+        title={blog.title}
+        description={`${blog.text1?.slice(0, 160)}...`}
+        canonical={`/blog/${id}`}
+        image={blog.heroImg}
+        type="article"
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "BlogPosting",
+          "headline": blog.title,
+          "description": blog.text1,
+          "image": blog.heroImg,
+          "author": {
+            "@type": "Organization",
+            "name": "Ghumi Ghumi"
+          },
+          "publisher": {
+            "@type": "Organization",
+            "name": "Ghumi Ghumi",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://theghumighumi.in/logo.svg"
+            }
+          }
+        }}
+      />
       {/* Hero Section */}
       <section className="relative h-[70vh] sm:h-[80vh] w-full overflow-hidden rounded-b-3xl">
         <img

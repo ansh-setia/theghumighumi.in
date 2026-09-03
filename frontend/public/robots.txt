@@ -1,0 +1,27 @@
+User-agent: *
+Allow: /
+Allow: /trips
+Allow: /trips/
+Allow: /blog
+Allow: /blog/
+Allow: /contact
+Allow: /membership
+Allow: /privacy-policy
+Allow: /terms-of-service
+
+# Disallow private dashboards and payment flows from indexing
+Disallow: /admin
+Disallow: /admin/
+Disallow: /student
+Disallow: /student/
+Disallow: /trek-leader
+Disallow: /trek-leader/
+Disallow: /parent
+Disallow: /parent/
+Disallow: /parent-login
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /payment/
+
+Sitemap: https://theghumighumi.in/sitemap.xml

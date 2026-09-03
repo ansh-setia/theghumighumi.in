@@ -13,6 +13,7 @@ import logging
 import secrets
 import asyncio
 import urllib.parse
+import urllib.request
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Literal
 
@@ -1175,6 +1176,40 @@ async def get_trip_public(trip_id_or_slug: str):
 
 
 
+# ---------- VERCEL REBUILD HOOK (SEO FRESHNESS) ----------
+VERCEL_DEPLOY_HOOK_URL = os.environ.get("VERCEL_DEPLOY_HOOK_URL", "")
+_last_deploy_time = 0
+
+def _do_trigger_vercel(url: str):
+    try:
+        req = urllib.request.Request(url, data=b"", method="POST")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status
+    except Exception as e:
+        logger.warning(f"[SEO Deploy Hook] Webhook error: {e}")
+        return None
+
+async def trigger_vercel_rebuild(force: bool = False):
+    global _last_deploy_time
+    if not VERCEL_DEPLOY_HOOK_URL:
+        logger.info("[SEO Rebuild] VERCEL_DEPLOY_HOOK_URL not configured. Skipping deploy trigger.")
+        return {"ok": False, "message": "VERCEL_DEPLOY_HOOK_URL not configured"}
+
+    now = time.time()
+    if not force and (now - _last_deploy_time) < 300:
+        logger.info(f"[SEO Rebuild] Deploy trigger throttled by 5-min cooldown ({int(now - _last_deploy_time)}s elapsed).")
+        return {"ok": True, "message": "Throttled by 5-minute cooldown"}
+
+    _last_deploy_time = now
+    status = await asyncio.to_thread(_do_trigger_vercel, VERCEL_DEPLOY_HOOK_URL)
+    logger.info(f"[SEO Rebuild] Triggered Vercel deploy hook: status={status}")
+    return {"ok": status is not None and status < 400, "status": status}
+
+@api.post("/admin/trigger-deploy")
+async def admin_trigger_deploy(admin: dict = Depends(require_roles("admin"))):
+    res = await trigger_vercel_rebuild(force=True)
+    return res
+
 @api.post("/admin/trips")
 async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admin"))):
     if await db.trips.find_one({"trip_code": req.trip_code.upper()}):
@@ -1236,6 +1271,7 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
     }
     await db.trips.insert_one(trip)
     invalidate_cache("public_trips")
+    asyncio.create_task(trigger_vercel_rebuild())
     return _sanitize_trip(trip)
 
 @api.put("/admin/trips/{trip_id}")
@@ -1275,6 +1311,7 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
     
     invalidate_cache("public_trips")
     invalidate_cache("trip_detail")
+    asyncio.create_task(trigger_vercel_rebuild())
     updated = await db.trips.find_one({"id": trip_id}, {"_id": 0})
     return _sanitize_trip(updated)
 
@@ -1374,6 +1411,7 @@ async def delete_trip(trip_id: str, admin: dict = Depends(require_roles("admin")
     )
     invalidate_cache("public_trips")
     invalidate_cache(f"trip_detail:{trip_id}")
+    asyncio.create_task(trigger_vercel_rebuild())
     return {"ok": True}
 
 # ---------- ITINERARY MANAGEMENT ----------
@@ -2726,7 +2764,7 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "trip_name": trip["name"],
         "amount": amount,
         "sharing_type": req.sharing_type,
-        "status": "paid",
+        "status": "unpaid",
         "contact_status": "pending",
         "referral_code_id": ref_id,
         "referral_code": ref_code,

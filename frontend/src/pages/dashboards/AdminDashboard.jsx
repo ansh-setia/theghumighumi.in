@@ -940,6 +940,27 @@ export default function AdminDashboard() {
                 </span>
               )}
             </button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                try {
+                  toast.info("Triggering SEO Pre-render & deployment rebuild...");
+                  const res = await api.post("/admin/trigger-deploy");
+                  if (res.data?.ok) {
+                    toast.success("Deployment rebuild triggered! Updated snapshots will be live shortly.");
+                  } else {
+                    toast.info(res.data?.message || "Rebuild webhook throttled (cooldown active)");
+                  }
+                } catch (e) {
+                  toast.error("Failed to trigger deploy: " + formatErr(e));
+                }
+              }}
+              className="rounded-full text-xs font-semibold border-border hover:bg-muted hidden sm:inline-flex items-center gap-1.5 cursor-pointer"
+              title="Trigger a Vercel build to refresh Google Search and WhatsApp preview snapshots"
+            >
+              🚀 Refresh SEO Pre-Render
+            </Button>
             <Badge className="bg-card text-foreground border border-border hover:bg-card font-medium">Super Admin</Badge>
           </div>
         </div>
@@ -1122,6 +1143,38 @@ export default function AdminDashboard() {
           </TabsList>
 
           <TabsContent value="trips" className="mt-6 space-y-6">
+            {/* SEO & WHATSAPP DATA FRESHNESS CALLOUT BANNER */}
+            <div className="p-4 rounded-2xl bg-muted/40 border border-border/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-xs">
+              <div>
+                <div className="font-bold text-foreground flex items-center gap-1.5">
+                  <span>🌐</span> Search Engine & WhatsApp Link Previews
+                </div>
+                <div className="text-muted-foreground mt-0.5 max-w-2xl leading-relaxed">
+                  Pre-rendered HTML for Googlebot and WhatsApp scrapers updates on every production build. When trip prices, dates, or inclusions change, trigger a rebuild so crawlers see the latest details.
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    toast.info("Triggering SEO Pre-render & deployment rebuild...");
+                    const res = await api.post("/admin/trigger-deploy");
+                    if (res.data?.ok) {
+                      toast.success("Rebuild triggered successfully! Updated snapshots will be live in ~1-2 minutes.");
+                    } else {
+                      toast.info(res.data?.message || "Rebuild webhook throttled (5-min cooldown active)");
+                    }
+                  } catch (e) {
+                    toast.error("Failed to trigger deploy: " + formatErr(e));
+                  }
+                }}
+                className="rounded-full text-xs font-semibold shrink-0 cursor-pointer"
+              >
+                🚀 Refresh SEO Pre-Render
+              </Button>
+            </div>
+
             <AdminFeaturedPromoManager trips={trips} />
 
             <div className="flex justify-end">

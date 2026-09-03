@@ -16,6 +16,7 @@ import { getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
 import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TermsAndConditionsModal } from "@/components/TermsAndConditionsModal";
+import SEO from "@/components/SEO";
 
 const GALLERY_FALLBACK = [
   "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg",
@@ -993,6 +994,56 @@ export default function TripDetail() {
 
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
+      <SEO
+        title={`${trip.name} (${durationText})`}
+        description={`${trip.description || ''} Verified university student expedition to ${trip.destination}. Includes ${trip.inclusions?.slice(0, 2)?.join(', ') || 'verified guide, stay, meals'}.`}
+        canonical={`/trips/${trip.slug || trip.id}`}
+        image={gallery[0] || trip.images?.[0]}
+        schema={[
+          {
+            "@context": "https://schema.org",
+            "@type": "TouristTrip",
+            "name": trip.name,
+            "description": trip.description,
+            "touristType": "Student Travellers",
+            "image": gallery[0] || trip.images?.[0],
+            "offers": {
+              "@type": "Offer",
+              "price": trip.price,
+              "priceCurrency": "INR",
+              "availability": "https://schema.org/InStock",
+              "url": `https://theghumighumi.in/trips/${trip.slug || trip.id}`
+            }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "Product",
+            "name": trip.name,
+            "description": trip.description,
+            "image": gallery[0] || trip.images?.[0],
+            "brand": {
+              "@type": "Brand",
+              "name": "Ghumi Ghumi"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": trip.price,
+              "priceCurrency": "INR",
+              "availability": "https://schema.org/InStock",
+              "url": `https://theghumighumi.in/trips/${trip.slug || trip.id}`
+            },
+            ...(reviewsStats?.total_reviews > 0 ? {
+              "aggregateRating": {
+                "@type": "AggregateRating",
+                "ratingValue": reviewsStats.average_rating,
+                "bestRating": "5",
+                "worstRating": "1",
+                "ratingCount": reviewsStats.total_reviews
+              }
+            } : {})
+          }
+        ]}
+      />
       <div className="mx-auto max-w-7xl px-6">
         <Link to="/trips" data-testid="back-to-trips" className="text-sm text-muted-foreground hover:text-foreground font-semibold transition-colors">← Back to trips</Link>
 
