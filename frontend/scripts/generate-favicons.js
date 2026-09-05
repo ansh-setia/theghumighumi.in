@@ -15,7 +15,14 @@
 
 const fs = require("fs");
 const path = require("path");
-const puppeteer = require("puppeteer");
+
+let puppeteer;
+try {
+  puppeteer = require("puppeteer");
+} catch (e) {
+  console.log("[Favicons] Puppeteer not installed. Skipping favicon generation.");
+  process.exit(0);
+}
 
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
 const BUILD_DIR = path.resolve(__dirname, "../build");
@@ -64,10 +71,16 @@ async function main() {
 
   const svgContent = fs.readFileSync(svgPath, "utf8");
 
-  const browser = await puppeteer.launch({
-    headless: "new",
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
-  });
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: "new",
+      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+    });
+  } catch (err) {
+    console.log("[Favicon] Unable to launch headless browser in this environment:", err.message);
+    return;
+  }
 
   const page = await browser.newPage();
 

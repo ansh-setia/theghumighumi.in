@@ -10,7 +10,13 @@
 
 const fs = require("fs");
 const path = require("path");
-const puppeteer = require("puppeteer");
+let puppeteer;
+try {
+  puppeteer = require("puppeteer");
+} catch (e) {
+  console.log("[OG Card] Puppeteer not installed. Skipping card generation.");
+  process.exit(0);
+}
 
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
 const BUILD_DIR = path.resolve(__dirname, "../build");
@@ -209,10 +215,16 @@ function cardHtml(card) {
 
 async function main() {
   console.log("=== GENERATING BRANDED OPEN GRAPH SOCIAL CARDS (1200x630) ===");
-  const browser = await puppeteer.launch({
-    headless: "new",
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"]
-  });
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: "new",
+      args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"]
+    });
+  } catch (err) {
+    console.log("[OG Card] Headless browser unavailable in this environment:", err.message);
+    return;
+  }
 
   const page = await browser.newPage();
   await page.setViewport({ width: 1200, height: 630 });
