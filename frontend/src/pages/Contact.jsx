@@ -111,7 +111,7 @@ export default function Contact() {
 
               {/* Description */}
               <p className="text-sm text-[#2E2A27]/75 dark:text-[#F8F6F2]/75 leading-relaxed mt-3 mb-8">
-                Dedicated support for safety, GPS tracking, and insurance verification.
+                Dedicated support for safety, Parent Portal access, and trip itinerary verification.
               </p>
             </div>
 

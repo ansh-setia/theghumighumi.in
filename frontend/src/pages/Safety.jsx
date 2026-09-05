@@ -1,24 +1,24 @@
 import { Link } from "react-router-dom";
-import { ShieldCheck, Lock, Users, Radio, PhoneCall, HeartHandshake, MapPin, Eye, ArrowRight, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, Users, Calendar, PhoneCall, CheckCircle2, ChevronRight, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import SEO from "@/components/SEO";
 
 const SAFETY_FAQS = [
   {
-    q: "How does Ghumi Ghumi ensure the safety of female student travellers?",
-    a: "Every expedition includes vetted accommodations with secure room locks, verified trek leaders trained in emergency protocols, zero-tolerance harassment policies, and gender-segregated dorm options. Female marshals or co-leads accompany group trips."
+    q: "Who is responsible for the group during a trip?",
+    a: "Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal."
   },
   {
-    q: "What is the Parent Portal and how does it work?",
-    a: "The Parent Portal gives parents direct, real-time insight into the trip without intruding on the student's independence. Parents log in with their secure trip code to view verified GPS milestone check-ins, accommodation contacts, daily schedules, and direct phone contact for the trip leaders."
+    q: "Can my parents see where I am during the trip?",
+    a: "The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip."
   },
   {
-    q: "How does the 24/7 Response Center handle emergencies?",
-    a: "Our central operations desk actively tracks every live expedition from departure to return. In case of weather disruptions, road closures, or medical needs, our team coordinates directly with local medical centers, transport backups, and parents within minutes."
+    q: "Is Ghumi Ghumi suitable for girls travelling without family?",
+    a: "Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time."
   },
   {
-    q: "Are trek leaders certified in first aid?",
-    a: "Yes. All Ghumi Ghumi trek leaders are certified in Wilderness First Aid, CPR, and mountain navigation. Every vehicle and trek kit carries extensive medical supplies including oxygen monitors and altitude medicine."
+    q: "What happens in an emergency during a trip?",
+    a: "Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure."
   }
 ];
 
@@ -26,8 +26,8 @@ export default function Safety() {
   return (
     <div className="bg-background text-foreground min-h-screen">
       <SEO
-        title="Student Travel Safety & Parent Portal"
-        description="Learn how Ghumi Ghumi ensures 100% student safety across India with 24/7 emergency response, female-friendly security, certified trek leaders, and real-time Parent GPS portal."
+        title="Safe Student Travel in India | How Ghumi Ghumi Works | Student Group Trips"
+        description="Ghumi Ghumi organises structured student group trips with certified trip leaders, transparent itineraries, and an optional Parent Portal. Designed with student safety in mind."
         canonical="/safety"
         image="https://theghumighumi.in/og-safety.jpg"
         schema={{
@@ -45,123 +45,160 @@ export default function Safety() {
       />
 
       {/* HERO SECTION */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 max-w-5xl mx-auto text-center space-y-6">
+      <section className="py-16 sm:py-24 px-5 sm:px-8 max-w-4xl mx-auto text-center space-y-6">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-semibold tracking-wide uppercase">
-          <ShieldCheck className="h-4 w-4" /> Safety, Trust & Reassurance
+          <ShieldCheck className="h-4 w-4" /> Safety & Transparency
         </div>
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-tight">
-          Where Student Freedom Finds <span className="text-emerald-700 dark:text-emerald-400">Total Reassurance</span>.
+
+        <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.15]">
+          Safe student travel — <br className="hidden sm:block" />
+          <span className="text-emerald-700 dark:text-emerald-400">here's how we make it work</span>
         </h1>
-        <p className="text-base sm:text-lg text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-          We built Ghumi Ghumi so university students can explore India fearlessly while parents enjoy complete peace of mind. Every journey is engineered with medical backups, verified leaders, and real-time connectivity.
+
+        <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+          Travelling as a student comes with real concerns — for you and for your parents. Ghumi Ghumi is built around addressing those concerns without taking away the experience.
         </p>
+
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <Button asChild className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white px-7">
-            <Link to="/parent-login">Access Parent Portal →</Link>
+          <Button asChild className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white px-7 h-11">
+            <Link to="/trips">See Upcoming Trips →</Link>
           </Button>
-          <Button asChild variant="outline" className="rounded-full border-border hover:bg-muted px-7">
-            <a href="https://wa.me/919149151900" target="_blank" rel="noopener noreferrer">
-              Chat on WhatsApp Support
-            </a>
+          <Button asChild variant="outline" className="rounded-full border-border hover:bg-muted px-7 h-11">
+            <Link to="/parent-login">Access Parent Portal</Link>
           </Button>
         </div>
       </section>
 
-      {/* 4 PILLARS OF SAFETY */}
-      <section className="py-12 bg-muted/40 border-y border-border">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">Our 4 Pillars of Student Safety</h2>
-            <p className="text-sm text-muted-foreground mt-2">Comprehensive protection standards implemented across every journey.</p>
+      {/* WHAT EVERY GHUMI GHUMI TRIP INCLUDES */}
+      <section className="py-14 bg-muted/40 border-y border-border">
+        <div className="max-w-5xl mx-auto px-5 sm:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+              What every Ghumi Ghumi trip includes
+            </h2>
+            <p className="text-sm text-muted-foreground mt-2">
+              Every detail is managed so you can explore freely while families have complete peace of mind.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Pillar 1 */}
-            <div className="p-6 rounded-2xl bg-card border border-border space-y-3 shadow-xs">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-                <Users className="h-5 w-5" />
-              </div>
-              <h3 className="font-display text-lg font-bold text-foreground">Female Traveller Safety & Vetted Peers</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Over 45% of our travellers are young women. We enforce strict anti-harassment codes, vetted female-friendly stays, gender-separated rooms, and verified college ID checks for every participant.
-              </p>
-            </div>
-
-            {/* Pillar 2 */}
-            <div className="p-6 rounded-2xl bg-card border border-border space-y-3 shadow-xs">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-                <Radio className="h-5 w-5" />
-              </div>
-              <h3 className="font-display text-lg font-bold text-foreground">24/7 Operations Desk & Emergency Response</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Our operations team tracks every vehicle and trail milestone. We have on-call medical response partners and reserve transport ready in Shimla, Manali, Rishikesh, and Delhi.
-              </p>
-            </div>
-
-            {/* Pillar 3 */}
-            <div className="p-6 rounded-2xl bg-card border border-border space-y-3 shadow-xs">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-                <Eye className="h-5 w-5" />
-              </div>
-              <h3 className="font-display text-lg font-bold text-foreground">The Dedicated Parent Portal</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Parents don't have to call nervously every hour. With one secure code, parents see live journey milestones, hotel contact numbers, trip leader phone numbers, and daily photo check-ins.
-              </p>
-            </div>
-
-            {/* Pillar 4 */}
-            <div className="p-6 rounded-2xl bg-card border border-border space-y-3 shadow-xs">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+              <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
                 <ShieldCheck className="h-5 w-5" />
               </div>
-              <h3 className="font-display text-lg font-bold text-foreground">Certified Mountain Leaders & First Aid</h3>
+              <h3 className="font-display text-lg font-bold text-foreground">Certified trip leader</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Trek captains carry Wilderness First Aid kits, pulse oximeters, and emergency medication. No student is left behind on any trail; sweeps and leads accompany every segment.
+                Every group travels with a verified trip leader who is responsible for the group throughout the journey. Someone's always got your back.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+              <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+                <Calendar className="h-5 w-5" />
+              </div>
+              <h3 className="font-display text-lg font-bold text-foreground">Structured itinerary</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                You know where you're going, when, and what's happening. No last-minute chaos, uncertainty, or unplanned logistical hurdles.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+              <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+                <Users className="h-5 w-5" />
+              </div>
+              <h3 className="font-display text-lg font-bold text-foreground">Organised group travel</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                You travel with other verified students, not strangers. The group is the safety net and provides a supportive peer community.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+              <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+                <PhoneCall className="h-5 w-5" />
+              </div>
+              <h3 className="font-display text-lg font-bold text-foreground">24/7 response access</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Emergency contact is always available during the trip. Dedicated operations team ready to assist leaders and students at any hour.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* PARENT PORTAL SPOTLIGHT */}
-      <section className="py-16 max-w-5xl mx-auto px-4 sm:px-6">
-        <div className="rounded-3xl bg-[hsl(150_25%_18%)] text-white p-8 sm:p-12 space-y-6 relative overflow-hidden">
-          <div className="max-w-2xl space-y-4">
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#C8A977]">Parent Portal System</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
-              A Direct Window For Families, Without Spoiling The Adventure.
-            </h2>
-            <p className="text-sm sm:text-base text-white/80 leading-relaxed">
-              When a student enrols in a trip, the family receives a private Parent Access Code. Through the portal, parents can verify hotel credentials, view the live trek status, and contact the trek captain directly at any time.
-            </p>
-            <div className="pt-2">
-              <Button asChild className="rounded-full bg-[#C8A977] hover:bg-[#b59868] text-black font-semibold px-6 text-sm">
-                <Link to="/parent-login">Log In To Parent Portal →</Link>
-              </Button>
-            </div>
+      {/* THE PARENT PORTAL */}
+      <section className="py-16 max-w-5xl mx-auto px-5 sm:px-8">
+        <div className="rounded-3xl bg-[hsl(150_25%_18%)] text-white p-8 sm:p-12 space-y-5 relative overflow-hidden shadow-xl">
+          <span className="text-xs font-semibold uppercase tracking-widest text-[#C8A977]">Parent Portal</span>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
+            The Parent Portal
+          </h2>
+          <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-2xl">
+            The Parent Portal is an optional feature students can choose to share with their parents. Depending on the trip, parents can access trip details, the itinerary, and trip leader information. It's designed to give parents enough visibility to feel comfortable — without turning the trip into a surveillance exercise.
+          </p>
+          <p className="text-sm sm:text-base text-[#C8A977] font-medium leading-relaxed max-w-2xl">
+            Students get the freedom to travel. Parents get the reassurance they need to say yes.
+          </p>
+          <div className="pt-2">
+            <Button asChild className="rounded-full bg-[#C8A977] hover:bg-[#b59868] text-black font-semibold px-6 text-sm">
+              <Link to="/parent-login">Access Parent Portal →</Link>
+            </Button>
           </div>
+        </div>
+      </section>
+
+      {/* FOR FEMALE STUDENTS */}
+      <section className="py-12 max-w-5xl mx-auto px-5 sm:px-8">
+        <div className="rounded-3xl bg-card border border-border p-8 sm:p-10 space-y-4 shadow-xs">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-500/25 text-pink-700 dark:text-pink-300 text-xs font-semibold">
+            Solo & Group Travel
+          </div>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+            For female students
+          </h2>
+          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-3xl">
+            Many of our travellers are young women navigating parental concerns around overnight or out-of-city travel. Ghumi Ghumi's organised group model, certified trip leaders, and transparent itineraries are designed to make student travel more accessible — including for students who face additional restrictions at home.
+          </p>
         </div>
       </section>
 
       {/* FREQUENTLY ASKED QUESTIONS */}
-      <section className="py-16 max-w-4xl mx-auto px-4 sm:px-6">
+      <section className="py-16 max-w-4xl mx-auto px-5 sm:px-8">
         <div className="text-center mb-10">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">Parent & Safety Questions Answered</h2>
-          <p className="text-sm text-muted-foreground mt-2">Transparent policies for peace of mind.</p>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+            Frequently asked questions
+          </h2>
+          <p className="text-sm text-muted-foreground mt-2">
+            Clear answers about safety, supervision, and transparency.
+          </p>
         </div>
 
         <div className="space-y-4">
           {SAFETY_FAQS.map((faq, i) => (
-            <div key={i} className="p-5 rounded-2xl bg-card border border-border space-y-2 shadow-2xs">
-              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
-                {faq.q}
+            <div key={i} className="p-6 rounded-3xl bg-card border border-border space-y-2 shadow-2xs">
+              <h3 className="font-bold text-base sm:text-lg text-foreground flex items-start gap-2.5">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <span>{faq.q}</span>
               </h3>
-              <p className="text-sm text-muted-foreground leading-relaxed pl-6">
+              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed pl-7.5">
                 {faq.a}
               </p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* CTA STRIP */}
+      <section className="pb-20 max-w-4xl mx-auto px-5 sm:px-8 text-center">
+        <div className="p-8 sm:p-10 rounded-3xl bg-muted/60 border border-border space-y-4">
+          <h3 className="font-display text-2xl font-bold text-foreground">Ready to plan your trip?</h3>
+          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
+            Check out upcoming verified getaways or talk to our student travel team.
+          </p>
+          <div className="flex justify-center gap-3 pt-2">
+            <Button asChild className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white px-7">
+              <Link to="/trips">See Upcoming Trips <ArrowRight className="h-4 w-4 ml-1" /></Link>
+            </Button>
+          </div>
         </div>
       </section>
     </div>

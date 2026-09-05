@@ -69,8 +69,8 @@ export default function Home() {
   return (
     <div className="bg-background text-foreground">
       <SEO
-        title="Students Explore Freely, Parents Stay Connected"
-        description="Curated student journeys where freedom finds reassurance. Safe, verified expeditions for university students with live parent tracking and 24/7 emergency response."
+        title="College Trips Made Easy & Safer | Ghumi Ghumi — Student Travel India"
+        description="Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop. College trip sorted."
         canonical="/"
         image="https://theghumighumi.in/og-cover.jpg"
         schema={[
@@ -82,7 +82,7 @@ export default function Home() {
             "url": "https://theghumighumi.in",
             "logo": "https://theghumighumi.in/logo.svg",
             "image": "https://theghumighumi.in/og-cover.jpg",
-            "description": "India's First Student Travel Platform. Curated student journeys where freedom finds reassurance.",
+            "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
             "telephone": "+919149151900",
             "email": "ghumighumisite@gmail.com",
             "priceRange": "₹1,499 - ₹12,999",
@@ -97,18 +97,34 @@ export default function Home() {
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "How does Ghumi Ghumi ensure student safety on trips?",
+                "name": "Who is responsible for the group during a trip?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Every Ghumi Ghumi expedition includes certified trek leaders, 24/7 medical response access, vetted accommodation, and an exclusive Parent Portal with real-time GPS check-ins and photo updates."
+                  "text": "Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Can parents track students during the trip?",
+                "name": "Can my parents see where I am during the trip?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. Parents receive a secure login code to our dedicated Parent Portal, which displays live trek status, verified milestone updates, accommodation details, and direct contact with trip leaders."
+                  "text": "The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Ghumi Ghumi suitable for girls travelling without family?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What happens in an emergency during a trip?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure."
                 }
               }
             ]
@@ -163,7 +179,7 @@ export default function Home() {
             </div>
             <div>
               <div className="font-bold text-xs sm:text-sm leading-none text-[#F8F6F2]">Safe & Verified</div>
-              <div className="text-[10px] sm:text-[11px] text-[#F8F6F2]/80 mt-1 font-sans-inter font-light">Live GPS & Verified Crew</div>
+              <div className="text-[10px] sm:text-[11px] text-[#F8F6F2]/80 mt-1 font-sans-inter font-light">Parent Portal & Verified Crew</div>
             </div>
           </div>
 
@@ -176,7 +192,7 @@ export default function Home() {
               <Compass className="h-3 w-3 text-[#C8A977]" /> 50+ Expeditions
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] text-[#F8F6F2] font-medium shadow-sm">
-              <ShieldCheck className="h-3 w-3 text-emerald-300" /> Live GPS & Verified
+              <ShieldCheck className="h-3 w-3 text-emerald-300" /> Parent Portal & Verified
             </span>
           </div>
 
@@ -185,7 +201,7 @@ export default function Home() {
 
             {/* TOP FLOATING GLASS BADGE WITH AVATARS */}
             <div className="inline-flex items-center gap-2 sm:gap-3 bg-white/15 backdrop-blur-md border border-white/25 rounded-[14px] shadow-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs md:text-sm font-medium text-[#F8F6F2] mb-3 sm:mb-5 hover:bg-white/20 transition-all cursor-default">
-              <span>Trusted by 500+ Student Travellers</span>
+              <span>Trusted by 500+ students across North India</span>
               <div className="flex -space-x-1.5 sm:-space-x-2 overflow-hidden items-center ml-0.5 sm:ml-1 border-l border-white/20 pl-1.5 sm:pl-2">
                 <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="Student" />
                 <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Student" />
@@ -196,14 +212,13 @@ export default function Home() {
 
             {/* HEADLINE WITH RESPONSIVE FLUID TYPOGRAPHY */}
             <h1 className="text-[28px] xs:text-3xl sm:text-5xl md:text-6xl lg:text-[72px] leading-[1.14] sm:leading-[1.12] md:leading-[1.14] tracking-tight font-semibold text-[#F8F6F2] max-w-3xl text-center px-1">
-              Students Explore Freely <br className="hidden sm:block" />
-              Parents Stay
-              <span className="font-serif-playfair italic font-normal text-[#F5C754] drop-shadow-[0_2px_12px_rgba(245,199,84,0.35)]"> Connected.</span>
+              Your college trip, <br className="hidden sm:block" />
+              finally <span className="font-serif-playfair italic font-normal text-[#F5C754] drop-shadow-[0_2px_12px_rgba(245,199,84,0.35)]">sorted.</span>
             </h1>
 
-            {/* EMOTIONAL TAGLINE */}
-            <p className="text-xs sm:text-base md:text-lg lg:text-xl font-serif-playfair italic font-normal text-[#F8F6F2]/95 tracking-wide mt-2 sm:mt-3 mb-1 max-w-xl">
-              Curated Student Journeys Where Freedom Finds Reassurance.
+            {/* APPROVED SUBHEADING */}
+            <p className="text-xs sm:text-base md:text-lg lg:text-xl font-normal text-[#F8F6F2]/95 tracking-wide mt-2 sm:mt-3 mb-1 max-w-2xl leading-relaxed">
+              Ghumi Ghumi organises student trips that are fun, affordable, and structured — so you can actually go, and your parents can actually say yes.
             </p>
 
             {/* EDITORIAL TRENDING DESTINATION ROTATOR */}
@@ -219,24 +234,24 @@ export default function Home() {
               </div>
             </div>
 
-            {/* CTA BUTTONS (RESPONSIVE FLEX FOR ALL PHONES) */}
-            <div className="mt-4 sm:mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto px-4 sm:px-0">
+            {/* CTA BUTTONS (PRIMARY + SECONDARY ROUTING TO /SAFETY) */}
+            <div className="mt-5 sm:mt-7 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto px-4 sm:px-0">
               <Button
                 data-testid="hero-explore-trips"
                 onClick={() => nav("/trips")}
-                className="w-full sm:w-auto rounded-full bg-white/12 hover:bg-white/22 text-white border border-white/35 h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-semibold backdrop-blur-md shadow-lg transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] flex items-center justify-center gap-2 group"
+                className="w-full sm:w-auto rounded-full bg-[#C9A44B] hover:bg-[#B8933A] text-[#1E2F24] border border-[#D9BF7A] h-11 sm:h-12 px-7 sm:px-9 text-xs sm:text-sm md:text-base font-bold shadow-[0_8px_24px_rgba(201,164,75,0.18)] hover:shadow-[0_12px_28px_rgba(201,164,75,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-[1.03] flex items-center justify-center gap-2 group"
               >
-                Explore Trips
+                <span>See upcoming trips</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 text-[#1E2F24]" />
               </Button>
 
-              <button
-                onClick={() => nav(user ? dashPath : "/register")}
-                data-testid="hero-become-member"
-                className="w-full sm:w-auto rounded-full bg-[#C9A44B] hover:bg-[#B8933A] text-[#1E2F24] border border-[#D9BF7A] h-11 sm:h-12 px-6 sm:px-8 text-xs sm:text-sm md:text-base font-bold shadow-[0_8px_24px_rgba(201,164,75,0.18)] hover:shadow-[0_12px_28px_rgba(201,164,75,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-[1.03] flex items-center justify-center gap-2 group"
+              <Link
+                to="/safety"
+                data-testid="hero-safety-secondary-cta"
+                className="w-full sm:w-auto rounded-full bg-white/12 hover:bg-white/20 text-white border border-white/35 h-11 sm:h-12 px-5 sm:px-6 text-xs sm:text-sm font-medium backdrop-blur-md shadow-lg transition-all duration-300 hover:-translate-y-0.5 flex items-center justify-center text-center leading-tight"
               >
-                <span>{user ? "View Dashboard" : "Register here"}</span>
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 text-[#1E2F24]" />
-              </button>
+                Travelling with girls in the group? Here's how we make it work.
+              </Link>
             </div>
 
           </div>
@@ -452,12 +467,12 @@ export default function Home() {
         )}
       </section>
 
-      {/* DESIGNED FOR STUDENTS · BUILT FOR PARENTS */}
+      {/* WHY STUDENTS (AND THEIR PARENTS) CHOOSE GHUMI GHUMI */}
       <section className="bg-muted py-12 sm:py-16 md:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="text-center mb-10 sm:mb-14">
-            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tight text-foreground">Designed for Students. Built for Parents.</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-md mx-auto">Balanced autonomy for young explorers with absolute peace of mind for the family.</p>
+            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tight text-foreground">Why students (and their parents) choose Ghumi Ghumi</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-md mx-auto">Structured group travel with independent freedom for students and reassurance for parents.</p>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[4/3] lg:aspect-auto lg:min-h-[440px] border border-border h-full">
@@ -465,10 +480,10 @@ export default function Home() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
               {[
-                { icon: Compass, title: "Unfiltered Freedom", desc: "Curated itineraries that allow for spontaneous discovery and authentic connection." },
-                { icon: Star, title: "Elite Community", desc: "Travel with like-minded peers who value experiences over possessions." },
-                { icon: MapPin, title: "Real-time GPS", desc: "Precise location tracking accessible through our dedicated parent portal." },
-                { icon: BookOpen, title: "Instant Timeline", desc: "Receive daily photo updates and safety milestones directly on your device." },
+                { icon: Users, title: "Organised group travel", desc: "You're not figuring out transport, stay, and food on your own. We handle the logistics so you just show up." },
+                { icon: ShieldCheck, title: "Certified trip leaders", desc: "Every trip has a verified trip leader responsible for the group. Someone's always got your back." },
+                { icon: Compass, title: "Parent Portal", desc: "Parents can access trip details, itinerary, and trip leader info. They stay informed. You stay independent." },
+                { icon: Star, title: "Student pricing", desc: "Early bird rates, shared accommodation options, no hidden fees. Built for college budgets." },
               ].map((f, i) => (
                 <div key={i} className="rounded-2xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between h-full" data-testid={`parent-feature-${i}`}>
                   <div>
@@ -492,7 +507,7 @@ export default function Home() {
             <div className="label-caps text-white/60">SAFETY FIRST</div>
             <h2 className="mt-2 font-display text-2xl sm:text-3xl md:text-4xl tracking-tight">Why Parents Trust Ghumi Ghumi</h2>
             <p className="mt-3 sm:mt-4 text-xs sm:text-sm text-white/70 max-w-md leading-relaxed">
-              We've reimagined student travel from the ground up with a proprietary safety stack. Our dashboard provides a 360-degree view of your child's journey, from altitude metrics to verified photo check-ins.
+              We've reimagined student travel from the ground up with structured group logistics and trip leader accountability. Parents can access trip details, verified itineraries, and leader profiles through the Parent Portal for complete peace of mind.
             </p>
             <div className="mt-6 sm:mt-8 space-y-3 sm:space-y-4">
               {[
@@ -528,7 +543,7 @@ export default function Home() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 sm:gap-6">
           {(featuredReviews.length > 0 ? featuredReviews.slice(0, 3) : [
             { review: "Ghumi Ghumi didn't just show me new places; it gave me the space to find my own perspective. The community is unmatched.", user_name: "Aarav Sharma", trip_name: "Kasauli Expedition", rating: 5 },
-            { review: "As a parent, the GPS dashboard was my anchor. I could see my daughter's journey unfold in real-time, knowing she was safe.", user_name: "Dr. Meera Iyer", trip_name: "Parent Portal User", rating: 5 },
+            { review: "The Parent Portal gave us complete peace of mind. Knowing the verified itinerary, certified leader details, and having direct contact made saying yes easy.", user_name: "Dr. Meera Iyer", trip_name: "Parent Portal User", rating: 5 },
             { review: "The attention to detail in the itineraries is cinematic. It feels like traveling through a curated journal.", user_name: "Karan Johar", trip_name: "Manali Trek", rating: 5 },
           ]).map((t, i) => (
             <div key={i} className="rounded-2xl bg-card border border-border p-5 sm:p-6 shadow-xs flex flex-col justify-between" data-testid={`testimonial-${i}`}>
@@ -562,7 +577,7 @@ export default function Home() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
           {[
-            { id: "kasauli", img: BLOG_1, title: "Colonial History & Pine Trails of Kasauli", desc: "A historic journey through Victorian heritage, colonial architecture, and serene pine valleys." },
+            { id: "kasauli", img: BLOG_1, title: "Kasauli Day Out from Chandigarh — What to Expect (Honest Student Take)", desc: "Planning a Kasauli day trip from Chandigarh? Here's what the place is actually like, what to do, and why it works perfectly as a college day out." },
             { id: "kerala", img: BLOG_2, title: "Backwaters & Biodiversity", desc: "Exploring the delicate ecosystem of Kerala's lush coast." },
             { id: "spiti", img: BLOG_3, title: "The High Altitudes of Spiti", desc: "A 12-day meditation on space and spirit in the middle land." },
           ].map((b, i) => (

@@ -18,10 +18,10 @@ const BUILD_DIR = path.resolve(__dirname, "../build");
 const CARDS = [
   {
     fileName: "og-cover.jpg",
-    title: "Students Explore Freely, Parents Stay Connected.",
-    category: "INDIA'S 1ST STUDENT TRAVEL PLATFORM",
-    tagline: "Curated university student journeys with 24/7 emergency response, verified peer groups & real-time Parent GPS portal.",
-    chips: ["24/7 Response Desk", "Parent GPS Portal", "Verified Student Travellers", "Transparent Pricing"],
+    title: "Your college trip, finally sorted.",
+    category: "COLLEGE TRIPS MADE EASY & SAFER",
+    tagline: "Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
+    chips: ["Organised Group Travel", "Certified Trip Leaders", "Parent Portal", "Student Pricing"],
     accent: "#C8A977"
   },
   {
@@ -42,10 +42,10 @@ const CARDS = [
   },
   {
     fileName: "og-safety.jpg",
-    title: "Student Safety & Parent Portal",
-    category: "100% REASSURANCE & TRANSPARENCY",
-    tagline: "Dedicated female traveller security, 24/7 operations desk, certified mountain guides & live parent milestone check-ins.",
-    chips: ["Female Student Safety", "Live Parent GPS", "Emergency Dispatch", "Wilderness First Aid"],
+    title: "Safe Student Travel in India",
+    category: "HOW GHUMI GHUMI WORKS",
+    tagline: "Structured student group trips with certified trip leaders, transparent itineraries, and an optional Parent Portal.",
+    chips: ["Female Student Safety", "Parent Portal", "Certified Trip Leaders", "Structured Itineraries"],
     accent: "#C8A977"
   }
 ];

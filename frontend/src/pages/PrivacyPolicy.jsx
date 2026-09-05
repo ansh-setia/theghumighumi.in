@@ -60,7 +60,7 @@ export default function PrivacyPolicy() {
               <strong className="text-foreground font-semibold">B. Parent & Guardian Data:</strong> Parent name, verified phone number, email address, and relationship for parent portal access.
             </div>
             <div>
-              <strong className="text-foreground font-semibold">C. Live Trip & Location Metrics:</strong> Real-time GPS coordinates, altitude checkpoints, and group photo updates collected exclusively during active expeditions for parent safety broadcasts.
+              <strong className="text-foreground font-semibold">C. Trip & Itinerary Updates:</strong> Verified itinerary checkpoints, accommodation details, and group photo updates collected during active expeditions for parent updates.
             </div>
           </div>
         </div>
@@ -74,7 +74,7 @@ export default function PrivacyPolicy() {
 
           <ul className="list-disc list-inside space-y-2 text-sm text-muted-foreground leading-relaxed">
             <li>Facilitating trip bookings, itinerary updates, and student group matching.</li>
-            <li>Providing real-time trip safety broadcasts and live location updates to verified parents.</li>
+            <li>Providing trip details, leader info, and verified itinerary updates to parents via the Parent Portal.</li>
             <li>Ensuring wilderness medical readiness and emergency response coordination.</li>
             <li>Sending essential booking confirmations, safety briefs, and post-trip memories.</li>
           </ul>

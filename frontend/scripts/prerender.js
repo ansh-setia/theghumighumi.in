@@ -54,38 +54,42 @@ const TRIP_METADATA = {
 // Route-specific content catalog (student-voiced, keyword-rich)
 const ROUTE_CONTENT = {
   "": {
-    title: "Students Explore Freely, Parents Stay Connected",
-    description: "Curated student journeys where freedom finds reassurance. Safe, verified expeditions for university students with live parent tracking and 24/7 emergency response.",
+    title: "College Trips Made Easy & Safer | Ghumi Ghumi — Student Travel India",
+    description: "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop. College trip sorted.",
     image: `${DOMAIN}/og-cover.jpg`,
-    heading: "Students Explore Freely, Parents Stay Connected.",
-    subheading: "India's First Curated Student Travel Platform.",
+    heading: "Your college trip, finally sorted.",
+    subheading: "Ghumi Ghumi organises student trips that are fun, affordable, and structured — so you can actually go, and your parents can actually say yes.",
     content: `
       <section>
-        <p>Curated student journeys where freedom finds reassurance. Trusted by 500+ university student travellers across India with verified 24/7 emergency response center access and real-time parent GPS portal.</p>
+        <p>Trusted by 500+ students across North India.</p>
         
+        <h2>Why students (and their parents) choose Ghumi Ghumi</h2>
+        <ul>
+          <li><strong>Organised group travel</strong> — You're not figuring out transport, stay, and food on your own. We handle the logistics so you just show up.</li>
+          <li><strong>Certified trip leaders</strong> — Every trip has a verified trip leader responsible for the group. Someone's always got your back.</li>
+          <li><strong>Parent Portal</strong> — Parents can access trip details, itinerary, and trip leader info. They stay informed. You stay independent.</li>
+          <li><strong>Student pricing</strong> — Early bird rates, shared accommodation options, no hidden fees. Built for college budgets.</li>
+        </ul>
+
+        <p><a href="/trips">See upcoming trips →</a></p>
+        <p><a href="/safety">Travelling with girls in the group? Here's how we make it work.</a></p>
+
         <h2>Featured Student Expeditions</h2>
         <ul>
           <li><strong>Shimla-Kufri Expedition (2D / 1N):</strong> From ₹3,499. High-altitude mountain retreat across colonial ridge trails, deluxe resort stay, Volvo travel, and alpine bonfires.</li>
           <li><strong>Kasauli Day Out (1 Day):</strong> From ₹1,899. Pine forest nature walks on Gilbert Trail, heritage views, and college crew day trips.</li>
         </ul>
 
-        <h2>Why University Students & Parents Choose Ghumi Ghumi</h2>
-        <ul>
-          <li><strong>24/7 Response Center:</strong> Live operations desk continuously monitoring route status, weather, and transport milestones.</li>
-          <li><strong>The Parent Portal:</strong> Secure access for parents with live GPS check-ins, accommodation contact details, and direct trek captain communication.</li>
-          <li><strong>Female Traveller Safety:</strong> Strict zero-tolerance harassment codes, verified stays, gender-segregated dorm options, and female trek marshals.</li>
-          <li><strong>Verified Peer Community:</strong> Travel exclusively with verified university students from colleges across India.</li>
-          <li><strong>Transparent Student Pricing:</strong> Early bird rates and quad/triple/double sharing options with no hidden booking fees.</li>
-        </ul>
-
         <h2>Frequently Asked Questions</h2>
         <dl>
-          <dt><strong>How does Ghumi Ghumi ensure student safety on trips?</strong></dt>
-          <dd>Every expedition includes certified trek leaders trained in Wilderness First Aid, 24/7 medical response desk access, vetted accommodations, and our proprietary Parent Portal.</dd>
-          <dt><strong>Can parents track students during the journey?</strong></dt>
-          <dd>Yes. Parents receive a secure login code to view live milestone check-ins, accommodation details, and direct contact with trip leaders.</dd>
-          <dt><strong>Who travels on Ghumi Ghumi trips?</strong></dt>
-          <dd>Our expeditions are curated exclusively for university students and young adults seeking verified, safe community travel experiences across India.</dd>
+          <dt><strong>Who is responsible for the group during a trip?</strong></dt>
+          <dd>Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal.</dd>
+          <dt><strong>Can my parents see where I am during the trip?</strong></dt>
+          <dd>The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip.</dd>
+          <dt><strong>Is Ghumi Ghumi suitable for girls travelling without family?</strong></dt>
+          <dd>Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time.</dd>
+          <dt><strong>What happens in an emergency during a trip?</strong></dt>
+          <dd>Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure.</dd>
         </dl>
       </section>
     `,
@@ -108,22 +112,41 @@ const ROUTE_CONTENT = {
     `,
   },
   "safety": {
-    title: "Student Travel Safety & Parent Portal",
-    description: "Learn how Ghumi Ghumi ensures 100% student safety across India with 24/7 emergency response, female-friendly security, certified trek leaders, and real-time Parent GPS portal.",
+    title: "Safe Student Travel in India | How Ghumi Ghumi Works | Student Group Trips",
+    description: "Ghumi Ghumi organises structured student group trips with certified trip leaders, transparent itineraries, and an optional Parent Portal. Designed with student safety in mind.",
     image: `${DOMAIN}/og-safety.jpg`,
-    heading: "Where Student Freedom Meets Total Reassurance",
-    subheading: "Our 4 Pillars of Student Travel Safety & Parent Transparency",
+    heading: "Safe student travel — here's how we make it work",
+    subheading: "Travelling as a student comes with real concerns — for you and for your parents. Ghumi Ghumi is built around addressing those concerns without taking away the experience.",
     content: `
       <section>
-        <p>We built Ghumi Ghumi so university students can explore India fearlessly while parents enjoy complete peace of mind. Every journey is engineered with medical backups, verified leaders, and real-time connectivity.</p>
+        <p>Travelling as a student comes with real concerns — for you and for your parents. Ghumi Ghumi is built around addressing those concerns without taking away the experience.</p>
         
-        <h2>Our 4 Pillars of Student Safety</h2>
-        <ol>
-          <li><strong>Female Traveller Safety & Vetted Peers:</strong> Over 45% of our travellers are young women. We enforce strict anti-harassment codes, vetted female-friendly stays, gender-separated rooms, and verified college ID checks.</li>
-          <li><strong>24/7 Operations Desk & Emergency Response:</strong> Our operations team tracks every vehicle and trail milestone with on-call medical response partners in Shimla, Manali, Rishikesh, and Delhi.</li>
-          <li><strong>The Dedicated Parent Portal:</strong> Live journey milestones, hotel contact numbers, trip leader phone numbers, and daily photo check-ins accessible via a private Parent Access Code.</li>
-          <li><strong>Certified Mountain Leaders & First Aid:</strong> Trek captains carry Wilderness First Aid kits, pulse oximeters, and emergency medication.</li>
-        </ol>
+        <h2>What every Ghumi Ghumi trip includes</h2>
+        <ul>
+          <li><strong>Certified trip leader</strong> — Every group travels with a verified trip leader who is responsible for the group throughout the journey.</li>
+          <li><strong>Structured itinerary</strong> — You know where you're going, when, and what's happening. No last-minute chaos.</li>
+          <li><strong>Organised group travel</strong> — You travel with other verified students, not strangers. The group is the safety net.</li>
+          <li><strong>24/7 response access</strong> — Emergency contact is always available during the trip.</li>
+        </ul>
+
+        <h2>The Parent Portal</h2>
+        <p>The Parent Portal is an optional feature students can choose to share with their parents. Depending on the trip, parents can access trip details, the itinerary, and trip leader information. It's designed to give parents enough visibility to feel comfortable — without turning the trip into a surveillance exercise.</p>
+        <p>Students get the freedom to travel. Parents get the reassurance they need to say yes.</p>
+
+        <h2>For female students</h2>
+        <p>Many of our travellers are young women navigating parental concerns around overnight or out-of-city travel. Ghumi Ghumi's organised group model, certified trip leaders, and transparent itineraries are designed to make student travel more accessible — including for students who face additional restrictions at home.</p>
+
+        <h2>Frequently asked questions</h2>
+        <dl>
+          <dt><strong>Who is responsible for the group during a trip?</strong></dt>
+          <dd>Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal.</dd>
+          <dt><strong>Can my parents see where I am during the trip?</strong></dt>
+          <dd>The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip.</dd>
+          <dt><strong>Is Ghumi Ghumi suitable for girls travelling without family?</strong></dt>
+          <dd>Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time.</dd>
+          <dt><strong>What happens in an emergency during a trip?</strong></dt>
+          <dd>Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure.</dd>
+        </dl>
       </section>
     `,
   },
@@ -154,15 +177,45 @@ const ROUTE_CONTENT = {
     `,
   },
   "blog/kasauli": {
-    title: "Why Kasauli is the Ultimate Weekend Reset from College Burnout",
-    description: "A student guide to pine trails, roadside maggi, and escaping semester exams in the Shivalik hills.",
+    title: "Kasauli Day Out from Chandigarh — What to Expect (Honest Student Take)",
+    description: "Planning a Kasauli day trip from Chandigarh? Here's what the place is actually like, what to do, and why it works perfectly as a college day out — even if your parents are strict about overnight trips.",
     image: `${DOMAIN}/og-kasauli.jpg`,
-    heading: "Ditching Semester Stress for Pine Forests and Ridge Sunsets",
-    subheading: "A Student's Guide to Kasauli • 3 Days",
+    heading: "Kasauli Day Out from Chandigarh — What to Expect (Honest Student Take)",
+    subheading: "An honest student take on pine trails, day trip curfews, and getting parental approval.",
     content: `
       <article>
-        <p>Between back-to-back 8:30 AM lectures, assignment deadlines, and hostel food fatigue, there comes a point in the semester where your brain simply begs for an exit. That’s how five of us ended up booking the Ghumi Ghumi weekend escape to Kasauli. Just four hours from Chandigarh and Delhi, the moment the bus hit the pine-covered bends of the Shivalik hills, the campus noise completely melted away.</p>
-        <p>We spent mornings hiking the dirt tracks of Gilbert Nature Trail—watching the morning mist roll over deep green valleys—and evenings huddled around roadside stalls sipping steaming adrak chai and sharing honest life stories. With vetted group stays, certified trek captains handling every detail, and our parents relaxed thanks to live updates on the Parent Portal, we had zero anxiety. If you need a pocket-friendly weekend to recharge your mental battery with good humans, Kasauli is it.</p>
+        <p>Kasauli doesn't look like much on the map. It's a small hill station in Himachal — quieter than Shimla, less crowded than Manali, not the kind of place that goes viral on Instagram every other week.</p>
+        <p>That's actually why it works so well for a college day trip.</p>
+
+        <h2>Getting there from Chandigarh</h2>
+        <p>It's about 1.5 to 2 hours by road depending on traffic. Close enough that you're not spending half the day just travelling. Far enough that it genuinely feels like you've escaped.</p>
+
+        <h2>What's actually there</h2>
+        <p>The main things to do in Kasauli:</p>
+        <ul>
+          <li><strong>Gilbert Nature Trail</strong> — An easy walk through pine and oak forest. It's peaceful, it's pretty, and it doesn't require any trekking experience. Good for a group that just wants to walk, talk, and take decent photos without it feeling like a workout.</li>
+          <li><strong>Manki Point</strong> — The highest point in Kasauli. Views of the Shivalik hills and, on a clear day, parts of Chandigarh. Worth the walk up.</li>
+          <li><strong>Christ Church and the cantonment area</strong> — Old colonial architecture, quiet lanes, the kind of place that looks good in photos without trying too hard.</li>
+          <li><strong>The market</strong> — Small, local, nothing fancy. Good for chai and snacks.</li>
+        </ul>
+
+        <h2>Why it works as a student day trip</h2>
+        <p>Kasauli has a curfew for visitors after sunset — which means it's naturally a day trip destination. You're not staying overnight, which makes it easier to get parental approval, fits within most college hostel curfews, and keeps the whole thing simple to plan.</p>
+        <p>It's a good first trip for groups where some people have never really travelled with friends before, or where parents are on the fence about letting them go.</p>
+
+        <h2>What to keep in mind</h2>
+        <ul>
+          <li>Carry cash — not everything in Kasauli accepts UPI or cards</li>
+          <li>Wear comfortable shoes — the trails are easy but you'll be walking</li>
+          <li>It can get cold even in September, especially at higher points — carry a light jacket</li>
+          <li>Entry to certain parts of the cantonment area requires ID proof</li>
+        </ul>
+
+        <h2>The honest take</h2>
+        <p>Kasauli isn't going to be the most thrilling trip you ever take. But it's calm, it's easy, it's beautiful in a quiet way, and it's the kind of place where you actually get to talk to your friends without the chaos of a bigger destination. Sometimes that's exactly what a college trip should be.</p>
+        <p>If you're looking at doing this with a group — Ghumi Ghumi runs organised day outs to Kasauli from Chandigarh with transport, a trip leader, and the option to share trip details with parents through the Parent Portal.</p>
+
+        <p><a href="/trips/kasauli-day-out-16aug">See the Kasauli Day Out trip →</a></p>
       </article>
     `,
   },
@@ -198,7 +251,7 @@ const ROUTE_CONTENT = {
     image: `${DOMAIN}/og-cover.jpg`,
     heading: "Privacy Policy",
     subheading: "How we protect student and parent information.",
-    content: "<p>Ghumi Ghumi is committed to protecting the privacy and security of our student travellers and parents. Emergency contact numbers and GPS location data are strictly safeguarded.</p>",
+    content: "<p>Ghumi Ghumi is committed to protecting the privacy and security of our student travellers and parents. Emergency contact numbers and travel details are strictly safeguarded.</p>",
   },
   "terms-of-service": {
     title: "Terms of Service",
@@ -219,7 +272,7 @@ const ORGANIZATION_SCHEMA = {
   "url": "https://theghumighumi.in",
   "logo": "https://theghumighumi.in/logo.svg",
   "image": DEFAULT_OG_IMAGE,
-  "description": "India's First Curated Student Travel Platform. Safe, verified expeditions for university students with live parent tracking and 24/7 emergency response.",
+  "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
   "telephone": "+919149151900",
   "email": "ghumighumisite@gmail.com",
   "priceRange": "₹1,499 - ₹12,999",
@@ -239,26 +292,34 @@ const FAQ_SCHEMA = {
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "How does Ghumi Ghumi ensure student safety on trips?",
+      "name": "Who is responsible for the group during a trip?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Every Ghumi Ghumi expedition includes certified trek leaders, 24/7 medical response access, vetted accommodation, and an exclusive Parent Portal with real-time GPS check-ins and photo updates."
+        "text": "Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal."
       }
     },
     {
       "@type": "Question",
-      "name": "Can parents track students during the trip?",
+      "name": "Can my parents see where I am during the trip?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Parents receive a secure login code to our dedicated Parent Portal, which displays live trek status, verified milestone updates, accommodation details, and direct contact with trip leaders."
+        "text": "The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip."
       }
     },
     {
       "@type": "Question",
-      "name": "Who travels on Ghumi Ghumi trips?",
+      "name": "Is Ghumi Ghumi suitable for girls travelling without family?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Our trips are exclusively curated for university students and young adults seeking verified, safe community travel experiences across India."
+        "text": "Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens in an emergency during a trip?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure."
       }
     }
   ]
@@ -318,14 +379,14 @@ function enrichHtml(pristineHtml, route) {
   const title = trip
     ? `${trip.name} (${trip.duration}) — Ghumi Ghumi Student Expeditions`
     : routeData
-    ? `${routeData.title} | Ghumi Ghumi`
+    ? (routeData.title.includes("Ghumi Ghumi") ? routeData.title : `${routeData.title} | Ghumi Ghumi`)
     : `${route.charAt(0).toUpperCase() + route.slice(1)} | Ghumi Ghumi`;
 
   const description = trip
     ? `${trip.description} Verified university student expedition starting from ₹${trip.price}. Includes ${trip.inclusions.slice(0, 2).join(", ")}.`
     : routeData
     ? routeData.description
-    : "Curated student journeys where freedom finds reassurance. Safe, verified expeditions for university students with live parent tracking and 24/7 response.";
+    : "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and an optional Parent Portal.";
 
   const image = trip ? trip.image : (routeData && routeData.image ? routeData.image : DEFAULT_OG_IMAGE);
   const canonicalUrl = route ? `${DOMAIN}/${route}` : DOMAIN;
@@ -436,7 +497,9 @@ function cleanHtml(rawHtml) {
   let cleaned = rawHtml;
   // Reset #root back to empty container
   cleaned = cleaned.replace(/<div id="root">[\s\S]*?<\/div>/, '<div id="root"></div>');
-  // Remove previously injected metadata & schema block if re-running
+  // Remove any template meta description, canonical, OG, and Twitter tags
+  cleaned = cleaned.replace(/<meta name="description" content="[^"]*"\s*\/?>\s*/gi, "");
+  cleaned = cleaned.replace(/<link rel="canonical" href="[^"]*"\s*\/?>\s*/gi, "");
   cleaned = cleaned.replace(/<!-- Primary Meta Tags -->[\s\S]*?(?=<script|<\/head>)/gi, "");
   // Remove any leftover duplicate schema scripts
   cleaned = cleaned.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
