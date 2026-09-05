@@ -14,9 +14,9 @@ export default function Membership() {
     },
     {
       icon: ShieldCheck,
-      title: "Parent Safety Portal & Live SOS",
-      desc: "Real-time updates, verified trek leader logs, and direct emergency safety reporting.",
-      tag: "Live Safety"
+      title: "Parent Safety Portal & SOS Contact",
+      desc: "Trip updates, verified trek leader logs, and direct emergency safety reporting.",
+      tag: "Safety & Support"
     },
     {
       icon: Sparkles,
@@ -51,7 +51,7 @@ export default function Membership() {
           </h1>
 
           <p className="text-xs sm:text-base md:text-lg text-[#F8F6F2]/85 max-w-2xl mx-auto font-light leading-relaxed px-2">
-            Claim your free Ghumi Ghumi Membership today to unlock exclusive trek slots, parent live-tracking, gear discounts, and certified mountain safety.
+            Claim your free Ghumi Ghumi Membership today to unlock exclusive trek slots, Parent Portal access, gear discounts, and certified mountain safety.
           </p>
 
           <div className="pt-2 sm:pt-4 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 w-full max-w-md mx-auto sm:max-w-none">

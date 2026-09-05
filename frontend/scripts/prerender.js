@@ -21,32 +21,48 @@ const DEFAULT_OG_IMAGE = `${DOMAIN}/og-cover.jpg`;
 // Catalog of known trip details with branded OG cards and verified details
 const TRIP_METADATA = {
   "shimla-kufri-2d-1n": {
-    name: "Shimla-Kufri (2D/1N)",
+    name: "Shimla-Kufri",
+    title: "Shimla-Kufri 2D/1N Student Trip from Chandigarh | Ghumi Ghumi",
     destination: "Shimla & Kufri, Himachal Pradesh",
-    duration: "2D / 1N",
+    originCity: "Chandigarh",
+    duration: "2D/1N",
     price: 3499,
-    description: "A high-altitude student expedition across colonial ridge trails, pine forests, and alpine cedar glades.",
+    metaDescription: "2D/1N student trip to Shimla and Kufri from Chandigarh starting ₹3,499. Transport, stay, meals, DJ night and a certified trip leader included. College trip sorted.",
+    description: "2D/1N student trip to Shimla and Kufri from Chandigarh starting ₹3,499. Transport, stay, meals, DJ night and a certified trip leader included. College trip sorted.",
     image: `${DOMAIN}/og-shimla.jpg`,
+    aboutParagraphs: [
+      "Shimla + Kufri in 2 days — it's one of the most popular student trips from Chandigarh, and honestly it makes sense. Close enough that you're not wasting half the trip just travelling, far enough that it actually feels like a getaway.",
+      "This is a proper overnight trip. You get the mall road, the views from Kufri, a DJ night, and enough downtime to actually enjoy being there with your friends — without having to plan a single thing yourself.",
+      "Transport, stay, meals, a trip leader, and the full itinerary are sorted. You just need to convince your parents, pack your bag, and show up."
+    ],
     inclusions: [
       "AC Semi-Sleeper Volvo travel",
       "Stay in deluxe mountain resort",
       "All meals included (Breakfast & Dinner)",
-      "Local guided tour & bonfire night",
-      "Certified trek leader & 24/7 safety response"
+      "DJ Night & local sightseeing in Kufri",
+      "Certified trip leader & emergency support"
     ],
   },
   "kasauli-day-out-16aug": {
-    name: "Kasauli Day Out - 16Aug",
+    name: "Kasauli Day Out",
+    title: "Kasauli Day Out 1 Day Student Trip from Chandigarh | Ghumi Ghumi",
     destination: "Kasauli, Himachal Pradesh",
+    originCity: "Chandigarh",
     duration: "1 Day",
     price: 1899,
-    description: "A day-long exploration of heritage pine forest nature walks, Christ Church, and Gilbert Trail.",
+    metaDescription: "1 Day student trip to Kasauli from Chandigarh starting ₹1,899. Round-trip transport, Gilbert Trail nature walk, snacks and certified trip leader included. College trip sorted.",
+    description: "1 Day student trip to Kasauli from Chandigarh starting ₹1,899. Round-trip transport, Gilbert Trail nature walk, snacks and certified trip leader included. College trip sorted.",
     image: `${DOMAIN}/og-kasauli.jpg`,
+    aboutParagraphs: [
+      "A day trip to Kasauli from Chandigarh — it's the easiest getaway when you want a break from campus without dealing with overnight permissions. Quick drive up, pine-scented air, and back before curfew.",
+      "You get the scenic Gilbert Trail walk, Christ Church heritage views, local market vibes, and quiet hill time with your friends — all with zero planning hassle.",
+      "Round-trip AC transport, nature walk, snacks, and a certified trip leader are all sorted. Pack your light jacket and let's go."
+    ],
     inclusions: [
       "Comfortable round-trip AC transportation",
       "Guided nature walk on Gilbert Trail",
       "Evening snacks & refreshments",
-      "Certified trek leader support"
+      "Certified trip leader support"
     ],
   },
 };
@@ -61,8 +77,6 @@ const ROUTE_CONTENT = {
     subheading: "Ghumi Ghumi organises student trips that are fun, affordable, and structured — so you can actually go, and your parents can actually say yes.",
     content: `
       <section>
-        <p>Trusted by 500+ students across North India.</p>
-        
         <h2>Why students (and their parents) choose Ghumi Ghumi</h2>
         <ul>
           <li><strong>Organised group travel</strong> — You're not figuring out transport, stay, and food on your own. We handle the logistics so you just show up.</li>
@@ -76,21 +90,9 @@ const ROUTE_CONTENT = {
 
         <h2>Featured Student Expeditions</h2>
         <ul>
-          <li><strong>Shimla-Kufri Expedition (2D / 1N):</strong> From ₹3,499. High-altitude mountain retreat across colonial ridge trails, deluxe resort stay, Volvo travel, and alpine bonfires.</li>
-          <li><strong>Kasauli Day Out (1 Day):</strong> From ₹1,899. Pine forest nature walks on Gilbert Trail, heritage views, and college crew day trips.</li>
+          <li><strong><a href="/trips/shimla-kufri-2d-1n">Shimla-Kufri 2D/1N Student Trip from Chandigarh</a>:</strong> From ₹3,499. Overnight trip with Mall Road, Kufri views, DJ night, transport, stay, and meals included.</li>
+          <li><strong><a href="/trips/kasauli-day-out-16aug">Kasauli Day Out 1 Day Student Trip from Chandigarh</a>:</strong> From ₹1,899. Quick drive up, Gilbert Trail nature walk, heritage spots, snacks, and back before curfew.</li>
         </ul>
-
-        <h2>Frequently Asked Questions</h2>
-        <dl>
-          <dt><strong>Who is responsible for the group during a trip?</strong></dt>
-          <dd>Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal.</dd>
-          <dt><strong>Can my parents see where I am during the trip?</strong></dt>
-          <dd>The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip.</dd>
-          <dt><strong>Is Ghumi Ghumi suitable for girls travelling without family?</strong></dt>
-          <dd>Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time.</dd>
-          <dt><strong>What happens in an emergency during a trip?</strong></dt>
-          <dd>Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure.</dd>
-        </dl>
       </section>
     `,
   },
@@ -105,14 +107,15 @@ const ROUTE_CONTENT = {
         <p>Explore upcoming curated trips designed exclusively for university students. Transparent pricing, quad/triple sharing options, and certified trek leaders.</p>
         <h2>Current Expeditions</h2>
         <ul>
-          <li><strong>Shimla-Kufri (2D/1N):</strong> From ₹3,499. High-altitude mountain retreat across colonial trails and alpine glades.</li>
-          <li><strong>Kasauli Day Out:</strong> From ₹1,899. Pine forest nature walks, Gilbert Trail, and heritage churches.</li>
+          <li><strong>Shimla-Kufri 2D/1N Student Trip from Chandigarh:</strong> From ₹3,499. Overnight trip with Mall Road, Kufri views, DJ night, transport, stay, and meals included.</li>
+          <li><strong>Kasauli Day Out 1 Day Student Trip from Chandigarh:</strong> From ₹1,899. Quick drive up, Gilbert Trail nature walk, heritage spots, snacks, and back before curfew.</li>
         </ul>
       </section>
     `,
   },
   "safety": {
-    title: "Safe Student Travel in India | How Ghumi Ghumi Works | Student Group Trips",
+    title: "Safe Student Travel in India | How Ghumi Ghumi Works",
+    ogTitle: "Safe Student Travel in India | Ghumi Ghumi",
     description: "Ghumi Ghumi organises structured student group trips with certified trip leaders, transparent itineraries, and an optional Parent Portal. Designed with student safety in mind.",
     image: `${DOMAIN}/og-safety.jpg`,
     heading: "Safe student travel — here's how we make it work",
@@ -130,8 +133,8 @@ const ROUTE_CONTENT = {
         </ul>
 
         <h2>The Parent Portal</h2>
-        <p>The Parent Portal is an optional feature students can choose to share with their parents. Depending on the trip, parents can access trip details, the itinerary, and trip leader information. It's designed to give parents enough visibility to feel comfortable — without turning the trip into a surveillance exercise.</p>
-        <p>Students get the freedom to travel. Parents get the reassurance they need to say yes.</p>
+        <p>The Parent Portal is an optional feature students can choose to share with their parents. Depending on the trip, parents can access trip details, the itinerary, and trip leader information.</p>
+        <p>It's designed to give parents enough visibility to feel comfortable — without turning the trip into a surveillance exercise. Students get the freedom to travel. Parents get the reassurance they need to say yes.</p>
 
         <h2>For female students</h2>
         <p>Many of our travellers are young women navigating parental concerns around overnight or out-of-city travel. Ghumi Ghumi's organised group model, certified trip leaders, and transparent itineraries are designed to make student travel more accessible — including for students who face additional restrictions at home.</p>
@@ -145,7 +148,7 @@ const ROUTE_CONTENT = {
           <dt><strong>Is Ghumi Ghumi suitable for girls travelling without family?</strong></dt>
           <dd>Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time.</dd>
           <dt><strong>What happens in an emergency during a trip?</strong></dt>
-          <dd>Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure.</dd>
+          <dd>Trip leaders are trained for emergency response and have support access throughout the trip. Emergency contact details are always shared with students before departure.</dd>
         </dl>
       </section>
     `,
@@ -319,7 +322,7 @@ const FAQ_SCHEMA = {
       "name": "What happens in an emergency during a trip?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure."
+        "text": "Trip leaders are trained for emergency response and have support access throughout the trip. Emergency contact details are always shared with students before departure."
       }
     }
   ]
@@ -377,13 +380,19 @@ function enrichHtml(pristineHtml, route) {
   const routeData = ROUTE_CONTENT[route] || null;
 
   const title = trip
-    ? `${trip.name} (${trip.duration}) — Ghumi Ghumi Student Expeditions`
+    ? trip.title
     : routeData
     ? (routeData.title.includes("Ghumi Ghumi") ? routeData.title : `${routeData.title} | Ghumi Ghumi`)
     : `${route.charAt(0).toUpperCase() + route.slice(1)} | Ghumi Ghumi`;
 
+  const ogTitle = trip
+    ? trip.title
+    : routeData && routeData.ogTitle
+    ? routeData.ogTitle
+    : title;
+
   const description = trip
-    ? `${trip.description} Verified university student expedition starting from ₹${trip.price}. Includes ${trip.inclusions.slice(0, 2).join(", ")}.`
+    ? trip.metaDescription
     : routeData
     ? routeData.description
     : "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and an optional Parent Portal.";
@@ -403,9 +412,9 @@ function enrichHtml(pristineHtml, route) {
   // Schema generation
   let schemaBlock = "";
   if (route === "") {
-    schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>\n<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
+    schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>`;
   } else if (route === "safety") {
-    schemaBlock = `<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
+    schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>\n<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
   } else if (trip) {
     schemaBlock = `<script type="application/ld+json">${JSON.stringify(createTripSchema(slug, trip))}</script>`;
   }
@@ -420,7 +429,7 @@ function enrichHtml(pristineHtml, route) {
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Ghumi Ghumi">
     <meta property="og:url" content="${canonicalUrl}">
-    <meta property="og:title" content="${title}">
+    <meta property="og:title" content="${ogTitle}">
     <meta property="og:description" content="${description}">
     <meta property="og:image" content="${image}">
     <meta property="og:image:secure_url" content="${image}">
@@ -431,7 +440,7 @@ function enrichHtml(pristineHtml, route) {
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="${canonicalUrl}">
-    <meta name="twitter:title" content="${title}">
+    <meta name="twitter:title" content="${ogTitle}">
     <meta name="twitter:description" content="${description}">
     <meta name="twitter:image" content="${image}">
 
@@ -444,17 +453,17 @@ function enrichHtml(pristineHtml, route) {
     visibleContent = `
       <main style="padding: 2rem; max-width: 900px; margin: auto; font-family: system-ui, -apple-system, sans-serif;">
         <header>
-          <h1>${trip.name}</h1>
+          <h1>${trip.name} ${trip.duration} Student Trip from ${trip.originCity}</h1>
           <p><strong>Destination:</strong> ${trip.destination}</p>
           <p><strong>Duration:</strong> ${trip.duration}</p>
           <p><strong>Starting Price:</strong> ₹${trip.price}</p>
         </header>
         <section>
-          <h2>About This Expedition</h2>
-          <p>${trip.description}</p>
+          <h2>About this trip</h2>
+          ${(trip.aboutParagraphs || [trip.description]).map((p) => `<p>${p}</p>`).join("\n          ")}
           <h3>Inclusions</h3>
           <ul>${trip.inclusions.map((i) => `<li>${i}</li>`).join("")}</ul>
-          <p><em>Verified University Student Expedition • Certified Mountain Captains & 24/7 Operations Desk</em></p>
+          <p><a href="/safety">Travelling as a group with female students? See how we handle safety →</a></p>
         </section>
       </main>
     `;

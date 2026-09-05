@@ -35,8 +35,8 @@ export default function ParentLogin() {
         <div className="absolute inset-0 bg-black/40"/>
         <div className="relative z-10 h-full flex flex-col justify-end p-12 text-white">
           <span className="label-caps text-white/80">Parent Access</span>
-          <h2 className="mt-3 font-display text-4xl tracking-tight max-w-md">Your child. Live, from base camp.</h2>
-          <p className="text-white/70 mt-3 max-w-sm text-sm">Use the trip code and common password shared by the school or trek operator.</p>
+          <h2 className="mt-3 font-display text-4xl tracking-tight max-w-md">Stay informed. Every step of the way.</h2>
+          <p className="text-white/70 mt-3 max-w-sm text-sm">Use the trip code and password shared by the trip leader or school.</p>
         </div>
       </div>
       <div className="flex items-center justify-center p-6 bg-background">

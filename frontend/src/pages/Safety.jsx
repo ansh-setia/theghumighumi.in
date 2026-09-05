@@ -18,7 +18,7 @@ const SAFETY_FAQS = [
   },
   {
     q: "What happens in an emergency during a trip?",
-    a: "Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure."
+    a: "Trip leaders are trained for emergency response and have support access throughout the trip. Emergency contact details are always shared with students before departure."
   }
 ];
 
@@ -26,22 +26,41 @@ export default function Safety() {
   return (
     <div className="bg-background text-foreground min-h-screen">
       <SEO
-        title="Safe Student Travel in India | How Ghumi Ghumi Works | Student Group Trips"
+        title="Safe Student Travel in India | How Ghumi Ghumi Works"
         description="Ghumi Ghumi organises structured student group trips with certified trip leaders, transparent itineraries, and an optional Parent Portal. Designed with student safety in mind."
         canonical="/safety"
         image="https://theghumighumi.in/og-safety.jpg"
-        schema={{
-          "@context": "https://schema.org",
-          "@type": "FAQPage",
-          "mainEntity": SAFETY_FAQS.map(faq => ({
-            "@type": "Question",
-            "name": faq.q,
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": faq.a
+        schema={[
+          {
+            "@context": "https://schema.org",
+            "@type": "TravelAgency",
+            "name": "Ghumi Ghumi",
+            "alternateName": "TheGhumiGhumi",
+            "url": "https://theghumighumi.in",
+            "logo": "https://theghumighumi.in/logo.svg",
+            "image": "https://theghumighumi.in/og-cover.jpg",
+            "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
+            "telephone": "+919149151900",
+            "email": "ghumighumisite@gmail.com",
+            "priceRange": "₹1,499 - ₹12,999",
+            "address": {
+              "@type": "PostalAddress",
+              "addressCountry": "IN"
             }
-          }))
-        }}
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "mainEntity": SAFETY_FAQS.map(faq => ({
+              "@type": "Question",
+              "name": faq.q,
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": faq.a
+              }
+            }))
+          }
+        ]}
       />
 
       {/* HERO SECTION */}
@@ -61,7 +80,7 @@ export default function Safety() {
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <Button asChild className="rounded-full bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white px-7 h-11">
-            <Link to="/trips">See Upcoming Trips →</Link>
+            <Link to="/trips">See upcoming trips →</Link>
           </Button>
           <Button asChild variant="outline" className="rounded-full border-border hover:bg-muted px-7 h-11">
             <Link to="/parent-login">Access Parent Portal</Link>
@@ -76,9 +95,6 @@ export default function Safety() {
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
               What every Ghumi Ghumi trip includes
             </h2>
-            <p className="text-sm text-muted-foreground mt-2">
-              Every detail is managed so you can explore freely while families have complete peace of mind.
-            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -88,7 +104,7 @@ export default function Safety() {
               </div>
               <h3 className="font-display text-lg font-bold text-foreground">Certified trip leader</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Every group travels with a verified trip leader who is responsible for the group throughout the journey. Someone's always got your back.
+                Every group travels with a verified trip leader who is responsible for the group throughout the journey.
               </p>
             </div>
 
@@ -98,7 +114,7 @@ export default function Safety() {
               </div>
               <h3 className="font-display text-lg font-bold text-foreground">Structured itinerary</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                You know where you're going, when, and what's happening. No last-minute chaos, uncertainty, or unplanned logistical hurdles.
+                You know where you're going, when, and what's happening. No last-minute chaos.
               </p>
             </div>
 
@@ -108,7 +124,7 @@ export default function Safety() {
               </div>
               <h3 className="font-display text-lg font-bold text-foreground">Organised group travel</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                You travel with other verified students, not strangers. The group is the safety net and provides a supportive peer community.
+                You travel with other verified students, not strangers. The group is the safety net.
               </p>
             </div>
 
@@ -118,7 +134,7 @@ export default function Safety() {
               </div>
               <h3 className="font-display text-lg font-bold text-foreground">24/7 response access</h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Emergency contact is always available during the trip. Dedicated operations team ready to assist leaders and students at any hour.
+                Emergency contact is always available during the trip.
               </p>
             </div>
           </div>
@@ -133,10 +149,10 @@ export default function Safety() {
             The Parent Portal
           </h2>
           <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-2xl">
-            The Parent Portal is an optional feature students can choose to share with their parents. Depending on the trip, parents can access trip details, the itinerary, and trip leader information. It's designed to give parents enough visibility to feel comfortable — without turning the trip into a surveillance exercise.
+            The Parent Portal is an optional feature students can choose to share with their parents. Depending on the trip, parents can access trip details, the itinerary, and trip leader information.
           </p>
-          <p className="text-sm sm:text-base text-[#C8A977] font-medium leading-relaxed max-w-2xl">
-            Students get the freedom to travel. Parents get the reassurance they need to say yes.
+          <p className="text-sm sm:text-base text-white/90 leading-relaxed max-w-2xl">
+            It's designed to give parents enough visibility to feel comfortable — without turning the trip into a surveillance exercise. Students get the freedom to travel. Parents get the reassurance they need to say yes.
           </p>
           <div className="pt-2">
             <Button asChild className="rounded-full bg-[#C8A977] hover:bg-[#b59868] text-black font-semibold px-6 text-sm">

@@ -33,7 +33,7 @@ export default function SEO({
   type = "website",
   schema = null,
 }) {
-  const fullTitle = title ? `${title} | Ghumi Ghumi` : DEFAULT_TITLE;
+  const fullTitle = title ? (title.includes("Ghumi Ghumi") ? title : `${title} | Ghumi Ghumi`) : DEFAULT_TITLE;
   const fullUrl = canonical ? (canonical.startsWith("http") ? canonical : `${SITE_URL}${canonical}`) : SITE_URL;
   const fullImage = image && image.startsWith("http") ? image : `${SITE_URL}${image || DEFAULT_IMAGE}`;
 

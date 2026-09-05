@@ -73,63 +73,23 @@ export default function Home() {
         description="Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop. College trip sorted."
         canonical="/"
         image="https://theghumighumi.in/og-cover.jpg"
-        schema={[
-          {
-            "@context": "https://schema.org",
-            "@type": "TravelAgency",
-            "name": "Ghumi Ghumi",
-            "alternateName": "TheGhumiGhumi",
-            "url": "https://theghumighumi.in",
-            "logo": "https://theghumighumi.in/logo.svg",
-            "image": "https://theghumighumi.in/og-cover.jpg",
-            "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
-            "telephone": "+919149151900",
-            "email": "ghumighumisite@gmail.com",
-            "priceRange": "₹1,499 - ₹12,999",
-            "address": {
-              "@type": "PostalAddress",
-              "addressCountry": "IN"
-            }
-          },
-          {
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Who is responsible for the group during a trip?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Can my parents see where I am during the trip?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Is Ghumi Ghumi suitable for girls travelling without family?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What happens in an emergency during a trip?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Trip leaders are trained for emergency response and have 24/7 support access. Emergency contact details are always shared with students before departure."
-                }
-              }
-            ]
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "TravelAgency",
+          "name": "Ghumi Ghumi",
+          "alternateName": "TheGhumiGhumi",
+          "url": "https://theghumighumi.in",
+          "logo": "https://theghumighumi.in/logo.svg",
+          "image": "https://theghumighumi.in/og-cover.jpg",
+          "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
+          "telephone": "+919149151900",
+          "email": "ghumighumisite@gmail.com",
+          "priceRange": "₹1,499 - ₹12,999",
+          "address": {
+            "@type": "PostalAddress",
+            "addressCountry": "IN"
           }
-        ]}
+        }}
       />
 
       {/* HERO SECTION */}
@@ -201,7 +161,7 @@ export default function Home() {
 
             {/* TOP FLOATING GLASS BADGE WITH AVATARS */}
             <div className="inline-flex items-center gap-2 sm:gap-3 bg-white/15 backdrop-blur-md border border-white/25 rounded-[14px] shadow-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs md:text-sm font-medium text-[#F8F6F2] mb-3 sm:mb-5 hover:bg-white/20 transition-all cursor-default">
-              <span>Trusted by 500+ students across North India</span>
+              <span>College Trips Made Easy & Safer</span>
               <div className="flex -space-x-1.5 sm:-space-x-2 overflow-hidden items-center ml-0.5 sm:ml-1 border-l border-white/20 pl-1.5 sm:pl-2">
                 <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="Student" />
                 <img className="inline-block h-5 w-5 sm:h-6 sm:w-6 rounded-full ring-1 ring-white/60 object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80" alt="Student" />
@@ -239,10 +199,9 @@ export default function Home() {
               <Button
                 data-testid="hero-explore-trips"
                 onClick={() => nav("/trips")}
-                className="w-full sm:w-auto rounded-full bg-[#C9A44B] hover:bg-[#B8933A] text-[#1E2F24] border border-[#D9BF7A] h-11 sm:h-12 px-7 sm:px-9 text-xs sm:text-sm md:text-base font-bold shadow-[0_8px_24px_rgba(201,164,75,0.18)] hover:shadow-[0_12px_28px_rgba(201,164,75,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-[1.03] flex items-center justify-center gap-2 group"
+                className="w-full sm:w-auto rounded-full bg-[#C9A44B] hover:bg-[#B8933A] text-[#1E2F24] border border-[#D9BF7A] h-11 sm:h-12 px-7 sm:px-9 text-xs sm:text-sm md:text-base font-bold shadow-[0_8px_24px_rgba(201,164,75,0.18)] hover:shadow-[0_12px_28px_rgba(201,164,75,0.3)] transition-all duration-300 hover:-translate-y-1 hover:scale-[1.03] flex items-center justify-center gap-2 group cursor-pointer"
               >
-                <span>See upcoming trips</span>
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 text-[#1E2F24]" />
+                <span>See upcoming trips →</span>
               </Button>
 
               <Link
@@ -264,7 +223,6 @@ export default function Home() {
             <span className="text-[9px] sm:text-[10px] uppercase tracking-widest font-sans-inter">Scroll to explore</span>
             <ChevronRight className="h-3.5 w-3.5 rotate-90 animate-bounce text-[#C8A977]" />
           </div>
-
         </div>
       </section>
 
@@ -275,8 +233,8 @@ export default function Home() {
           {[
             { icon: Search, title: "Choose Trip", desc: "Browse curated paths across the globe." },
             { icon: Users, title: "Join Community", desc: "Student verification and leader matching." },
-            { icon: Compass, title: "Travel Together", desc: "Expert-led exploration with live monitoring." },
-            { icon: ShieldCheck, title: "Parents Stay Updated", desc: "Digital onboarding and real-time safety briefs." },
+            { icon: Compass, title: "Travel Together", desc: "Expert-led exploration with dedicated group support." },
+            { icon: ShieldCheck, title: "Parents Stay Updated", desc: "Trip itinerary and leader contact via the Parent Portal." },
             { icon: BookOpen, title: "Return With Stories", desc: "Return with memories and a digital logbook." },
           ].map((s, i) => (
             <div key={i} className={`flex flex-col items-center text-center ${i === 4 ? "col-span-2 sm:col-span-1" : ""}`} data-testid={`how-step-${i}`}>

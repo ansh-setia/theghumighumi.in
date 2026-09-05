@@ -998,11 +998,25 @@ export default function TripDetail() {
     ? "https://theghumighumi.in/og-kasauli.jpg"
     : (gallery[0] || trip.images?.[0] || "https://theghumighumi.in/og-cover.jpg");
 
+  const cleanTripName = (trip.name || "")
+    .replace(/\s*\([^)]*(?:D|N|Day|Night)[^)]*\)/gi, "")
+    .replace(/\s*-\s*\d+[a-zA-Z]+/g, "")
+    .trim();
+  const cleanDuration = (durationText || trip.duration || "").replace(/[()]/g, "").replace(/\s+/g, " ").trim();
+  const originCity = trip.departure_location?.name || trip.departure_city || "Chandigarh";
+  const tripPageTitle = `${cleanTripName} ${cleanDuration} Student Trip from ${originCity}`;
+  
+  const studentMetaDesc = (trip.slug === "shimla-kufri-2d-1n" || trip.name?.toLowerCase().includes("shimla"))
+    ? "2D/1N student trip to Shimla and Kufri from Chandigarh starting ₹3,499. Transport, stay, meals, DJ night and a certified trip leader included. College trip sorted."
+    : (trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli"))
+    ? "1 Day student trip to Kasauli from Chandigarh starting ₹1,899. Round-trip transport, Gilbert Trail nature walk, snacks and certified trip leader included. College trip sorted."
+    : `${cleanDuration} student trip to ${trip.destination || cleanTripName} from ${originCity} starting ₹${trip.price}. Transport, stay, meals and certified trip leader included. College trip sorted.`;
+
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
       <SEO
-        title={`${trip.name} (${durationText})`}
-        description={`${trip.description || ''} Verified university student expedition to ${trip.destination}. Includes ${trip.inclusions?.slice(0, 2)?.join(', ') || 'verified guide, stay, meals'}.`}
+        title={tripPageTitle}
+        description={studentMetaDesc}
         canonical={`/trips/${trip.slug || trip.id}`}
         image={tripOgImage}
         schema={[
@@ -1277,7 +1291,36 @@ export default function TripDetail() {
                 {isCompleted ? "Completed" : trip.status}
               </Badge>
             </div>
-            <p className="mt-6 text-base sm:text-lg leading-relaxed text-foreground/90">{trip.description}</p>
+            <div className="mt-6 space-y-4 text-base sm:text-lg leading-relaxed text-foreground/90">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">About this trip</h2>
+              {trip.slug === "shimla-kufri-2d-1n" || trip.name?.toLowerCase().includes("shimla") ? (
+                <>
+                  <p>
+                    Shimla + Kufri in 2 days — it's one of the most popular student trips from Chandigarh, and honestly it makes sense. Close enough that you're not wasting half the trip just travelling, far enough that it actually feels like a getaway.
+                  </p>
+                  <p>
+                    This is a proper overnight trip. You get the mall road, the views from Kufri, a DJ night, and enough downtime to actually enjoy being there with your friends — without having to plan a single thing yourself.
+                  </p>
+                  <p>
+                    Transport, stay, meals, a trip leader, and the full itinerary are sorted. You just need to convince your parents, pack your bag, and show up.
+                  </p>
+                </>
+              ) : trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli") ? (
+                <>
+                  <p>
+                    A day trip to Kasauli from Chandigarh — it's the easiest getaway when you want a break from campus without dealing with overnight permissions. Quick drive up, pine-scented air, and back before curfew.
+                  </p>
+                  <p>
+                    You get the scenic Gilbert Trail walk, Christ Church heritage views, local market vibes, and quiet hill time with your friends — all with zero planning hassle.
+                  </p>
+                  <p>
+                    Round-trip AC transport, nature walk, snacks, and a certified trip leader are all sorted. Pack your light jacket and let's go.
+                  </p>
+                </>
+              ) : (
+                <p>{trip.description}</p>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1357,11 +1400,19 @@ export default function TripDetail() {
                       </CardContent>
                     </Card>
                   )}
+                  <div className="md:col-span-2 pt-2">
+                    <Link
+                      to="/safety"
+                      className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-emerald-800 dark:text-emerald-300 hover:underline"
+                    >
+                      Travelling as a group with female students? See how we handle safety →
+                    </Link>
+                  </div>
                 </TabsContent>
 
                 <TabsContent value="map" className="mt-6">
                   <MapView markers={mapMarkers} polylinePoints={polyline} height="440px"/>
-                  <p className="mt-3 text-xs text-muted-foreground">Route shown is planned; live tracking begins on trek day for parents.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">Route shown is planned; trip details and itinerary are shared via the Parent Portal.</p>
                 </TabsContent>
 
                 <TabsContent value="travel" className="mt-6">
