@@ -92,7 +92,7 @@ export default function TopNav() {
 
           <NavLink
             data-testid="nav-parent"
-            to="/parent-login"
+            to="/safety"
             className={({ isActive }) =>
               `relative px-3.5 py-1 text-sm font-medium transition-all duration-300 group ${
                 isActive
@@ -103,7 +103,7 @@ export default function TopNav() {
           >
             {({ isActive }) => (
               <>
-                <span>For Parents</span>
+                <span>Safety & Parents</span>
                 <span
                   className={`absolute bottom-0 left-3 right-3 h-[2px] bg-[#C8A977] dark:bg-[#F5C754] rounded-full transition-all duration-300 transform origin-center ${
                     isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0 group-hover:scale-x-50 group-hover:opacity-60"
@@ -230,7 +230,7 @@ export default function TopNav() {
             </NavLink>
 
             <NavLink
-              to="/parent-login"
+              to="/safety"
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>
                 isActive
@@ -238,7 +238,7 @@ export default function TopNav() {
                   : "text-foreground/80 hover:text-[#0F281E] dark:hover:text-white py-1 pl-3 transition-colors"
               }
             >
-              For Parents
+              Safety & Parents
             </NavLink>
 
             <a

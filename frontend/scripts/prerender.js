@@ -4,21 +4,21 @@
  * Generates static HTML pre-rendered pages with:
  * - Real visible semantic content inside #root for crawlers without JS
  * - Unique per-page <title>, <meta name="description">, <link rel="canonical">
- * - Absolute 1200x630 OpenGraph and Twitter cards for WhatsApp & social sharing
- * - Rich Schema.org JSON-LD structured data (TouristTrip, Product, AggregateRating, Organization, FAQPage)
+ * - Custom branded 1200x630 OpenGraph cards for WhatsApp & social sharing
+ * - Compliant Schema.org JSON-LD structured data (no fabricated review ratings)
  * - Compliant XML sitemap and robots.txt
  */
 
 const fs = require("fs");
 const path = require("path");
-const http = require("http");
-const { generateSitemap, STATIC_ROUTES } = require("./generate-sitemap");
+const { generateSitemap } = require("./generate-sitemap");
 
 const BUILD_DIR = path.resolve(__dirname, "../build");
+const PUBLIC_DIR = path.resolve(__dirname, "../public");
 const DOMAIN = "https://theghumighumi.in";
-const DEFAULT_OG_IMAGE = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&h=630&q=85";
+const DEFAULT_OG_IMAGE = `${DOMAIN}/og-cover.jpg`;
 
-// Catalog of known trip details for pre-rendering
+// Catalog of known trip details with branded OG cards and verified details
 const TRIP_METADATA = {
   "shimla-kufri-2d-1n": {
     name: "Shimla-Kufri (2D/1N)",
@@ -26,7 +26,7 @@ const TRIP_METADATA = {
     duration: "2D / 1N",
     price: 3499,
     description: "A high-altitude student expedition across colonial ridge trails, pine forests, and alpine cedar glades.",
-    image: "https://images.unsplash.com/photo-1562670652-e5947bddb335?auto=format&fit=crop&w=1200&h=630&q=85",
+    image: `${DOMAIN}/og-shimla.jpg`,
     inclusions: [
       "AC Semi-Sleeper Volvo travel",
       "Stay in deluxe mountain resort",
@@ -34,8 +34,6 @@ const TRIP_METADATA = {
       "Local guided tour & bonfire night",
       "Certified trek leader & 24/7 safety response"
     ],
-    rating: 4.9,
-    reviewCount: 28,
   },
   "kasauli-day-out-16aug": {
     name: "Kasauli Day Out - 16Aug",
@@ -43,49 +41,65 @@ const TRIP_METADATA = {
     duration: "1 Day",
     price: 1899,
     description: "A day-long exploration of heritage pine forest nature walks, Christ Church, and Gilbert Trail.",
-    image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=630&q=85",
+    image: `${DOMAIN}/og-kasauli.jpg`,
     inclusions: [
       "Comfortable round-trip AC transportation",
       "Guided nature walk on Gilbert Trail",
       "Evening snacks & refreshments",
       "Certified trek leader support"
     ],
-    rating: 4.8,
-    reviewCount: 19,
   },
 };
 
-// Route-specific content catalog
+// Route-specific content catalog (student-voiced, keyword-rich)
 const ROUTE_CONTENT = {
   "": {
     title: "Students Explore Freely, Parents Stay Connected",
     description: "Curated student journeys where freedom finds reassurance. Safe, verified expeditions for university students with live parent tracking and 24/7 emergency response.",
-    image: DEFAULT_OG_IMAGE,
+    image: `${DOMAIN}/og-cover.jpg`,
     heading: "Students Explore Freely, Parents Stay Connected.",
     subheading: "India's First Curated Student Travel Platform.",
     content: `
       <section>
-        <p>Curated student journeys where freedom finds reassurance. Trusted by 500+ student travellers across India with verified 24/7 response center access and real-time parent GPS portal.</p>
-        <h2>Why Students & Parents Choose Ghumi Ghumi</h2>
+        <p>Curated student journeys where freedom finds reassurance. Trusted by 500+ university student travellers across India with verified 24/7 emergency response center access and real-time parent GPS portal.</p>
+        
+        <h2>Featured Student Expeditions</h2>
         <ul>
-          <li><strong>24/7 Response Center:</strong> Continuous monitoring with dedicated emergency response personnel.</li>
-          <li><strong>Parent Portal:</strong> Real-time milestone updates, accommodation details, and direct trek leader communication.</li>
-          <li><strong>Verified Peer Groups:</strong> Travel exclusively with verified university peers and certified trek guides.</li>
-          <li><strong>Transparent Student Pricing:</strong> Early bird rates and quad/triple/double sharing options with no hidden fees.</li>
+          <li><strong>Shimla-Kufri Expedition (2D / 1N):</strong> From ₹3,499. High-altitude mountain retreat across colonial ridge trails, deluxe resort stay, Volvo travel, and alpine bonfires.</li>
+          <li><strong>Kasauli Day Out (1 Day):</strong> From ₹1,899. Pine forest nature walks on Gilbert Trail, heritage views, and college crew day trips.</li>
         </ul>
+
+        <h2>Why University Students & Parents Choose Ghumi Ghumi</h2>
+        <ul>
+          <li><strong>24/7 Response Center:</strong> Live operations desk continuously monitoring route status, weather, and transport milestones.</li>
+          <li><strong>The Parent Portal:</strong> Secure access for parents with live GPS check-ins, accommodation contact details, and direct trek captain communication.</li>
+          <li><strong>Female Traveller Safety:</strong> Strict zero-tolerance harassment codes, verified stays, gender-segregated dorm options, and female trek marshals.</li>
+          <li><strong>Verified Peer Community:</strong> Travel exclusively with verified university students from colleges across India.</li>
+          <li><strong>Transparent Student Pricing:</strong> Early bird rates and quad/triple/double sharing options with no hidden booking fees.</li>
+        </ul>
+
+        <h2>Frequently Asked Questions</h2>
+        <dl>
+          <dt><strong>How does Ghumi Ghumi ensure student safety on trips?</strong></dt>
+          <dd>Every expedition includes certified trek leaders trained in Wilderness First Aid, 24/7 medical response desk access, vetted accommodations, and our proprietary Parent Portal.</dd>
+          <dt><strong>Can parents track students during the journey?</strong></dt>
+          <dd>Yes. Parents receive a secure login code to view live milestone check-ins, accommodation details, and direct contact with trip leaders.</dd>
+          <dt><strong>Who travels on Ghumi Ghumi trips?</strong></dt>
+          <dd>Our expeditions are curated exclusively for university students and young adults seeking verified, safe community travel experiences across India.</dd>
+        </dl>
       </section>
     `,
   },
   "trips": {
     title: "Upcoming Student Expeditions & Trips",
     description: "Browse handpicked expeditions for university students across India. Transparent sharing pricing, certified trek leaders, and verified peer travel community.",
-    image: DEFAULT_OG_IMAGE,
+    image: `${DOMAIN}/og-cover.jpg`,
     heading: "Curated Student Expeditions",
     subheading: "Handpicked mountain journeys and cultural getaways.",
     content: `
       <section>
         <p>Explore upcoming curated trips designed exclusively for university students. Transparent pricing, quad/triple sharing options, and certified trek leaders.</p>
-        <h2>Featured Expeditions</h2>
+        <h2>Current Expeditions</h2>
         <ul>
           <li><strong>Shimla-Kufri (2D/1N):</strong> From ₹3,499. High-altitude mountain retreat across colonial trails and alpine glades.</li>
           <li><strong>Kasauli Day Out:</strong> From ₹1,899. Pine forest nature walks, Gilbert Trail, and heritage churches.</li>
@@ -93,10 +107,30 @@ const ROUTE_CONTENT = {
       </section>
     `,
   },
+  "safety": {
+    title: "Student Travel Safety & Parent Portal",
+    description: "Learn how Ghumi Ghumi ensures 100% student safety across India with 24/7 emergency response, female-friendly security, certified trek leaders, and real-time Parent GPS portal.",
+    image: `${DOMAIN}/og-safety.jpg`,
+    heading: "Where Student Freedom Meets Total Reassurance",
+    subheading: "Our 4 Pillars of Student Travel Safety & Parent Transparency",
+    content: `
+      <section>
+        <p>We built Ghumi Ghumi so university students can explore India fearlessly while parents enjoy complete peace of mind. Every journey is engineered with medical backups, verified leaders, and real-time connectivity.</p>
+        
+        <h2>Our 4 Pillars of Student Safety</h2>
+        <ol>
+          <li><strong>Female Traveller Safety & Vetted Peers:</strong> Over 45% of our travellers are young women. We enforce strict anti-harassment codes, vetted female-friendly stays, gender-separated rooms, and verified college ID checks.</li>
+          <li><strong>24/7 Operations Desk & Emergency Response:</strong> Our operations team tracks every vehicle and trail milestone with on-call medical response partners in Shimla, Manali, Rishikesh, and Delhi.</li>
+          <li><strong>The Dedicated Parent Portal:</strong> Live journey milestones, hotel contact numbers, trip leader phone numbers, and daily photo check-ins accessible via a private Parent Access Code.</li>
+          <li><strong>Certified Mountain Leaders & First Aid:</strong> Trek captains carry Wilderness First Aid kits, pulse oximeters, and emergency medication.</li>
+        </ol>
+      </section>
+    `,
+  },
   "membership": {
     title: "Club Ghumi Ghumi Membership",
     description: "Join Club Ghumi Ghumi for priority expedition booking, member-only discounts, and exclusive student travel perks.",
-    image: DEFAULT_OG_IMAGE,
+    image: `${DOMAIN}/og-cover.jpg`,
     heading: "Club Ghumi Ghumi Membership",
     subheading: "The ultimate student travel community pass.",
     content: `
@@ -108,58 +142,60 @@ const ROUTE_CONTENT = {
   "contact": {
     title: "Contact & Support — Ghumi Ghumi",
     description: "Get in touch with the Ghumi Ghumi expedition team. 24/7 student support, WhatsApp inquiry line, and parent assistance.",
-    image: DEFAULT_OG_IMAGE,
+    image: `${DOMAIN}/og-cover.jpg`,
     heading: "Contact Ghumi Ghumi",
     subheading: "We are here to assist students, universities, and parents.",
     content: `
       <section>
         <p><strong>WhatsApp Support:</strong> +91 91491 51900</p>
         <p><strong>Official Email:</strong> ghumighumisite@gmail.com</p>
-        <p><strong>Emergency Response:</strong> 24/7 active during live student expeditions.</p>
+        <p><strong>Emergency Response Desk:</strong> 24/7 active during live student expeditions.</p>
       </section>
     `,
   },
   "blog/kasauli": {
-    title: "Colonial History & Pine Trails of Kasauli",
-    description: "3 Days of History & Immersion. Easy to Moderate small group journey through Shivalik hills and historic cantonment trails.",
-    image: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&h=630&q=80",
-    heading: "Echoes of Colonial History Amidst Pine Valleys",
-    subheading: "Kasauli, Himachal Pradesh • 3 Days",
+    title: "Why Kasauli is the Ultimate Weekend Reset from College Burnout",
+    description: "A student guide to pine trails, roadside maggi, and escaping semester exams in the Shivalik hills.",
+    image: `${DOMAIN}/og-kasauli.jpg`,
+    heading: "Ditching Semester Stress for Pine Forests and Ridge Sunsets",
+    subheading: "A Student's Guide to Kasauli • 3 Days",
     content: `
       <article>
-        <p>Nestled in the tranquil Shivalik hills, Kasauli is a historic hill station founded in 1842 as a British cantonment. Cobblestone paths, timbered gables, and Gothic-style architecture like Christ Church tell stories of a bygone era preserved amidst whispering pine and oak forests.</p>
-        <p>Walk along the scenic Gilbert Nature Trail, take in panoramic vistas from Manki Point, and explore century-old heritage estates.</p>
-      </article>
-    `,
-  },
-  "blog/kerala": {
-    title: "Backwaters & Biodiversity of Kerala",
-    description: "7 Days of Immersion through tranquil waterways, interconnected canals, and lush coastal ecosystems.",
-    image: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&h=630&q=80",
-    heading: "Drifting in Tranquil Waters",
-    subheading: "Backwaters, Kerala • 7 Days",
-    content: `
-      <article>
-        <p>Venture into the heart of Kerala's famous backwaters—a labyrinthine network of interconnected canals, rivers, and lakes. Lined with leaning palms and dotted with rural villages, the waterways offer a peaceful window into a lifestyle that has remained unchanged for generations.</p>
+        <p>Between back-to-back 8:30 AM lectures, assignment deadlines, and hostel food fatigue, there comes a point in the semester where your brain simply begs for an exit. That’s how five of us ended up booking the Ghumi Ghumi weekend escape to Kasauli. Just four hours from Chandigarh and Delhi, the moment the bus hit the pine-covered bends of the Shivalik hills, the campus noise completely melted away.</p>
+        <p>We spent mornings hiking the dirt tracks of Gilbert Nature Trail—watching the morning mist roll over deep green valleys—and evenings huddled around roadside stalls sipping steaming adrak chai and sharing honest life stories. With vetted group stays, certified trek captains handling every detail, and our parents relaxed thanks to live updates on the Parent Portal, we had zero anxiety. If you need a pocket-friendly weekend to recharge your mental battery with good humans, Kasauli is it.</p>
       </article>
     `,
   },
   "blog/spiti": {
-    title: "The High Altitudes of Spiti Valley",
-    description: "12 Days of Immersion through high-altitude desert landscapes, cliff-clinging monasteries, and rugged Himalayan passes.",
-    image: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=1200&h=630&q=80",
-    heading: "A Journey Through Space and Spirit",
+    title: "Surviving Spiti Valley on a College Budget: Stargazing & High Passes",
+    description: "12 Days across India's high-altitude middle land. An authentic university student expedition story.",
+    image: `${DOMAIN}/og-cover.jpg`,
+    heading: "Zero Network Bars, Infinite Stars: An Expedition Beyond Comfort",
     subheading: "Spiti Valley, Himachal Pradesh • 12 Days",
     content: `
       <article>
-        <p>Beyond the lush green foothills of the Himalayas lies a world stripped bare. Spiti—meaning 'The Middle Land'—is a high-altitude desert that bridges the gap between India and Tibet. A landscape of stark, unyielding beauty where ancient monasteries cling to impossible cliffs.</p>
+        <p>Most college trips end at an overcrowded hill station mall road. Spiti is entirely different—it is where you test your limits, disconnect from endless social media feeds, and discover what teamwork really feels like. Climbing up through Rohtang and Kunzum Pass at 15,000 feet, you enter a stark, high-altitude desert where centuries-old monasteries cling to impossibly sheer cliffs.</p>
+        <p>Staying in local homestays in Kaza and Langza, warming our hands over wood-fired bukhari heaters, and staring up at the Milky Way stretching across pitch-black skies changes your perspective. It taught our crew resilience, minimalism, and the power of true peer community. With Ghumi Ghumi expedition captains constantly monitoring trail conditions and emergency oxygen kits on hand, we had the confidence to push our boundaries safely.</p>
+      </article>
+    `,
+  },
+  "blog/kerala": {
+    title: "Floating Through Kerala: Why Every College Crew Needs a Backwaters Getaway",
+    description: "7 Days of sunsets, palm canals, and coastal feasts. A celebratory post-graduation student journey.",
+    image: `${DOMAIN}/og-cover.jpg`,
+    heading: "Trading Exam Books for Houseboat Decks and Coconut Groves",
+    subheading: "Alleppey & Kochi, Kerala • 7 Days",
+    content: `
+      <article>
+        <p>After wrapping up our final semester exams, our college gang wanted water, great food, and unhurried mornings. Flying south into Kochi, we traded textbook stress for slow-moving houseboats drifting through Alleppey’s maze of green canals and coconut palm lagoons.</p>
+        <p>Days were spent cycling through quiet coastal villages, cheering at local canoe boat races, and eating hot parottas and spicy curry on fresh banana leaves. Ghumi Ghumi’s student-first travel model meant our group bonded naturally with university travellers from across India. It was safe, affordable, and the exact celebratory send-off our graduation crew deserved.</p>
       </article>
     `,
   },
   "privacy-policy": {
     title: "Privacy Policy",
     description: "Ghumi Ghumi student privacy policy and data security standards.",
-    image: DEFAULT_OG_IMAGE,
+    image: `${DOMAIN}/og-cover.jpg`,
     heading: "Privacy Policy",
     subheading: "How we protect student and parent information.",
     content: "<p>Ghumi Ghumi is committed to protecting the privacy and security of our student travellers and parents. Emergency contact numbers and GPS location data are strictly safeguarded.</p>",
@@ -167,7 +203,7 @@ const ROUTE_CONTENT = {
   "terms-of-service": {
     title: "Terms of Service",
     description: "Official terms and conditions for Ghumi Ghumi expeditions and bookings.",
-    image: DEFAULT_OG_IMAGE,
+    image: `${DOMAIN}/og-cover.jpg`,
     heading: "Terms of Service",
     subheading: "Expedition booking terms and student safety guidelines.",
     content: "<p>Review our student travel policies, booking terms, cancellation policies, and trek code of conduct.</p>",
@@ -196,8 +232,8 @@ const ORGANIZATION_SCHEMA = {
   ]
 };
 
-// Safety FAQ schema for homepage
-const HOMEPAGE_FAQ_SCHEMA = {
+// Safety FAQ schema for homepage and safety page
+const FAQ_SCHEMA = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
@@ -229,6 +265,7 @@ const HOMEPAGE_FAQ_SCHEMA = {
 };
 
 function createTripSchema(slug, trip) {
+  // Compliant Schema: NO fabricated review count or rating
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -263,16 +300,7 @@ function createTripSchema(slug, trip) {
           "priceCurrency": "INR",
           "availability": "https://schema.org/InStock",
           "url": `${DOMAIN}/trips/${slug}`
-        },
-        ...(trip.reviewCount > 0 ? {
-          "aggregateRating": {
-            "@type": "AggregateRating",
-            "ratingValue": trip.rating,
-            "bestRating": "5",
-            "worstRating": "1",
-            "ratingCount": trip.reviewCount
-          }
-        } : {})
+        }
       }
     ]
   };
@@ -314,7 +342,9 @@ function enrichHtml(pristineHtml, route) {
   // Schema generation
   let schemaBlock = "";
   if (route === "") {
-    schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>\n<script type="application/ld+json">${JSON.stringify(HOMEPAGE_FAQ_SCHEMA)}</script>`;
+    schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>\n<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
+  } else if (route === "safety") {
+    schemaBlock = `<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
   } else if (trip) {
     schemaBlock = `<script type="application/ld+json">${JSON.stringify(createTripSchema(slug, trip))}</script>`;
   }
@@ -363,8 +393,7 @@ function enrichHtml(pristineHtml, route) {
           <p>${trip.description}</p>
           <h3>Inclusions</h3>
           <ul>${trip.inclusions.map((i) => `<li>${i}</li>`).join("")}</ul>
-          <h3>Student Reviews</h3>
-          <p>Rated <strong>${trip.rating} / 5</strong> based on ${trip.reviewCount} verified student reviews.</p>
+          <p><em>Verified University Student Expedition • Certified Mountain Captains & 24/7 Operations Desk</em></p>
         </section>
       </main>
     `;
@@ -380,8 +409,11 @@ function enrichHtml(pristineHtml, route) {
     `;
   }
 
+  // Remove <noscript> warning so crawlers only see pure semantic content
+  html = html.replace(/<noscript>[\s\S]*?<\/noscript>/gi, "");
+
   if (visibleContent) {
-    html = html.replace('<div id="root"></div>', `<div id="root">${visibleContent}</div>`);
+    html = html.replace(/<div id="root">[\s\S]*?<\/div>/, `<div id="root">${visibleContent}</div>`);
   }
 
   return html.replace("</head>", `${metaTags}\n</head>`);
@@ -424,13 +456,29 @@ async function main() {
     process.exit(1);
   }
 
-  // Copy robots.txt from public/ to build/
-  const publicRobots = path.resolve(__dirname, "../public/robots.txt");
-  const buildRobots = path.join(BUILD_DIR, "robots.txt");
-  if (fs.existsSync(publicRobots)) {
-    fs.copyFileSync(publicRobots, buildRobots);
-    console.log("[Prerender] Copied robots.txt to build/");
+  // Copy robots.txt and all social share cards from public/ to build/
+  const filesToCopy = [
+    "robots.txt",
+    "sitemap.xml",
+    "favicon.ico",
+    "favicon.png",
+    "favicon-48x48.png",
+    "favicon-96x96.png",
+    "favicon-192x192.png",
+    "apple-touch-icon.png",
+    "og-cover.jpg",
+    "og-shimla.jpg",
+    "og-kasauli.jpg",
+    "og-safety.jpg"
+  ];
+  for (const f of filesToCopy) {
+    const src = path.join(PUBLIC_DIR, f);
+    const dest = path.join(BUILD_DIR, f);
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, dest);
+    }
   }
+  console.log("[Prerender] Synced robots, sitemap, and branded OG assets to build/");
 
   // Generate XML Sitemap
   await generateSitemap();

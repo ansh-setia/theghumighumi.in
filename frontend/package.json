@@ -65,8 +65,9 @@
   },
   "scripts": {
     "start": "craco start",
-    "build": "craco build && node scripts/generate-favicons.js && node scripts/prerender.js",
+    "build": "craco build && node scripts/generate-favicons.js && node scripts/generate-og-cards.js && node scripts/prerender.js",
     "favicons": "node scripts/generate-favicons.js",
+    "og-cards": "node scripts/generate-og-cards.js",
     "prerender": "node scripts/prerender.js",
     "sitemap": "node scripts/generate-sitemap.js",
     "test": "craco test"

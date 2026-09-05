@@ -5,47 +5,47 @@ import SEO from "@/components/SEO";
 
 const MOCK_BLOGS = {
   "kasauli": {
-    title: "Colonial History & Pine Trails of Kasauli",
-    subtitle: "3 Days of History & Immersion • Easy to Moderate • Small Group",
+    title: "Why Kasauli is the Ultimate Weekend Reset from College Burnout",
+    subtitle: "A Student's Guide to Pine Trails, Maggi Stops & Headspace • 3 Days",
     location: "Kasauli, Himachal Pradesh",
     heroImg: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1400&q=80",
-    heading: "Echoes of Colonial History Amidst Pine Valleys",
-    text1: "Nestled in the tranquil Shivalik hills, Kasauli is a historic hill station founded in 1842 as a British cantonment. Cobblestone paths, timbered gables, and Gothic-style architecture like Christ Church tell stories of a bygone era preserved amidst whispering pine and oak forests.",
-    text2: "Walk along the scenic Gilbert Nature Trail, take in panoramic vistas from Manki Point, and explore century-old heritage estates. This immersive journey offers students a captivating fusion of colonial history, lush mountain landscapes, and peaceful solitude.",
+    heading: "Ditching Semester Stress for Pine Forests and Ridge Sunsets",
+    text1: "Between back-to-back 8:30 AM lectures, assignment deadlines, and hostel food fatigue, there comes a point in the semester where your brain simply begs for an exit. That’s how five of us ended up booking the Ghumi Ghumi weekend escape to Kasauli. Just four hours from Chandigarh and Delhi, the moment the bus hit the pine-covered bends of the Shivalik hills, the campus noise completely melted away.",
+    text2: "We spent mornings hiking the dirt tracks of Gilbert Nature Trail—watching the morning mist roll over deep green valleys—and evenings huddled around roadside stalls sipping steaming adrak chai and sharing honest life stories. With vetted group stays, certified trek captains handling every detail, and our parents relaxed thanks to live updates on the Parent Portal, we had zero anxiety. If you need a pocket-friendly weekend to recharge your mental battery with good humans, Kasauli is it.",
     stats: [
       { value: "3", label: "Days" },
       { value: "1927m", label: "Altitude" },
-      { value: "1842", label: "Established" }
+      { value: "₹1,899", label: "Budget Friendly" }
     ],
     sideImg: "https://images.unsplash.com/photo-1578592391689-0e3d1a1b52b9?auto=format&fit=crop&w=800&q=80"
   },
   "spiti": {
-    title: "The High Altitudes of Spiti",
-    subtitle: "12 Days of Immersion • Moderate to Strenuous • Small Group",
+    title: "Surviving Spiti Valley on a College Budget: Stargazing & High Passes",
+    subtitle: "12 Days Across India's Middle Land • Authentic Student Expedition",
     location: "Spiti Valley, Himachal Pradesh",
     heroImg: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=1400&q=80",
-    heading: "A Journey Through Space and Spirit",
-    text1: "Beyond the lush green foothills of the Himalayas lies a world stripped bare. Spiti—meaning 'The Middle Land'—is a high-altitude desert that bridges the gap between India and Tibet. It is a landscape of stark, unyielding beauty, where centuries-old monasteries cling to impossible cliffs and the wind carries the hum of ancient mantras.",
-    text2: "This is not merely a tour; it is an expedition into stillness. We navigate rugged terrains, cross high mountain passes, and immerse ourselves in the quiet resilience of local communities. It’s a physical challenge paired with deep introspection, designed for those who seek the raw edge of the world.",
+    heading: "Zero Network Bars, Infinite Stars: An Expedition Beyond Comfort",
+    text1: "Most college trips end at an overcrowded hill station mall road. Spiti is entirely different—it is where you test your limits, disconnect from endless social media feeds, and discover what teamwork really feels like. Climbing up through Rohtang and Kunzum Pass at 15,000 feet, you enter a stark, high-altitude desert where centuries-old monasteries cling to impossibly sheer cliffs.",
+    text2: "Staying in local homestays in Kaza and Langza, warming our hands over wood-fired bukhari heaters, and staring up at the Milky Way stretching across pitch-black skies changes your perspective. It taught our crew resilience, minimalism, and the power of true peer community. With Ghumi Ghumi expedition captains constantly monitoring trail conditions and emergency oxygen kits on hand, we had the confidence to push our boundaries safely.",
     stats: [
       { value: "12", label: "Days" },
       { value: "4000m+", label: "Avg Altitude" },
       { value: "6", label: "Monasteries" }
     ],
-    sideImg: "https://lh3.googleusercontent.com/aida-public/AB6AXuBkapN0iy1qXuOORDE6jFQ3ECY7SXOEFap-3v89TGIXY5ZI4IMaLavxa4t4HjrzER9nY4wRmRTMhB9fhAfhK9IsV_jk3dGRcvNmLxDDj_9TwJsJVE27GLY0NdxRPlwcB8t700OBdH1pFG67QBbTDDJgKnQhBRZNzq0zjvZ_G4LYXyBftNRlQW-3oNbjLCNqkKmKCse-n1x6Xwg7Pmvp25qTSo9Z6alUG65eleLuCLkBq67ziN_ZrSEOY6dyeEXYiGdvv8CHt6H2EA"
+    sideImg: "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?auto=format&fit=crop&w=800&q=80"
   },
   "kerala": {
-    title: "Backwaters & Biodiversity",
-    subtitle: "7 Days of Immersion • Relaxed • Medium Group",
+    title: "Floating Through Kerala: Why Every College Crew Needs a Backwaters Getaway",
+    subtitle: "7 Days of Sunsets, Palm Canals & Coastal Feasts • Relaxed Group Travel",
     location: "Backwaters, Kerala",
-    heroImg: "https://lh3.googleusercontent.com/aida-public/AB6AXuDBn6cViEQMDiQBWbczbIyqUA3pFIFsQO-tMSR0f0uPDKka0QqTqKEx2T5hoxApFAQaGx7xlpPi62KAzjF4UQVmpg1AM249WO8YTMNfJLLpU-IWfvkyoQaVLpYlqrNt3cDVEFlMCDpyDvds1e4JgMJw4GB1C7jRHDtccwgMhUJEdSaNigt_KZ-l5FWHAIjV4GiRBqdhuS9AaWL6Sf57pABCNNSPKGLbcjNSBUJ7v6_BABTUVshO1iPbcCan8vhBr0NOwYwPcpvvZw",
-    heading: "Drifting in Tranquil Waters",
-    text1: "Venture into the heart of Kerala's famous backwaters—a labyrinthine network of interconnected canals, rivers, and lakes. Lined with leaning palms and dotted with rural villages, the waterways offer a peaceful window into a lifestyle that has remained unchanged for generations.",
-    text2: "Climb aboard a traditional thatched houseboat, observe local fishing techniques, and discover the rich ecosystems home to hundreds of endemic bird species. It's a journey designed to restore rhythm to busy minds and inspire a love for nature's quiet details.",
+    heroImg: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1400&q=80",
+    heading: "Trading Exam Books for Houseboat Decks and Coconut Groves",
+    text1: "After wrapping up our final semester exams, our college gang wanted water, great food, and unhurried mornings. Flying south into Kochi, we traded textbook stress for slow-moving houseboats drifting through Alleppey’s maze of green canals and coconut palm lagoons.",
+    text2: "Days were spent cycling through quiet coastal villages, cheering at local canoe boat races, and eating hot parottas and spicy curry on fresh banana leaves. Ghumi Ghumi’s student-first travel model meant our group bonded naturally with university travellers from across India. It was safe, affordable, and the exact celebratory send-off our graduation crew deserved.",
     stats: [
       { value: "7", label: "Days" },
       { value: "0m", label: "Sea Level" },
-      { value: "12", label: "Canal Hubs" }
+      { value: "100%", label: "Chill Factor" }
     ],
     sideImg: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80"
   }

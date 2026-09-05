@@ -14,6 +14,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000"
 const STATIC_ROUTES = [
   { path: "", priority: "1.0", changefreq: "daily" },
   { path: "trips", priority: "0.9", changefreq: "daily" },
+  { path: "safety", priority: "0.85", changefreq: "weekly" },
   { path: "membership", priority: "0.7", changefreq: "weekly" },
   { path: "contact", priority: "0.6", changefreq: "monthly" },
   { path: "blog/kasauli", priority: "0.7", changefreq: "monthly" },

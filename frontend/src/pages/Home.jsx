@@ -72,6 +72,7 @@ export default function Home() {
         title="Students Explore Freely, Parents Stay Connected"
         description="Curated student journeys where freedom finds reassurance. Safe, verified expeditions for university students with live parent tracking and 24/7 emergency response."
         canonical="/"
+        image="https://theghumighumi.in/og-cover.jpg"
         schema={[
           {
             "@context": "https://schema.org",
@@ -80,7 +81,7 @@ export default function Home() {
             "alternateName": "TheGhumiGhumi",
             "url": "https://theghumighumi.in",
             "logo": "https://theghumighumi.in/logo.svg",
-            "image": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&h=630&q=85",
+            "image": "https://theghumighumi.in/og-cover.jpg",
             "description": "India's First Student Travel Platform. Curated student journeys where freedom finds reassurance.",
             "telephone": "+919149151900",
             "email": "ghumighumisite@gmail.com",

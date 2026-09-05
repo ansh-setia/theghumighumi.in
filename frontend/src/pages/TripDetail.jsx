@@ -992,13 +992,19 @@ export default function TripDetail() {
     }
   };
 
+  const tripOgImage = trip.slug === "shimla-kufri-2d-1n"
+    ? "https://theghumighumi.in/og-shimla.jpg"
+    : trip.slug === "kasauli-day-out-16aug"
+    ? "https://theghumighumi.in/og-kasauli.jpg"
+    : (gallery[0] || trip.images?.[0] || "https://theghumighumi.in/og-cover.jpg");
+
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
       <SEO
         title={`${trip.name} (${durationText})`}
         description={`${trip.description || ''} Verified university student expedition to ${trip.destination}. Includes ${trip.inclusions?.slice(0, 2)?.join(', ') || 'verified guide, stay, meals'}.`}
         canonical={`/trips/${trip.slug || trip.id}`}
-        image={gallery[0] || trip.images?.[0]}
+        image={tripOgImage}
         schema={[
           {
             "@context": "https://schema.org",
@@ -1006,7 +1012,7 @@ export default function TripDetail() {
             "name": trip.name,
             "description": trip.description,
             "touristType": "Student Travellers",
-            "image": gallery[0] || trip.images?.[0],
+            "image": tripOgImage,
             "offers": {
               "@type": "Offer",
               "price": trip.price,

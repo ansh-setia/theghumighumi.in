@@ -27,6 +27,7 @@ const Membership = lazy(() => import("@/pages/Membership"));
 const Contact = lazy(() => import("@/pages/Contact"));
 const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("@/pages/TermsOfService"));
+const Safety = lazy(() => import("@/pages/Safety"));
 
 function Shell() {
   return (
@@ -42,6 +43,8 @@ function Shell() {
             <Route path="/" element={<Home />} />
             <Route path="/trips" element={<TripsList />} />
             <Route path="/trips/:id" element={<TripDetail />} />
+            <Route path="/safety" element={<Safety />} />
+            <Route path="/parent-safety" element={<Safety />} />
             <Route path="/blog/:id" element={<BlogDetail />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
