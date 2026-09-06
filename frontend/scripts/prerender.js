@@ -65,6 +65,28 @@ const TRIP_METADATA = {
       "Certified trip leader support"
     ],
   },
+  "kasauli-day-out": {
+    name: "Kasauli Day Out",
+    title: "Kasauli Day Out 1 Day Student Trip from Chandigarh | Ghumi Ghumi",
+    destination: "Kasauli, Himachal Pradesh",
+    originCity: "Chandigarh",
+    duration: "1 Day",
+    price: 1899,
+    metaDescription: "1 Day student trip to Kasauli from Chandigarh starting ₹1,899. Round-trip transport, Gilbert Trail nature walk, snacks and certified trip leader included. College trip sorted.",
+    description: "1 Day student trip to Kasauli from Chandigarh starting ₹1,899. Round-trip transport, Gilbert Trail nature walk, snacks and certified trip leader included. College trip sorted.",
+    image: `${DOMAIN}/og-kasauli.jpg`,
+    aboutParagraphs: [
+      "A day trip to Kasauli from Chandigarh — it's the easiest getaway when you want a break from campus without dealing with overnight permissions. Quick drive up, pine-scented air, and back before curfew.",
+      "You get the scenic Gilbert Trail walk, Christ Church heritage views, local market vibes, and quiet hill time with your friends — all with zero planning hassle.",
+      "Round-trip AC transport, nature walk, snacks, and a certified trip leader are all sorted. Pack your light jacket and let's go."
+    ],
+    inclusions: [
+      "Comfortable round-trip AC transportation",
+      "Guided nature walk on Gilbert Trail",
+      "Evening snacks & refreshments",
+      "Certified trip leader support"
+    ],
+  },
 };
 
 // Route-specific content catalog (student-voiced, keyword-rich)

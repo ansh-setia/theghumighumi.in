@@ -41,19 +41,21 @@ export const inr = (n) =>
 const tripDetailCache = new Map();
 
 export const prefetchTripDetail = (idOrSlug) => {
-  if (!idOrSlug || tripDetailCache.has(idOrSlug)) return;
-  const promise = api.get(`/trips/${idOrSlug}`).then((r) => r.data);
-  tripDetailCache.set(idOrSlug, promise);
-  promise.catch(() => tripDetailCache.delete(idOrSlug));
+  const effectiveId = idOrSlug === "kasauli-day-out" ? "kasauli-day-out-16aug" : idOrSlug;
+  if (!effectiveId || tripDetailCache.has(effectiveId)) return;
+  const promise = api.get(`/trips/${effectiveId}`).then((r) => r.data);
+  tripDetailCache.set(effectiveId, promise);
+  promise.catch(() => tripDetailCache.delete(effectiveId));
 };
 
 export const fetchTripDetail = (idOrSlug) => {
-  if (tripDetailCache.has(idOrSlug)) {
-    return tripDetailCache.get(idOrSlug);
+  const effectiveId = idOrSlug === "kasauli-day-out" ? "kasauli-day-out-16aug" : idOrSlug;
+  if (tripDetailCache.has(effectiveId)) {
+    return tripDetailCache.get(effectiveId);
   }
-  const promise = api.get(`/trips/${idOrSlug}`).then((r) => r.data);
-  tripDetailCache.set(idOrSlug, promise);
-  promise.catch(() => tripDetailCache.delete(idOrSlug));
+  const promise = api.get(`/trips/${effectiveId}`).then((r) => r.data);
+  tripDetailCache.set(effectiveId, promise);
+  promise.catch(() => tripDetailCache.delete(effectiveId));
   return promise;
 };
 
