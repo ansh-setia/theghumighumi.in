@@ -75,7 +75,7 @@ export default function Safety() {
         </h1>
 
         <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-          Travelling as a student comes with real concerns — for you and for your parents. Ghumi Ghumi is built around addressing those concerns without taking away the experience.
+          <strong>Travelling as a student comes with real concerns — for you and for your parents. Ghumi Ghumi is built around addressing those concerns without taking away the experience.</strong>
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
