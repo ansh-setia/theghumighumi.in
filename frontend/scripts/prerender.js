@@ -470,7 +470,7 @@ function enrichHtml(pristineHtml, route) {
       <main style="padding: 2rem; max-width: 900px; margin: auto; font-family: system-ui, -apple-system, sans-serif;">
         <header>
           <h1>${routeData.heading}</h1>
-          <p>${routeData.subheading}</p>
+          <p><strong>${routeData.subheading}</strong></p>
         </header>
         ${routeData.content}
       </main>
