@@ -203,6 +203,44 @@ export default function Safety() {
         </div>
       </section>
 
+      {/* YOU MIGHT ALSO FIND THIS HELPFUL */}
+      <section className="py-12 max-w-4xl mx-auto px-5 sm:px-8 border-t border-border/60">
+        <div className="space-y-4">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+            You might also find this helpful
+          </h2>
+          <ul className="space-y-3 pt-2">
+            <li>
+              <Link
+                to="/blog/how-to-convince-parents-for-college-trip"
+                className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-foreground hover:text-primary transition-colors"
+              >
+                <ArrowRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>How to convince your parents for a college trip →</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/blog/college-trips-from-chandigarh"
+                className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-foreground hover:text-primary transition-colors"
+              >
+                <ArrowRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Best college trips from Chandigarh — destinations and budgets →</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/blog/safe-trips-for-female-students-india"
+                className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-foreground hover:text-primary transition-colors"
+              >
+                <ArrowRight className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Safe trips for female students in India →</span>
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </section>
+
       {/* CTA STRIP */}
       <section className="pb-20 max-w-4xl mx-auto px-5 sm:px-8 text-center">
         <div className="p-8 sm:p-10 rounded-3xl bg-muted/60 border border-border space-y-4">

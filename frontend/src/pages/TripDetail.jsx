@@ -1380,13 +1380,40 @@ export default function TripDetail() {
                       </CardContent>
                     </Card>
                   )}
-                  <div className="md:col-span-2 pt-2">
-                    <Link
-                      to="/safety"
-                      className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-emerald-800 dark:text-emerald-300 hover:underline"
-                    >
-                      Travelling as a group with female students? See how we handle safety →
-                    </Link>
+                  <div className="md:col-span-2 pt-4 space-y-6 border-t border-border/60">
+                    <div className="p-5 rounded-2xl bg-card border border-border space-y-2 shadow-2xs">
+                      <h3 className="font-display text-base sm:text-lg font-bold text-foreground">
+                        Will your parents approve this trip?
+                      </h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                        Ghumi Ghumi's Parent Portal lets you share trip details, the itinerary, and trip leader information with your parents — so they have what they need to say yes.
+                      </p>
+                      <div className="pt-1">
+                        <Link
+                          to="/safety"
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-300 hover:underline"
+                        >
+                          How we handle safety →
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div className="p-5 rounded-2xl bg-card border border-border space-y-2 shadow-2xs">
+                      <h3 className="font-display text-base sm:text-lg font-bold text-foreground">
+                        Is this trip suitable for female students?
+                      </h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                        Yes. This is an organised group trip with a certified trip leader, structured itinerary, and verified accommodation. Many of our travellers are female students travelling with friends. The Parent Portal is available for students who want to share trip details with their parents.
+                      </p>
+                      <div className="pt-1">
+                        <Link
+                          to="/safety"
+                          className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-300 hover:underline"
+                        >
+                          Read more about how we approach student safety →
+                        </Link>
+                      </div>
+                    </div>
                   </div>
                 </TabsContent>
 

@@ -425,6 +425,92 @@ export default function Home() {
         )}
       </section>
 
+      {/* STUDENT TRIPS FROM CHANDIGARH */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 border-t border-border/60">
+        <div className="max-w-3xl">
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl tracking-tight text-foreground font-bold">
+            Student trips from Chandigarh
+          </h2>
+          <p className="text-sm sm:text-base text-muted-foreground mt-2 leading-relaxed">
+            Weekend trips, day outs, overnight adventures — all organised, all student-priced, all sorted.
+          </p>
+        </div>
+
+        {/* Destination links */}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <Link
+            to="/trips/shimla-kufri-2d-1n"
+            className="p-5 rounded-2xl bg-card border border-border hover:border-primary/50 transition-all shadow-2xs group flex flex-col justify-between"
+          >
+            <div>
+              <div className="text-xs uppercase tracking-wider text-[#C8A977] font-semibold">Overnight Trip</div>
+              <h3 className="text-base font-bold text-foreground mt-1 group-hover:text-primary transition-colors">
+                Shimla + Kufri
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">2D/1N from ₹3,499</p>
+            </div>
+            <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-foreground group-hover:text-primary">
+              View trip details <ArrowRight className="h-3.5 w-3.5" />
+            </div>
+          </Link>
+
+          <Link
+            to="/trips/kasauli-day-out-16aug"
+            className="p-5 rounded-2xl bg-card border border-border hover:border-primary/50 transition-all shadow-2xs group flex flex-col justify-between"
+          >
+            <div>
+              <div className="text-xs uppercase tracking-wider text-[#C8A977] font-semibold">Day Out</div>
+              <h3 className="text-base font-bold text-foreground mt-1 group-hover:text-primary transition-colors">
+                Kasauli Day Out
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">1 Day from ₹1,899</p>
+            </div>
+            <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-foreground group-hover:text-primary">
+              View trip details <ArrowRight className="h-3.5 w-3.5" />
+            </div>
+          </Link>
+
+          <div className="p-5 rounded-2xl bg-muted/40 border border-dashed border-border/80 flex flex-col justify-center items-center text-center">
+            <span className="text-sm font-semibold text-muted-foreground">More destinations coming soon</span>
+            <span className="text-xs text-muted-foreground/75 mt-1">Manali, Bir Billing, Kasol</span>
+          </div>
+        </div>
+
+        {/* Blog links */}
+        <div className="mt-8 pt-6 border-t border-border/50 space-y-3">
+          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Student Guides & Advice</div>
+          <ul className="space-y-2.5">
+            <li>
+              <Link
+                to="/blog/college-trips-from-chandigarh"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground hover:text-primary transition-colors"
+              >
+                <ArrowRight className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Planning a college trip from Chandigarh? Here's a full destination guide →</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/blog/safe-trips-for-female-students-india"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground hover:text-primary transition-colors"
+              >
+                <ArrowRight className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Travelling with girls in the group? Here's what actually makes a student trip safer →</span>
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/blog/how-to-convince-parents-for-college-trip"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground hover:text-primary transition-colors"
+              >
+                <ArrowRight className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Parents saying no? Here's how to change that →</span>
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </section>
+
       {/* WHY STUDENTS (AND THEIR PARENTS) CHOOSE GHUMI GHUMI */}
       <section className="bg-muted py-12 sm:py-16 md:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">

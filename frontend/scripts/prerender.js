@@ -93,6 +93,20 @@ const ROUTE_CONTENT = {
           <li><strong><a href="/trips/shimla-kufri-2d-1n">Shimla-Kufri 2D/1N Student Trip from Chandigarh</a>:</strong> From ₹3,499. Overnight trip with Mall Road, Kufri views, DJ night, transport, stay, and meals included.</li>
           <li><strong><a href="/trips/kasauli-day-out-16aug">Kasauli Day Out 1 Day Student Trip from Chandigarh</a>:</strong> From ₹1,899. Quick drive up, Gilbert Trail nature walk, heritage spots, snacks, and back before curfew.</li>
         </ul>
+
+        <h2>Student trips from Chandigarh</h2>
+        <p>Weekend trips, day outs, overnight adventures — all organised, all student-priced, all sorted.</p>
+        <ul>
+          <li><a href="/trips/shimla-kufri-2d-1n">Shimla + Kufri — 2D/1N from ₹3,499</a></li>
+          <li><a href="/trips/kasauli-day-out-16aug">Kasauli Day Out — 1 Day from ₹1,899</a></li>
+          <li>More destinations coming soon</li>
+        </ul>
+
+        <ul>
+          <li><a href="/blog/college-trips-from-chandigarh">Planning a college trip from Chandigarh? Here's a full destination guide →</a></li>
+          <li><a href="/blog/safe-trips-for-female-students-india">Travelling with girls in the group? Here's what actually makes a student trip safer →</a></li>
+          <li><a href="/blog/how-to-convince-parents-for-college-trip">Parents saying no? Here's how to change that →</a></li>
+        </ul>
       </section>
     `,
   },
@@ -148,6 +162,11 @@ const ROUTE_CONTENT = {
           <dt><strong>What happens in an emergency during a trip?</strong></dt>
           <dd>Trip leaders are trained for emergency response and have support access throughout the trip. Emergency contact details are always shared with students before departure.</dd>
         </dl>
+
+        <h2>You might also find this helpful</h2>
+        <p><a href="/blog/how-to-convince-parents-for-college-trip">How to convince your parents for a college trip →</a></p>
+        <p><a href="/blog/college-trips-from-chandigarh">Best college trips from Chandigarh — destinations and budgets →</a></p>
+        <p><a href="/blog/safe-trips-for-female-students-india">Safe trips for female students in India →</a></p>
       </section>
     `,
   },
@@ -175,6 +194,276 @@ const ROUTE_CONTENT = {
         <p><strong>Official Email:</strong> ghumighumisite@gmail.com</p>
         <p><strong>Emergency Response Desk:</strong> 24/7 active during live student expeditions.</p>
       </section>
+    `,
+  },
+  "blog/how-to-convince-parents-for-college-trip": {
+    title: "How to Convince Your Parents for a College Trip | Ghumi Ghumi",
+    ogTitle: "How to Convince Your Parents for a College Trip | Ghumi Ghumi",
+    description: "Parents said no to your college trip? Here's what actually works — how to address their real concerns, what to show them, and how Ghumi Ghumi makes it easier to get a yes.",
+    image: `${DOMAIN}/og-blog-parents.jpg`,
+    heading: "How to convince your parents for a college trip (without lying to them)",
+    subheading: "",
+    datePublished: "2026-09-07",
+    faqs: [
+      {
+        q: "My parents are okay with day trips but not overnight. What should I do?",
+        a: "Start with a day trip — it builds trust. Ghumi Ghumi runs day-out trips to destinations like Kasauli that are designed specifically for students who need to be back before their hostel curfew. Once your parents see how organised it is, overnight trips become an easier conversation."
+      },
+      {
+        q: "My parents want to speak to someone from the trip organiser. Is that possible with Ghumi Ghumi?",
+        a: "Yes. Reach out to us directly and we can speak to your parents if that helps. Our contact details are on the website."
+      },
+      {
+        q: "How do I show my parents the Ghumi Ghumi Parent Portal?",
+        a: "Once you register for a trip, you can share the Parent Portal link with your parents. They'll be able to see the trip details, itinerary, and trip leader information from there."
+      }
+    ],
+    content: `
+      <article>
+        <p>Your friends have been planning the trip for two weeks. The hotel is almost full. And your parents just said no.</p>
+        <p>If this is you — you're not alone. A lot of college students in India face the same problem. Parents aren't trying to ruin your plans. They have real concerns: who you're going with, how safe it is, who's responsible if something goes wrong, and whether you'll actually be okay.</p>
+        <p>The good news is that most of those concerns can be addressed. Here's what actually works.</p>
+
+        <h2>Understand what they're actually worried about</h2>
+        <p>Before you make your case, figure out what the specific concern is. It's usually one of these:</p>
+        <ul>
+          <li>They don't know who's organising the trip</li>
+          <li>They're worried about overnight travel, especially for girls</li>
+          <li>They don't trust that the accommodation is safe or legitimate</li>
+          <li>They're concerned there's no adult or responsible person in charge</li>
+          <li>They've heard a bad story about student trips going wrong</li>
+        </ul>
+        <p>Once you know which one it is, you can actually address it — instead of just repeating "I'll be fine, I'm not a kid anymore."</p>
+
+        <h2>Show them the plan, not just the destination</h2>
+        <p>The biggest mistake students make is leading with where they're going. Parents don't care about Shimla or Kasol or Bir. They care about what happens when you're there.</p>
+        <p>Show them:</p>
+        <ul>
+          <li>The full itinerary — day by day, what's happening and when</li>
+          <li>Where you're staying — the actual hotel or hostel name and address</li>
+          <li>How you're getting there — bus, volvo, private cab — and who's driving</li>
+          <li>Who else is going — names, from which college</li>
+          <li>Who is in charge — is there a trip leader or organiser?</li>
+          <li>How to reach you — your number, the trip organiser's number, emergency contacts</li>
+        </ul>
+        <p>A plan on paper is ten times more convincing than "we've figured it all out, trust me."</p>
+
+        <h2>If you're travelling with an organised group — use that</h2>
+        <p>One of the easiest ways to get a yes from parents is to travel with an organised student travel platform rather than planning everything yourself.</p>
+        <p>When a legitimate company is running the trip, parents have something real to look at: a website, a trip itinerary, a trip leader who's accountable, a way to contact someone if something goes wrong.</p>
+        <p>Ghumi Ghumi organises student trips specifically with this in mind. Parents can access trip details, the itinerary, and trip leader information through the Parent Portal — not to track you, but so they have enough information to feel comfortable saying yes.</p>
+        <p>A lot of students have told us this was the thing that finally got their parents on board — not the destination, not the price, but the fact that someone organised and accountable was running the trip.</p>
+        <p><a href="/trips">See upcoming student trips →</a></p>
+
+        <h2>Have the conversation properly — don't ambush them</h2>
+        <p>Don't bring it up the night before the trip, or in front of friends, or when they're stressed about something else.</p>
+        <p>Pick a calm moment. Sit down. Show them the plan. Answer their questions honestly. And if they say no the first time, ask them what specifically would make them more comfortable — and actually try to address it.</p>
+        <p>Parents who feel heard are a lot more likely to change their mind than parents who feel like they're being pressured.</p>
+
+        <h2>For female students — a note</h2>
+        <p>If you're a girl and your parents are especially concerned about overnight travel or travelling without family, the organised group model helps a lot. Being able to say "there's a certified trip leader, the group is all verified students, and my parents can see the itinerary and trip leader details" is a very different conversation from "I'm going with friends, we'll figure it out."</p>
+        <p>It doesn't solve every situation. But for a lot of families, it's the difference between a no and a yes.</p>
+        <p><a href="/safety">How Ghumi Ghumi handles safety →</a></p>
+
+        <h2>Frequently asked questions</h2>
+        <dl>
+          <dt><strong>My parents are okay with day trips but not overnight. What should I do?</strong></dt>
+          <dd>Start with a day trip — it builds trust. Ghumi Ghumi runs day-out trips to destinations like Kasauli that are designed specifically for students who need to be back before their hostel curfew. Once your parents see how organised it is, overnight trips become an easier conversation.</dd>
+          <dt><strong>My parents want to speak to someone from the trip organiser. Is that possible with Ghumi Ghumi?</strong></dt>
+          <dd>Yes. Reach out to us directly and we can speak to your parents if that helps. Our contact details are on the website.</dd>
+          <dt><strong>How do I show my parents the Ghumi Ghumi Parent Portal?</strong></dt>
+          <dd>Once you register for a trip, you can share the Parent Portal link with your parents. They'll be able to see the trip details, itinerary, and trip leader information from there.</dd>
+        </dl>
+      </article>
+    `,
+  },
+  "blog/college-trips-from-chandigarh": {
+    title: "Best College Trips from Chandigarh | Student Weekend Getaways | Ghumi Ghumi",
+    ogTitle: "Best College Trips from Chandigarh | Ghumi Ghumi",
+    description: "Planning a college trip from Chandigarh? Here are the best destinations for student groups — distances, budgets, and what makes each one worth it.",
+    image: `${DOMAIN}/og-blog-chandigarh.jpg`,
+    heading: "Best college trips from Chandigarh — destinations, budgets, and what to expect",
+    subheading: "",
+    datePublished: "2026-09-07",
+    faqs: [
+      {
+        q: "What is the cheapest college trip from Chandigarh?",
+        a: "Kasauli is the most affordable — a organised day out starts from ₹1,899 per person including transport and a trip leader. For overnight trips, Shimla-Kufri starts from ₹3,499 per person including transport, stay, and meals."
+      },
+      {
+        q: "Which college trip from Chandigarh is best for a first-time trip with friends?",
+        a: "Kasauli for a day trip or Shimla-Kufri for an overnight trip. Both are close, well-connected, and easy to navigate as a first group trip."
+      },
+      {
+        q: "Are these trips suitable for girls whose parents are strict about overnight travel?",
+        a: "Yes — Ghumi Ghumi organises structured group trips with certified trip leaders and offers a Parent Portal so parents can access trip details and trip leader information. Many female students have used this to get parental approval for overnight trips. For students who can only do day trips, Kasauli is a great option."
+      }
+    ],
+    content: `
+      <article>
+        <p>Chandigarh is one of the best cities in India to be a college student who wants to travel. Shimla is 2 hours away. Kasauli is 1.5 hours. Manali is 7 hours. Kasol, Bir-Billing, McLeodganj — all reachable over a weekend without burning half your semester budget.</p>
+        <p>Here's a no-nonsense breakdown of the best college trips from Chandigarh — what each destination is actually like, how much it costs, and what kind of trip it suits.</p>
+
+        <h2>1. Shimla + Kufri — the classic overnight trip</h2>
+        <p>Distance from Chandigarh: ~115 km / ~2 hours</p>
+        <p>Shimla is the go-to for a reason. It's close enough that you're not spending half the trip travelling, and it has enough to do that a 2-day itinerary fills up naturally: Mall Road, Kufri views, local food, a night out with your group.</p>
+        <p>Kufri, just 16 km from Shimla, is where most student groups end up spending the afternoon — horse riding, views of the snow peaks on a clear day, and the kind of cold that makes you glad you packed a jacket.</p>
+        <p>Best for: First overnight trip, mixed groups, anyone whose parents are comfortable with a properly organised trip.</p>
+        <p>Budget: From ₹3,499 per person with transport, stay, and meals included on a Ghumi Ghumi trip.</p>
+        <p><a href="/trips/shimla-kufri-2d-1n">See the Shimla-Kufri student trip →</a></p>
+
+        <h2>2. Kasauli — the easy day out</h2>
+        <p>Distance from Chandigarh: ~65 km / ~1.5 hours</p>
+        <p>Kasauli is for when you want to get out of the city for a day without the logistics of an overnight trip. It's a small, calm hill station — pine forests, the Gilbert Trail, old colonial architecture, and enough chai stalls to keep a group of students going for a full day.</p>
+        <p>Because Kasauli has a visitor curfew after sunset, it naturally works as a day trip — which also makes it the easiest one to get parental approval for.</p>
+        <p>Best for: First-time student trips, groups where some members can't do overnight travel, anyone with a hostel curfew.</p>
+        <p>Budget: From ₹1,899 per person on a Ghumi Ghumi day out.</p>
+        <p><a href="/trips/kasauli-day-out-16aug">See the Kasauli Day Out →</a></p>
+
+        <h2>3. Manali — the big one</h2>
+        <p>Distance from Chandigarh: ~310 km / ~7-8 hours</p>
+        <p>Manali is the trip every Chandigarh student talks about eventually. Rohtang Pass, Old Manali cafes, river crossings, the chaos of Mall Road, the cold that surprises you even in summer — it's a proper adventure that needs at least 3-4 days to do properly.</p>
+        <p>It's a longer journey and a bigger commitment than Shimla or Kasauli, which means it needs more planning, a bigger budget, and parents who are comfortable with the group going further from home.</p>
+        <p>Best for: Groups that have already done a shorter trip together, longer college breaks, final year trips.</p>
+        <p>Budget: ₹5,000-₹9,000 per person for 3-4 days depending on accommodation and inclusions.</p>
+
+        <h2>4. Kasol — for the ones who want something different</h2>
+        <p>Distance from Chandigarh: ~280 km / ~6-7 hours</p>
+        <p>Kasol has become one of the most popular student destinations in North India over the last few years — and not because of the scenery alone. It's the vibe: the Parvati River, the Israeli cafes, the trails to Kheerganga, the feeling of being somewhere genuinely different.</p>
+        <p>It's best done as a 3-day trip minimum. The journey is long but comfortable by overnight bus — most students leave Friday night and return Sunday night, spending Saturday and Sunday in Kasol and Kheerganga.</p>
+        <p>Best for: Groups that want something more offbeat, students who like trekking, longer weekends.</p>
+        <p>Budget: ₹4,000-₹7,000 per person for 3 days depending on trek and stay.</p>
+
+        <h2>5. Bir Billing — for the adventure seekers</h2>
+        <p>Distance from Chandigarh: ~260 km / ~5-6 hours</p>
+        <p>Bir Billing is the paragliding capital of India — and for college students who want more than a hill station walk, it's one of the best trips from Chandigarh. You take off from Billing at 2,400 metres and land in Bir. It takes about 20-30 minutes and costs around ₹2,500-₹3,500 for a tandem flight.</p>
+        <p>Outside paragliding, Bir itself is a pleasant Tibetan settlement with good cafes, monasteries, and the kind of slow pace that's a genuine break from city life.</p>
+        <p>Best for: Adventure-focused groups, students who want more than sightseeing, anyone who's been wanting to try paragliding.</p>
+        <p>Budget: ₹4,500-₹8,000 per person for 2-3 days including paragliding.</p>
+
+        <h2>6. McLeodganj + Dharamshala — culture and mountains</h2>
+        <p>Distance from Chandigarh: ~240 km / ~5 hours</p>
+        <p>McLeodganj sits above Dharamshala and is one of the most visited destinations from Chandigarh for a reason: it's beautiful, culturally interesting, has great food, and is close enough for a weekend trip without feeling rushed.</p>
+        <p>The Triund Trek is the highlight for most student groups — a 9 km trail that takes you above the treeline to a ridge with views of the Dhauladhar range. It's challenging but doable in a day.</p>
+        <p>Best for: Groups that want a mix of culture, food, and light trekking, anyone who hasn't been to Himachal before.</p>
+        <p>Budget: ₹4,000-₹6,500 per person for 2-3 days.</p>
+
+        <h2>How to make any of these trips actually happen</h2>
+        <p>The two things that stop most college trips from actually happening are logistics and parents.</p>
+        <p>On the logistics side: planning transport, stay, food, and activities separately for a group of 10-15 people is genuinely complicated — and someone always ends up doing all the work while everyone else just shows up.</p>
+        <p>On the parents side: a lot of students — especially girls — face real pushback at home about overnight travel, staying somewhere unfamiliar, or travelling without a responsible adult in the group.</p>
+        <p>Ghumi Ghumi is built specifically to solve both problems. We organise student trips with certified trip leaders, structured itineraries, and an optional Parent Portal so parents have the information they need to feel comfortable saying yes.</p>
+        <p><a href="/trips">See all upcoming student trips →</a></p>
+        <p><a href="/safety">How we handle safety →</a></p>
+
+        <h2>Frequently asked questions</h2>
+        <dl>
+          <dt><strong>What is the cheapest college trip from Chandigarh?</strong></dt>
+          <dd>Kasauli is the most affordable — a organised day out starts from ₹1,899 per person including transport and a trip leader. For overnight trips, Shimla-Kufri starts from ₹3,499 per person including transport, stay, and meals.</dd>
+          <dt><strong>Which college trip from Chandigarh is best for a first-time trip with friends?</strong></dt>
+          <dd>Kasauli for a day trip or Shimla-Kufri for an overnight trip. Both are close, well-connected, and easy to navigate as a first group trip.</dd>
+          <dt><strong>Are these trips suitable for girls whose parents are strict about overnight travel?</strong></dt>
+          <dd>Yes — Ghumi Ghumi organises structured group trips with certified trip leaders and offers a Parent Portal so parents can access trip details and trip leader information. Many female students have used this to get parental approval for overnight trips. For students who can only do day trips, Kasauli is a great option.</dd>
+        </dl>
+      </article>
+    `,
+  },
+  "blog/safe-trips-for-female-students-india": {
+    title: "Safe Trips for Female Students in India | Organised Group Travel | Ghumi Ghumi",
+    ogTitle: "Safe Trips for Female Students in India | Ghumi Ghumi",
+    description: "Planning a trip as a female student in India? Here's how organised group travel works, what to look for in a trip, and how to address your parents' concerns before you go.",
+    image: `${DOMAIN}/og-blog-female-safety.jpg`,
+    heading: "Safe trips for female students in India — what actually makes a trip safer, and what to look for",
+    subheading: "",
+    datePublished: "2026-09-07",
+    faqs: [
+      {
+        q: "Is it safe for female college students to travel in groups in India?",
+        a: "Group travel with a structured itinerary, verified accommodation, and a certified trip leader is significantly safer than unplanned travel. The key is knowing who is accountable for the group and having an emergency contact in place. Ghumi Ghumi organises student trips specifically with this structure."
+      },
+      {
+        q: "How do I get my parents to approve an overnight trip?",
+        a: "Show them the plan — the itinerary, accommodation details, trip leader information, and a contact number for the organiser. If you're travelling with Ghumi Ghumi, the Parent Portal lets your parents access this information directly. For parents who aren't comfortable with overnight trips yet, starting with a day trip builds trust."
+      },
+      {
+        q: "Does Ghumi Ghumi organise trips only for female students?",
+        a: "No — Ghumi Ghumi organises co-ed student group trips. Many of our travellers are female students travelling with a mixed friend group. The Parent Portal and trip leader structure is designed to give parents confidence regardless of the group's composition."
+      }
+    ],
+    content: `
+      <article>
+        <p>A lot of female college students in India want to travel with friends but face extra hurdles — parents who aren't comfortable with overnight trips, concerns about safety, or just not knowing which travel options are actually trustworthy.</p>
+        <p>This post is for students in that situation. Not generic travel advice for adult women solo travellers — specifically for college students travelling in groups, often for the first time, navigating both the trip and the conversation at home.</p>
+
+        <h2>What makes a student trip safer — and what doesn't</h2>
+        <p>"Safe" is one of those words that gets used a lot in travel marketing without meaning much. So let's be specific about what actually reduces risk on a student group trip.</p>
+
+        <h3>Things that genuinely help:</h3>
+        <ul>
+          <li>A certified trip leader who is accountable for the group — not just a friend who "organised" the WhatsApp group</li>
+          <li>A structured itinerary so everyone knows where they're going and when</li>
+          <li>Verified accommodation — an actual hotel or hostel with a name, address, and booking confirmation, not a random place found on the day</li>
+          <li>Emergency contact available throughout the trip — someone who picks up the phone if something goes wrong</li>
+          <li>A group of known, verified students — not strangers you met through a travel forum</li>
+        </ul>
+
+        <h3>Things that don't help as much as people think:</h3>
+        <ul>
+          <li>A very large group — bigger isn't always safer, especially if there's no one actually responsible for it</li>
+          <li>"We'll figure it out when we get there" planning — unplanned trips create situations that planned trips avoid</li>
+          <li>Relying on a group chat instead of an actual emergency contact or trip leader</li>
+        </ul>
+
+        <h2>The parent conversation — what actually works</h2>
+        <p>For most female students, the bigger challenge isn't the trip itself — it's getting permission to go.</p>
+        <p>Parents who say no to overnight travel usually have specific concerns, not a blanket objection to travel. The most common ones:</p>
+        <ul>
+          <li>They don't know who's running the trip</li>
+          <li>They don't know where you're staying</li>
+          <li>They're worried there's no responsible adult in the group</li>
+          <li>They've heard about things going wrong on student trips</li>
+        </ul>
+        <p>Each of these can be addressed — but only if you address the actual concern, not just repeat "it'll be fine."</p>
+        <p>Showing parents a real itinerary, a verified accommodation, a trip leader's name and contact, and a way to reach the organiser if something happens — that's the conversation that moves the needle.</p>
+        <p><a href="/blog/how-to-convince-parents-for-college-trip">How to convince your parents for a college trip →</a></p>
+
+        <h2>How Ghumi Ghumi approaches female student safety</h2>
+        <p>Ghumi Ghumi organises student group trips with certified trip leaders, structured itineraries, and verified accommodation. The Parent Portal is an optional feature students can share with their parents — it gives them access to the trip details, itinerary, and trip leader information.</p>
+        <p>It's not a tracking tool. It's a transparency tool — designed to give parents enough information to feel comfortable, without turning the trip into something uncomfortable for the student.</p>
+        <p>A lot of our female travellers have told us that sharing the Parent Portal with their parents was what finally got them a yes — not because their parents could monitor them, but because they could see who was responsible and what the plan was.</p>
+        <p><a href="/safety">See how the Parent Portal works →</a></p>
+
+        <h2>What to check before booking any student trip</h2>
+        <p>Whether you book with Ghumi Ghumi or anyone else, here's what to verify before you pay:</p>
+        <ul>
+          <li>Is there a named, contactable person running the trip — not just a WhatsApp number?</li>
+          <li>Is the accommodation confirmed in advance with a real address?</li>
+          <li>Is there a written itinerary you can share with your parents?</li>
+          <li>Is there an emergency contact number for the duration of the trip?</li>
+          <li>Are there real reviews or testimonials from students who've done the trip before?</li>
+        </ul>
+        <p>If the answer to most of these is no — it doesn't mean the trip won't be fine. But it means you're taking on more risk than you need to.</p>
+
+        <h2>Destinations that work well for female student groups from North India</h2>
+        <p>For student groups from Chandigarh and surrounding areas:</p>
+        <ul>
+          <li>Kasauli — easy day trip, calm destination, no overnight stay needed</li>
+          <li>Shimla + Kufri — popular overnight trip, well-connected, good infrastructure</li>
+          <li>McLeodganj — cultural, safe reputation, good for a first overnight group trip</li>
+          <li>Bir Billing — adventure focus, smaller crowds, good for groups that want something different from the usual hill stations</li>
+        </ul>
+        <p><a href="/trips">See current student trips from Chandigarh →</a></p>
+
+        <h2>Frequently asked questions</h2>
+        <dl>
+          <dt><strong>Is it safe for female college students to travel in groups in India?</strong></dt>
+          <dd>Group travel with a structured itinerary, verified accommodation, and a certified trip leader is significantly safer than unplanned travel. The key is knowing who is accountable for the group and having an emergency contact in place. Ghumi Ghumi organises student trips specifically with this structure.</dd>
+          <dt><strong>How do I get my parents to approve an overnight trip?</strong></dt>
+          <dd>Show them the plan — the itinerary, accommodation details, trip leader information, and a contact number for the organiser. If you're travelling with Ghumi Ghumi, the Parent Portal lets your parents access this information directly. For parents who aren't comfortable with overnight trips yet, starting with a day trip builds trust.</dd>
+          <dt><strong>Does Ghumi Ghumi organise trips only for female students?</strong></dt>
+          <dd>No — Ghumi Ghumi organises co-ed student group trips. Many of our travellers are female students travelling with a mixed friend group. The Parent Portal and trip leader structure is designed to give parents confidence regardless of the group's composition.</dd>
+        </dl>
+      </article>
     `,
   },
   "blog/kasauli": {
@@ -398,6 +687,36 @@ function enrichHtml(pristineHtml, route) {
     schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>\n<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
   } else if (trip) {
     schemaBlock = `<script type="application/ld+json">${JSON.stringify(createTripSchema(slug, trip))}</script>`;
+  } else if (routeData && routeData.faqs) {
+    const articleSchema = {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      "headline": routeData.heading || routeData.title,
+      "author": {
+        "@type": "Organization",
+        "name": "Ghumi Ghumi"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Ghumi Ghumi"
+      },
+      "datePublished": routeData.datePublished || "2026-09-07"
+    };
+
+    const faqSchema = {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": routeData.faqs.map((f) => ({
+        "@type": "Question",
+        "name": f.q,
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": f.a
+        }
+      }))
+    };
+
+    schemaBlock = `<script type="application/ld+json">${JSON.stringify(articleSchema)}</script>\n<script type="application/ld+json">${JSON.stringify(faqSchema)}</script>`;
   }
 
   // Primary Meta & Open Graph bundle
@@ -444,7 +763,14 @@ function enrichHtml(pristineHtml, route) {
           ${(trip.aboutParagraphs || [trip.description]).map((p) => `<p>${p}</p>`).join("\n          ")}
           <h3>Inclusions</h3>
           <ul>${trip.inclusions.map((i) => `<li>${i}</li>`).join("")}</ul>
-          <p><a href="/safety">Travelling as a group with female students? See how we handle safety →</a></p>
+
+          <h3>Will your parents approve this trip?</h3>
+          <p>Ghumi Ghumi's Parent Portal lets you share trip details, the itinerary, and trip leader information with your parents — so they have what they need to say yes.</p>
+          <p><a href="/safety">How we handle safety →</a></p>
+
+          <h3>Is this trip suitable for female students?</h3>
+          <p>Yes. This is an organised group trip with a certified trip leader, structured itinerary, and verified accommodation. Many of our travellers are female students travelling with friends. The Parent Portal is available for students who want to share trip details with their parents.</p>
+          <p><a href="/safety">Read more about how we approach student safety →</a></p>
         </section>
       </main>
     `;
@@ -522,7 +848,10 @@ async function main() {
     "og-cover.jpg",
     "og-shimla.jpg",
     "og-kasauli.jpg",
-    "og-safety.jpg"
+    "og-safety.jpg",
+    "og-blog-parents.jpg",
+    "og-blog-chandigarh.jpg",
+    "og-blog-female-safety.jpg"
   ];
   for (const f of filesToCopy) {
     const src = path.join(PUBLIC_DIR, f);
