@@ -327,44 +327,27 @@ const FAQ_SCHEMA = {
 };
 
 function createTripSchema(slug, trip) {
-  // Compliant Schema: NO fabricated review count or rating
+  // Compliant Schema: TouristTrip schema for student travel expeditions
   return {
     "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "TouristTrip",
-        "@id": `${DOMAIN}/trips/${slug}#trip`,
-        "name": trip.name,
-        "description": trip.description,
-        "touristType": "Student Travellers",
-        "image": trip.image,
-        "offers": {
-          "@type": "Offer",
-          "price": trip.price,
-          "priceCurrency": "INR",
-          "availability": "https://schema.org/InStock",
-          "url": `${DOMAIN}/trips/${slug}`
-        }
-      },
-      {
-        "@type": "Product",
-        "@id": `${DOMAIN}/trips/${slug}#product`,
-        "name": trip.name,
-        "description": trip.description,
-        "image": trip.image,
-        "brand": {
-          "@type": "Brand",
-          "name": "Ghumi Ghumi"
-        },
-        "offers": {
-          "@type": "Offer",
-          "price": trip.price,
-          "priceCurrency": "INR",
-          "availability": "https://schema.org/InStock",
-          "url": `${DOMAIN}/trips/${slug}`
-        }
-      }
-    ]
+    "@type": "TouristTrip",
+    "@id": `${DOMAIN}/trips/${slug}#trip`,
+    "name": trip.name,
+    "description": trip.metaDescription || trip.description,
+    "touristType": "Student Travellers",
+    "image": trip.image,
+    "provider": {
+      "@type": "TravelAgency",
+      "name": "Ghumi Ghumi",
+      "url": DOMAIN
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": trip.price,
+      "priceCurrency": "INR",
+      "availability": "https://schema.org/InStock",
+      "url": `${DOMAIN}/trips/${slug}`
+    }
   };
 }
 

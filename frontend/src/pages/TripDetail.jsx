@@ -992,11 +992,15 @@ export default function TripDetail() {
     }
   };
 
-  const tripOgImage = trip.slug === "shimla-kufri-2d-1n"
+  const tripOgImage = trip.slug === "shimla-kufri-2d-1n" || trip.name?.toLowerCase().includes("shimla")
     ? "https://theghumighumi.in/og-shimla.jpg"
-    : trip.slug === "kasauli-day-out-16aug"
+    : trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli")
     ? "https://theghumighumi.in/og-kasauli.jpg"
-    : (gallery[0] || trip.images?.[0] || "https://theghumighumi.in/og-cover.jpg");
+    : (typeof gallery[0] === "string" && gallery[0].startsWith("http")
+        ? gallery[0]
+        : typeof trip.images?.[0] === "string" && trip.images[0].startsWith("http")
+        ? trip.images[0]
+        : "https://theghumighumi.in/og-cover.jpg");
 
   const cleanTripName = (trip.name || "")
     .replace(/\s*\([^)]*(?:D|N|Day|Night)[^)]*\)/gi, "")
@@ -1010,7 +1014,7 @@ export default function TripDetail() {
     ? "2D/1N student trip to Shimla and Kufri from Chandigarh starting ₹3,499. Transport, stay, meals, DJ night and a certified trip leader included. College trip sorted."
     : (trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli"))
     ? "1 Day student trip to Kasauli from Chandigarh starting ₹1,899. Round-trip transport, Gilbert Trail nature walk, snacks and certified trip leader included. College trip sorted."
-    : `${cleanDuration} student trip to ${trip.destination || cleanTripName} from ${originCity} starting ₹${trip.price}. Transport, stay, meals and certified trip leader included. College trip sorted.`;
+    : `${cleanDuration} student trip to ${trip.destination || cleanTripName} from ${originCity} starting ₹${trip.price || 3499}. Transport, stay, meals and certified trip leader included. College trip sorted.`;
 
   return (
     <div className="w-full bg-background text-foreground min-h-[calc(100vh-73px)] py-10">
@@ -1019,41 +1023,26 @@ export default function TripDetail() {
         description={studentMetaDesc}
         canonical={`/trips/${trip.slug || trip.id}`}
         image={tripOgImage}
-        schema={[
-          {
-            "@context": "https://schema.org",
-            "@type": "TouristTrip",
-            "name": trip.name,
-            "description": trip.description,
-            "touristType": "Student Travellers",
-            "image": tripOgImage,
-            "offers": {
-              "@type": "Offer",
-              "price": trip.price,
-              "priceCurrency": "INR",
-              "availability": "https://schema.org/InStock",
-              "url": `https://theghumighumi.in/trips/${trip.slug || trip.id}`
-            }
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "TouristTrip",
+          "name": cleanTripName || trip.name || "Student Expedition",
+          "description": studentMetaDesc || trip.description || "Curated student group travel with certified trip leaders.",
+          "touristType": "Student Travellers",
+          "image": tripOgImage,
+          "provider": {
+            "@type": "TravelAgency",
+            "name": "Ghumi Ghumi",
+            "url": "https://theghumighumi.in"
           },
-          {
-            "@context": "https://schema.org",
-            "@type": "Product",
-            "name": trip.name,
-            "description": trip.description,
-            "image": gallery[0] || trip.images?.[0],
-            "brand": {
-              "@type": "Brand",
-              "name": "Ghumi Ghumi"
-            },
-            "offers": {
-              "@type": "Offer",
-              "price": trip.price,
-              "priceCurrency": "INR",
-              "availability": "https://schema.org/InStock",
-              "url": `https://theghumighumi.in/trips/${trip.slug || trip.id}`
-            }
+          "offers": {
+            "@type": "Offer",
+            "price": trip.price || 3499,
+            "priceCurrency": "INR",
+            "availability": "https://schema.org/InStock",
+            "url": `https://theghumighumi.in/trips/${trip.slug || trip.id || 'shimla-kufri-2d-1n'}`
           }
-        ]}
+        }}
       />
       <div className="mx-auto max-w-7xl px-6">
         <Link to="/trips" data-testid="back-to-trips" className="text-sm text-muted-foreground hover:text-foreground font-semibold transition-colors">← Back to trips</Link>
