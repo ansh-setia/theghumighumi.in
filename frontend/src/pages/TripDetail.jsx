@@ -1051,16 +1051,7 @@ export default function TripDetail() {
               "priceCurrency": "INR",
               "availability": "https://schema.org/InStock",
               "url": `https://theghumighumi.in/trips/${trip.slug || trip.id}`
-            },
-            ...(reviewsStats?.total_reviews > 0 ? {
-              "aggregateRating": {
-                "@type": "AggregateRating",
-                "ratingValue": reviewsStats.average_rating,
-                "bestRating": "5",
-                "worstRating": "1",
-                "ratingCount": reviewsStats.total_reviews
-              }
-            } : {})
+            }
           }
         ]}
       />
@@ -1296,7 +1287,7 @@ export default function TripDetail() {
               {trip.slug === "shimla-kufri-2d-1n" || trip.name?.toLowerCase().includes("shimla") ? (
                 <>
                   <p>
-                    Shimla + Kufri in 2 days — it's one of the most popular student trips from Chandigarh, and honestly it makes sense. Close enough that you're not wasting half the trip just travelling, far enough that it actually feels like a getaway.
+                    Shimla + Kufri in 2 days — one of the most popular student trips from Chandigarh. Close enough that you're not wasting half the trip just travelling, far enough that it actually feels like a getaway.
                   </p>
                   <p>
                     This is a proper overnight trip. You get the mall road, the views from Kufri, a DJ night, and enough downtime to actually enjoy being there with your friends — without having to plan a single thing yourself.
@@ -1510,21 +1501,23 @@ export default function TripDetail() {
                   </p>
                 </div>
                 
-                <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-2xl border border-border/50 shrink-0">
-                  <div className="text-2xl font-display font-bold text-foreground">
-                    {reviewsStats.average_rating}
-                  </div>
-                  <div>
-                    <div className="flex items-center text-[#C8A977]">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star key={s} className="h-4 w-4 fill-[#C8A977]" />
-                      ))}
+                {reviewsStats.total_reviews > 0 && (
+                  <div className="flex items-center gap-3 bg-muted/30 p-3 rounded-2xl border border-border/50 shrink-0">
+                    <div className="text-2xl font-display font-bold text-foreground">
+                      {reviewsStats.average_rating}
                     </div>
-                    <div className="text-[11px] text-muted-foreground font-medium mt-0.5">
-                      Based on {reviewsStats.total_reviews} traveller experiences
+                    <div>
+                      <div className="flex items-center text-[#C8A977]">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star key={s} className="h-4 w-4 fill-[#C8A977]" />
+                        ))}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground font-medium mt-0.5">
+                        Based on {reviewsStats.total_reviews} traveller experiences
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {publicReviews.length === 0 ? (

@@ -61,7 +61,7 @@ async function fetchTripsFromBackend() {
 
 async function generateSitemap() {
   const tripSlugs = await fetchTripsFromBackend();
-  const today = new Date().toISOString().split("T")[0];
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
   const allUrls = [
     ...STATIC_ROUTES.map((r) => ({

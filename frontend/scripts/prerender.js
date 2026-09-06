@@ -31,7 +31,7 @@ const TRIP_METADATA = {
     description: "2D/1N student trip to Shimla and Kufri from Chandigarh starting ₹3,499. Transport, stay, meals, DJ night and a certified trip leader included. College trip sorted.",
     image: `${DOMAIN}/og-shimla.jpg`,
     aboutParagraphs: [
-      "Shimla + Kufri in 2 days — it's one of the most popular student trips from Chandigarh, and honestly it makes sense. Close enough that you're not wasting half the trip just travelling, far enough that it actually feels like a getaway.",
+      "Shimla + Kufri in 2 days — one of the most popular student trips from Chandigarh. Close enough that you're not wasting half the trip just travelling, far enough that it actually feels like a getaway.",
       "This is a proper overnight trip. You get the mall road, the views from Kufri, a DJ night, and enough downtime to actually enjoy being there with your friends — without having to plan a single thing yourself.",
       "Transport, stay, meals, a trip leader, and the full itinerary are sorted. You just need to convince your parents, pack your bag, and show up."
     ],
@@ -122,8 +122,6 @@ const ROUTE_CONTENT = {
     subheading: "Travelling as a student comes with real concerns — for you and for your parents. Ghumi Ghumi is built around addressing those concerns without taking away the experience.",
     content: `
       <section>
-        <p>Travelling as a student comes with real concerns — for you and for your parents. Ghumi Ghumi is built around addressing those concerns without taking away the experience.</p>
-        
         <h2>What every Ghumi Ghumi trip includes</h2>
         <ul>
           <li><strong>Certified trip leader</strong> — Every group travels with a verified trip leader who is responsible for the group throughout the journey.</li>
@@ -472,7 +470,7 @@ function enrichHtml(pristineHtml, route) {
       <main style="padding: 2rem; max-width: 900px; margin: auto; font-family: system-ui, -apple-system, sans-serif;">
         <header>
           <h1>${routeData.heading}</h1>
-          <p><strong>${routeData.subheading}</strong></p>
+          <p>${routeData.subheading}</p>
         </header>
         ${routeData.content}
       </main>
