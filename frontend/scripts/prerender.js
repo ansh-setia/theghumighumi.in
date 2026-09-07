@@ -850,6 +850,9 @@ function cleanHtml(rawHtml) {
   cleaned = cleaned.replace(/<!-- Primary Meta Tags -->[\s\S]*?(?=<script|<\/head>)/gi, "");
   // Remove any leftover duplicate schema scripts
   cleaned = cleaned.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+  // Remove any third-party development scripts (Emergent, PostHog, array.js)
+  cleaned = cleaned.replace(/<script[^>]*src="[^"]*emergent[^"]*"[^>]*><\/script>/gi, "");
+  cleaned = cleaned.replace(/<script[^>]*>[\s\S]*?posthog[\s\S]*?<\/script>/gi, "");
   // Strip empty lines
   cleaned = cleaned.replace(/^\s*[\r\n]+/gm, "");
   return cleaned;
