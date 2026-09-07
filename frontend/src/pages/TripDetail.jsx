@@ -993,14 +993,14 @@ export default function TripDetail() {
   };
 
   const tripOgImage = trip.slug === "shimla-kufri-2d-1n" || trip.name?.toLowerCase().includes("shimla")
-    ? "https://theghumighumi.in/og-shimla.jpg"
+    ? "https://www.theghumighumi.in/og-shimla.jpg"
     : trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli")
-    ? "https://theghumighumi.in/og-kasauli.jpg"
+    ? "https://www.theghumighumi.in/og-kasauli.jpg"
     : (typeof gallery[0] === "string" && gallery[0].startsWith("http")
         ? gallery[0]
         : typeof trip.images?.[0] === "string" && trip.images[0].startsWith("http")
         ? trip.images[0]
-        : "https://theghumighumi.in/og-cover.jpg");
+        : "https://www.theghumighumi.in/og-cover.jpg");
 
   const cleanTripName = (trip.name || "")
     .replace(/\s*\([^)]*(?:D|N|Day|Night)[^)]*\)/gi, "")
@@ -1033,14 +1033,14 @@ export default function TripDetail() {
           "provider": {
             "@type": "TravelAgency",
             "name": "Ghumi Ghumi",
-            "url": "https://theghumighumi.in"
+            "url": "https://www.theghumighumi.in"
           },
           "offers": {
             "@type": "Offer",
             "price": trip.price || 3499,
             "priceCurrency": "INR",
             "availability": "https://schema.org/InStock",
-            "url": `https://theghumighumi.in/trips/${trip.slug || trip.id || 'shimla-kufri-2d-1n'}`
+            "url": `https://www.theghumighumi.in/trips/${trip.slug || trip.id || 'shimla-kufri-2d-1n'}`
           }
         }}
       />

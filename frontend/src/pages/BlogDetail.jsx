@@ -441,7 +441,7 @@ export default function BlogDetail() {
       "@type": "Article",
       "headline": blog.headline || blog.title,
       "description": description,
-      "image": blog.heroImg?.startsWith("http") ? blog.heroImg : `https://theghumighumi.in${blog.heroImg}`,
+      "image": blog.heroImg?.startsWith("http") ? blog.heroImg : `https://www.theghumighumi.in${blog.heroImg}`,
       "author": {
         "@type": "Organization",
         "name": "Ghumi Ghumi"
@@ -451,7 +451,7 @@ export default function BlogDetail() {
         "name": "Ghumi Ghumi",
         "logo": {
           "@type": "ImageObject",
-          "url": "https://theghumighumi.in/logo.svg"
+          "url": "https://www.theghumighumi.in/logo.svg"
         }
       },
       "datePublished": blog.datePublished || "2026-09-07"

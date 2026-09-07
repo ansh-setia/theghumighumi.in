@@ -29,16 +29,16 @@ export default function Safety() {
         title="Safe Student Travel in India | How Ghumi Ghumi Works"
         description="Ghumi Ghumi organises structured student group trips with certified trip leaders, transparent itineraries, and an optional Parent Portal. Designed with student safety in mind."
         canonical="/safety"
-        image="https://theghumighumi.in/og-safety.jpg"
+        image="https://www.theghumighumi.in/og-safety.jpg"
         schema={[
           {
             "@context": "https://schema.org",
             "@type": "TravelAgency",
             "name": "Ghumi Ghumi",
             "alternateName": "TheGhumiGhumi",
-            "url": "https://theghumighumi.in",
-            "logo": "https://theghumighumi.in/logo.svg",
-            "image": "https://theghumighumi.in/og-cover.jpg",
+            "url": "https://www.theghumighumi.in",
+            "logo": "https://www.theghumighumi.in/logo.svg",
+            "image": "https://www.theghumighumi.in/og-cover.jpg",
             "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
             "telephone": "+919149151900",
             "email": "ghumighumisite@gmail.com",

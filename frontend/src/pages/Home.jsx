@@ -114,16 +114,16 @@ export default function Home() {
         title="College Trips Made Easy & Safer | Ghumi Ghumi — Student Travel India"
         description="Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop. College trip sorted."
         canonical="/"
-        image="https://theghumighumi.in/og-cover.jpg"
+        image="https://www.theghumighumi.in/og-cover.jpg"
         schema={[
           {
             "@context": "https://schema.org",
             "@type": "TravelAgency",
             "name": "Ghumi Ghumi",
             "alternateName": "TheGhumiGhumi",
-            "url": "https://theghumighumi.in",
-            "logo": "https://theghumighumi.in/logo.svg",
-            "image": "https://theghumighumi.in/og-cover.jpg",
+            "url": "https://www.theghumighumi.in",
+            "logo": "https://www.theghumighumi.in/logo.svg",
+            "image": "https://www.theghumighumi.in/og-cover.jpg",
             "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
             "telephone": "+919149151900",
             "email": "ghumighumisite@gmail.com",

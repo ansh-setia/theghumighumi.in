@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const http = require("http");
 
-const DOMAIN = "https://theghumighumi.in";
+const DOMAIN = "https://www.theghumighumi.in";
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
 
 const STATIC_ROUTES = [
