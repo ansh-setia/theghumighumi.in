@@ -26,6 +26,29 @@ const BLOG_3 = "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?aut
 
 const DESTINATIONS = ["Manali", "Kasauli", "Spiti", "Shimla", "Bir Billing", "Rishikesh"];
 
+const DEFAULT_TRIPS = [
+  {
+    id: "shimla-kufri-2d-1n",
+    slug: "shimla-kufri-2d-1n",
+    name: "Shimla-Kufri 2D/1N Student Trip from Chandigarh",
+    destination: "Shimla & Kufri",
+    price: 3499,
+    sharing: { quad: 3499, triple: 3999, double: 4499 },
+    duration: "2D/1N",
+    images: ["https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80"]
+  },
+  {
+    id: "kasauli-day-out-16aug",
+    slug: "kasauli-day-out-16aug",
+    name: "Kasauli Day Out 1 Day Student Trip from Chandigarh",
+    destination: "Kasauli",
+    price: 1899,
+    sharing: { quad: 1899, triple: 1899, double: 1899 },
+    duration: "1 Day",
+    images: ["https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&q=80"]
+  }
+];
+
 const HOMEPAGE_FAQS = [
   {
     q: "Who is responsible for the group during a trip?",
@@ -51,7 +74,7 @@ function SectionLabel({ children }) {
 
 export default function Home() {
   const { user, logout } = useAuth();
-  const [trips, setTrips] = useState([]);
+  const [trips, setTrips] = useState(DEFAULT_TRIPS);
   const [promoData, setPromoData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [destIndex, setDestIndex] = useState(0);
@@ -68,8 +91,8 @@ export default function Home() {
 
   useEffect(() => {
     api.get("/trips")
-      .then(r => setTrips(r.data || []))
-      .catch(() => setTrips([]))
+      .then(r => setTrips(r.data && r.data.length > 0 ? r.data : DEFAULT_TRIPS))
+      .catch(() => setTrips(DEFAULT_TRIPS))
       .finally(() => setLoading(false));
     api.get("/featured-promo").then(r => setPromoData(r.data)).catch(() => {});
     api.get("/reviews/featured").then(r => setFeaturedReviews(r.data || [])).catch(() => {});
@@ -130,7 +153,7 @@ export default function Home() {
 
       {/* HERO SECTION */}
       <section className="p-2.5 sm:p-5 md:p-6 lg:p-8 bg-[#FAF7F2] dark:bg-[#121E16]">
-        <div className="min-h-[82vh] sm:min-h-[calc(100vh-3rem)] md:min-h-[calc(100vh-4rem)] max-w-7xl mx-auto rounded-[22px] sm:rounded-[28px] md:rounded-[32px] overflow-hidden relative border border-white/20 shadow-2xl flex flex-col justify-between py-8 sm:py-12 md:py-16 px-3 sm:px-8 md:px-12 text-center group">
+        <div className="relative max-w-7xl mx-auto rounded-[22px] sm:rounded-[28px] md:rounded-[32px] overflow-hidden border border-white/20 shadow-2xl flex flex-col items-center justify-center py-8 sm:py-16 md:py-20 px-3 sm:px-8 md:px-12 text-center group">
 
           {/* Full-width Immersive Background Image */}
           <img
@@ -141,7 +164,7 @@ export default function Home() {
           />
 
           {/* Layered Gradient Overlay (Dark bottom, lighter center, slightly darker top) */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#1E3A29]/85 via-[#1E3A29]/35 to-[#1E3A29]/90 backdrop-brightness-95 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1E3A29]/85 via-[#1E3A29]/45 to-[#1E3A29]/92 backdrop-brightness-95 pointer-events-none" />
 
           {/* FLOATING GLASS CARDS */}
           {/* Top Right Floating Card */}
@@ -158,7 +181,7 @@ export default function Home() {
           </div>
 
           {/* Bottom Left Floating Card */}
-          <div className="absolute bottom-16 left-4 md:bottom-24 md:left-10 z-20 animate-float-reverse hidden sm:flex items-center gap-3 bg-white/12 backdrop-blur-md border border-white/25 shadow-xl rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white">
+          <div className="absolute bottom-6 left-4 md:bottom-12 md:left-10 z-20 animate-float-reverse hidden sm:flex items-center gap-3 bg-white/12 backdrop-blur-md border border-white/25 shadow-xl rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white">
             <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-[#FAF7F2]/15 border border-white/30 flex items-center justify-center text-white">
               <Compass className="h-4 w-4 sm:h-5 sm:w-5 text-[#C8A977]" />
             </div>
@@ -169,7 +192,7 @@ export default function Home() {
           </div>
 
           {/* Bottom Right Floating Card */}
-          <div className="absolute bottom-16 right-4 md:bottom-24 md:right-10 z-20 animate-float-subtle hidden lg:flex items-center gap-3 bg-white/12 backdrop-blur-md border border-white/25 shadow-xl rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white">
+          <div className="absolute bottom-6 right-4 md:bottom-12 md:right-10 z-20 animate-float-subtle hidden lg:flex items-center gap-3 bg-white/12 backdrop-blur-md border border-white/25 shadow-xl rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white">
             <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
               <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-300" />
             </div>
@@ -180,7 +203,7 @@ export default function Home() {
           </div>
 
           {/* MOBILE TRUST STATS PILLS (FOR VIEWPORTS < 640px) */}
-          <div className="flex sm:hidden flex-wrap items-center justify-center gap-2 relative z-10 pt-2 pb-1">
+          <div className="flex sm:hidden flex-wrap items-center justify-center gap-2 relative z-10 mb-4 pt-1">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] text-[#F8F6F2] font-medium shadow-sm">
               <Star className="h-3 w-3 fill-[#C8A977] text-[#C8A977]" /> 4.7 ★ (100+ Reviews)
             </span>
@@ -192,8 +215,8 @@ export default function Home() {
             </span>
           </div>
 
-          {/* HERO CONTENT CONTAINER (MOVED UPWARDS & FULLY RESPONSIVE) */}
-          <div className="relative z-10 my-auto -translate-y-2 sm:-translate-y-6 md:-translate-y-12 flex flex-col items-center justify-center w-full max-w-4xl mx-auto py-2 sm:py-4">
+          {/* HERO CONTENT CONTAINER (NATURAL DOCUMENT FLOW) */}
+          <div className="relative z-10 flex flex-col items-center justify-center w-full max-w-4xl mx-auto py-2 sm:py-4">
 
             {/* TOP FLOATING GLASS BADGE WITH AVATARS */}
             <div className="inline-flex items-center gap-2 sm:gap-3 bg-white/15 backdrop-blur-md border border-white/25 rounded-[14px] shadow-lg px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs md:text-sm font-medium text-[#F8F6F2] mb-3 sm:mb-5 hover:bg-white/20 transition-all cursor-default">
@@ -254,7 +277,7 @@ export default function Home() {
           {/* SCROLL CUE AT BOTTOM CENTER */}
           <div
             onClick={() => window.scrollTo({ top: window.innerHeight * 0.85, behavior: "smooth" })}
-            className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-0.5 text-[#F8F6F2]/70 hover:text-white transition-colors cursor-pointer group"
+            className="mt-6 sm:mt-8 z-20 flex flex-col items-center gap-0.5 text-[#F8F6F2]/70 hover:text-white transition-colors cursor-pointer group"
           >
             <span className="text-[9px] sm:text-[10px] uppercase tracking-widest font-sans-inter">Scroll to explore</span>
             <ChevronRight className="h-3.5 w-3.5 rotate-90 animate-bounce text-[#C8A977]" />
