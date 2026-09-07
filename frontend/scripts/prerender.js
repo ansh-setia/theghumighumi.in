@@ -704,7 +704,7 @@ function enrichHtml(pristineHtml, route) {
   // Schema generation
   let schemaBlock = "";
   if (route === "") {
-    schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>`;
+    schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>\n<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
   } else if (route === "safety") {
     schemaBlock = `<script type="application/ld+json">${JSON.stringify(ORGANIZATION_SCHEMA)}</script>\n<script type="application/ld+json">${JSON.stringify(FAQ_SCHEMA)}</script>`;
   } else if (trip) {
@@ -829,6 +829,15 @@ function savePrerenderedFile(route, html) {
   const filePath = path.join(targetDir, "index.html");
   fs.writeFileSync(filePath, html, "utf8");
   console.log(`[Prerender] Saved: ${path.relative(BUILD_DIR, filePath)}`);
+
+  if (route === "") {
+    const homeDir = path.join(BUILD_DIR, "home");
+    if (!fs.existsSync(homeDir)) {
+      fs.mkdirSync(homeDir, { recursive: true });
+    }
+    fs.writeFileSync(path.join(homeDir, "index.html"), html, "utf8");
+    console.log(`[Prerender] Saved alias: home/index.html`);
+  }
 }
 
 function cleanHtml(rawHtml) {

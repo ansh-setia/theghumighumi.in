@@ -1,11 +1,14 @@
 {
   "buildCommand": "cd frontend && npm run build",
   "outputDirectory": "frontend/build",
-  "cleanUrls": true,
-  "rewrites": [
+  "routes": [
+    { "handle": "filesystem" },
+    { "src": "/sitemap.xml", "dest": "/sitemap.xml" },
+    { "src": "/robots.txt", "dest": "/robots.txt" },
     {
-      "source": "/((?!.*\\.).*)",
-      "destination": "/index.html"
-    }
+      "src": "/(student|admin|trek-leader|parent|payment)(.*)",
+      "dest": "/index.html"
+    },
+    { "src": "/(.*)", "dest": "/index.html" }
   ]
 }

@@ -26,6 +26,25 @@ const BLOG_3 = "https://images.unsplash.com/photo-1626621341517-bbf3d9990a23?aut
 
 const DESTINATIONS = ["Manali", "Kasauli", "Spiti", "Shimla", "Bir Billing", "Rishikesh"];
 
+const HOMEPAGE_FAQS = [
+  {
+    q: "Who is responsible for the group during a trip?",
+    a: "Every trip has a certified trip leader who is responsible for the group. Their details are available through the trip information and, where applicable, via the Parent Portal."
+  },
+  {
+    q: "Can my parents see where I am during the trip?",
+    a: "The Parent Portal gives parents access to trip details, itinerary, and trip leader information. It is not a live GPS tracker — it's a transparency tool designed to give parents confidence in the trip."
+  },
+  {
+    q: "Is Ghumi Ghumi suitable for girls travelling without family?",
+    a: "Yes. Our trips are organised group experiences with certified trip leaders and structured itineraries. Many of our travellers are female students travelling with friends for the first time."
+  },
+  {
+    q: "What happens in an emergency during a trip?",
+    a: "Trip leaders are trained for emergency response and have support access throughout the trip. Emergency contact details are always shared with students before departure."
+  }
+];
+
 function SectionLabel({ children }) {
   return <div className="label-caps text-[hsl(var(--moss))]/70 flex items-center justify-center gap-2">{children}</div>;
 }
@@ -73,23 +92,40 @@ export default function Home() {
         description="Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop. College trip sorted."
         canonical="/"
         image="https://theghumighumi.in/og-cover.jpg"
-        schema={{
-          "@context": "https://schema.org",
-          "@type": "TravelAgency",
-          "name": "Ghumi Ghumi",
-          "alternateName": "TheGhumiGhumi",
-          "url": "https://theghumighumi.in",
-          "logo": "https://theghumighumi.in/logo.svg",
-          "image": "https://theghumighumi.in/og-cover.jpg",
-          "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
-          "telephone": "+919149151900",
-          "email": "ghumighumisite@gmail.com",
-          "priceRange": "₹1,499 - ₹12,999",
-          "address": {
-            "@type": "PostalAddress",
-            "addressCountry": "IN"
+        schema={[
+          {
+            "@context": "https://schema.org",
+            "@type": "TravelAgency",
+            "name": "Ghumi Ghumi",
+            "alternateName": "TheGhumiGhumi",
+            "url": "https://theghumighumi.in",
+            "logo": "https://theghumighumi.in/logo.svg",
+            "image": "https://theghumighumi.in/og-cover.jpg",
+            "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
+            "telephone": "+919149151900",
+            "email": "ghumighumisite@gmail.com",
+            "priceRange": "₹1,499 - ₹12,999",
+            "address": {
+              "@type": "PostalAddress",
+              "addressCountry": "IN"
+            },
+            "sameAs": [
+              "https://instagram.com/theghumighumi"
+            ]
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            "mainEntity": HOMEPAGE_FAQS.map(faq => ({
+              "@type": "Question",
+              "name": faq.q,
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": faq.a
+              }
+            }))
           }
-        }}
+        ]}
       />
 
       {/* HERO SECTION */}
@@ -245,6 +281,71 @@ export default function Home() {
               <div className="mt-1 text-[11px] sm:text-xs text-muted-foreground max-w-[140px] leading-relaxed">{s.desc}</div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* WHY CHOOSE GHUMI GHUMI - 4 CORE PILLARS */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16 border-t border-border/60">
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+          <span className="label-caps text-emerald-800 dark:text-emerald-400 font-semibold tracking-wider">Student-First Travel</span>
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+            Why students (and their parents) choose Ghumi Ghumi
+          </h2>
+          <p className="mt-3 text-sm sm:text-base text-muted-foreground">
+            Everything you need to travel independently — with the structure and safety your parents need to say yes.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+            <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+              <Compass className="h-5 w-5" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-foreground">Organised group travel</h3>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              You're not figuring out transport, stay, and food on your own. We handle the logistics so you just show up.
+            </p>
+          </div>
+
+          <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+            <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-foreground">Certified trip leaders</h3>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              Every trip has a verified trip leader responsible for the group. Someone's always got your back.
+            </p>
+          </div>
+
+          <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+            <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+              <Users className="h-5 w-5" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-foreground">Parent Portal</h3>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              Parents can access trip details, itinerary, and trip leader info. They stay informed. You stay independent.
+            </p>
+          </div>
+
+          <div className="p-6 rounded-3xl bg-card border border-border space-y-3 shadow-2xs">
+            <div className="h-10 w-10 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+              <Star className="h-5 w-5" />
+            </div>
+            <h3 className="font-display text-lg font-bold text-foreground">Student pricing</h3>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              Early bird rates, shared accommodation options, no hidden fees. Built for college budgets.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm font-semibold">
+          <Link to="/trips" className="text-emerald-800 dark:text-emerald-300 hover:underline inline-flex items-center gap-1">
+            See upcoming trips <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+          <span className="text-muted-foreground">•</span>
+          <Link to="/safety" className="text-emerald-800 dark:text-emerald-300 hover:underline inline-flex items-center gap-1">
+            Travelling with girls in the group? Here's how we make it work <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </section>
 
@@ -635,6 +736,28 @@ export default function Home() {
                 Read More <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </article>
+          ))}
+        </div>
+      </section>
+
+      {/* FREQUENTLY ASKED QUESTIONS */}
+      <section className="mx-auto max-w-4xl px-4 sm:px-6 py-12 sm:py-16 border-t border-border/60">
+        <div className="text-center mb-10">
+          <span className="label-caps text-emerald-800 dark:text-emerald-400 font-semibold tracking-wider">Got Questions?</span>
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+            Frequently asked questions
+          </h2>
+        </div>
+        <div className="space-y-4">
+          {HOMEPAGE_FAQS.map((faq, i) => (
+            <div key={i} className="p-5 rounded-2xl bg-card border border-border space-y-2 shadow-2xs">
+              <h3 className="font-display text-base sm:text-lg font-bold text-foreground">
+                {faq.q}
+              </h3>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                {faq.a}
+              </p>
+            </div>
           ))}
         </div>
       </section>
