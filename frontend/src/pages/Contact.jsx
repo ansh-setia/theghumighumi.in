@@ -20,7 +20,7 @@ export default function Contact() {
 
       {/* HERO SECTION (MATCHING HOME.JSX HERO STRUCTURE & RADIUS) */}
       <section className="p-3 sm:p-5 md:p-6 lg:p-8 bg-[#FAF7F2] dark:bg-[#121E16]">
-        <div className="min-h-[42vh] md:min-h-[48vh] max-w-7xl mx-auto rounded-[28px] md:rounded-[32px] overflow-hidden relative border border-white/20 shadow-2xl flex flex-col items-center justify-center py-12 md:py-16 px-4 sm:px-8 text-center group">
+        <div className="relative max-w-7xl mx-auto rounded-[28px] md:rounded-[32px] overflow-hidden border border-white/20 shadow-2xl flex flex-col items-center justify-center py-12 md:py-16 px-4 sm:px-8 text-center group">
           
           {/* Full-width Immersive Background Image */}
           <img

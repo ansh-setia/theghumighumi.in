@@ -714,15 +714,27 @@ function enrichHtml(pristineHtml, route) {
       "@context": "https://schema.org",
       "@type": "Article",
       "headline": routeData.heading || routeData.title,
+      "description": description,
+      "image": [image],
+      "datePublished": routeData.datePublished || "2026-09-07",
+      "dateModified": routeData.dateModified || routeData.datePublished || "2026-09-07",
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": canonicalUrl
+      },
       "author": {
         "@type": "Organization",
-        "name": "Ghumi Ghumi"
+        "name": "Ghumi Ghumi",
+        "url": DOMAIN
       },
       "publisher": {
         "@type": "Organization",
-        "name": "Ghumi Ghumi"
-      },
-      "datePublished": routeData.datePublished || "2026-09-07"
+        "name": "Ghumi Ghumi",
+        "logo": {
+          "@type": "ImageObject",
+          "url": `${DOMAIN}/favicon-192x192.png`
+        }
+      }
     };
 
     const faqSchema = {
@@ -800,8 +812,10 @@ function enrichHtml(pristineHtml, route) {
     visibleContent = `
       <main style="padding: 2rem; max-width: 900px; margin: auto; font-family: system-ui, -apple-system, sans-serif;">
         <header>
-          <h1>${routeData.heading}</h1>
-          <p><strong>${routeData.subheading}</strong></p>
+          <span style="font-size: 0.85rem; text-transform: uppercase; font-weight: 600; color: #15803d; letter-spacing: 0.05em;">Student Travel Guide</span>
+          <h1 style="margin-top: 0.5rem; line-height: 1.25;">${routeData.heading}</h1>
+          ${routeData.subheading ? `<p style="font-size: 1.1rem; color: #4b5563;"><strong>${routeData.subheading}</strong></p>` : ""}
+          ${image ? `<div style="margin: 1.5rem 0; border-radius: 1rem; overflow: hidden; max-height: 480px;"><img src="${image}" alt="${routeData.heading}" style="width: 100%; height: 100%; object-fit: cover;" /></div>` : ""}
         </header>
         ${routeData.content}
       </main>
@@ -848,6 +862,8 @@ function cleanHtml(rawHtml) {
   cleaned = cleaned.replace(/<meta name="description" content="[^"]*"\s*\/?>\s*/gi, "");
   cleaned = cleaned.replace(/<link rel="canonical" href="[^"]*"\s*\/?>\s*/gi, "");
   cleaned = cleaned.replace(/<!-- Primary Meta Tags -->[\s\S]*?(?=<script|<\/head>)/gi, "");
+  // Remove any preloaded images to avoid unused preload warnings across sub-pages
+  cleaned = cleaned.replace(/<link[^>]*rel="preload"[^>]*as="image"[^>]*\/?>\s*/gi, "");
   // Remove any leftover duplicate schema scripts
   cleaned = cleaned.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
   // Remove any third-party development scripts (Emergent, PostHog, array.js)

@@ -484,33 +484,46 @@ export default function BlogDetail() {
         schema={schemas}
       />
 
-      {/* Hero Section */}
-      <section className="relative h-[65vh] sm:h-[75vh] w-full overflow-hidden rounded-b-[28px] sm:rounded-b-[36px]">
-        <img
-          src={blog.heroImg}
-          alt={blog.title}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[hsl(150_25%_10%)]/95 via-[hsl(150_25%_10%)]/40 to-transparent"></div>
-
-        {/* Banner Details */}
-        <div className="absolute bottom-0 left-0 w-full p-6 sm:p-12 md:p-16 max-w-6xl mx-auto right-0">
-          <div className="max-w-3xl text-white">
-            <div className="flex items-center gap-2 mb-3 text-primary-foreground/85 text-xs font-semibold uppercase tracking-wider">
-              <MapPin className="h-4 w-4 text-[#C8A977]" />
-              <span>{blog.location}</span>
-            </div>
-            <h1 className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-4 leading-tight">
-              {blog.headline || blog.title}
-            </h1>
-            {blog.subtitle && (
-              <p className="text-sm sm:text-base text-white/90 max-w-2xl font-medium tracking-wide leading-relaxed">
-                {blog.subtitle}
-              </p>
-            )}
-          </div>
+      {/* Article Header & Editorial Meta (Natural Flow) */}
+      <header className="pt-8 sm:pt-14 pb-4 px-5 sm:px-8 max-w-5xl mx-auto text-left">
+        <div className="flex flex-wrap items-center gap-2.5 mb-4 text-xs font-semibold uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300">
+            <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            {blog.location}
+          </span>
+          <span className="text-muted-foreground">•</span>
+          <span className="text-muted-foreground font-medium">Ghumi Ghumi Student Travel</span>
         </div>
-      </section>
+
+        <h1 className="font-display text-2xl sm:text-4xl md:text-5xl font-bold text-foreground mb-4 leading-[1.2] tracking-tight">
+          {blog.headline || blog.title}
+        </h1>
+
+        {blog.subtitle && (
+          <p className="text-base sm:text-lg text-muted-foreground font-medium leading-relaxed mb-4">
+            {blog.subtitle}
+          </p>
+        )}
+
+        <div className="flex items-center gap-3 text-xs text-muted-foreground pt-3 border-t border-border/50">
+          <span>By Ghumi Ghumi Team</span>
+          <span>•</span>
+          <span>{blog.datePublished ? new Date(blog.datePublished).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" }) : "Student Travel"}</span>
+          <span>•</span>
+          <span>5 min read</span>
+        </div>
+      </header>
+
+      {/* Featured Editorial Photo */}
+      <div className="px-4 sm:px-8 max-w-5xl mx-auto mb-8 sm:mb-12">
+        <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[21/9] max-h-[460px] w-full border border-border shadow-md bg-muted relative">
+          <img
+            src={blog.heroImg}
+            alt={blog.title}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      </div>
 
       {/* Narrative Section */}
       <section className="py-12 md:py-20 px-5 sm:px-8 max-w-6xl mx-auto">

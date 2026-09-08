@@ -6,13 +6,19 @@ import AnnouncementBanner from "@/components/AnnouncementBanner";
 import TopNav from "@/components/TopNav";
 import { ProtectedRoute, ParentRoute } from "@/components/ProtectedRoute";
 import Home from "@/pages/Home";
+import TripsList from "@/pages/TripsList";
+import TripDetail from "@/pages/TripDetail";
+import Safety from "@/pages/Safety";
+import BlogDetail from "@/pages/BlogDetail";
+import Contact from "@/pages/Contact";
+import Membership from "@/pages/Membership";
+import PrivacyPolicy from "@/pages/PrivacyPolicy";
+import TermsOfService from "@/pages/TermsOfService";
 import ScrollToTop from "@/components/ScrollToTop";
 import PageSkeleton from "@/components/PageSkeleton";
 import "@/App.css";
 
-// Lazy-load all non-homepage pages for lightweight initial bundle (<200KB)
-const TripsList = lazy(() => import("@/pages/TripsList"));
-const TripDetail = lazy(() => import("@/pages/TripDetail"));
+// Lazy-load authenticated dashboards and account workflows
 const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
@@ -22,12 +28,6 @@ const StudentDashboard = lazy(() => import("@/pages/dashboards/StudentDashboard"
 const TrekLeaderDashboard = lazy(() => import("@/pages/dashboards/TrekLeaderDashboard"));
 const ParentDashboard = lazy(() => import("@/pages/dashboards/ParentDashboard"));
 const AdminDashboard = lazy(() => import("@/pages/dashboards/AdminDashboard"));
-const BlogDetail = lazy(() => import("@/pages/BlogDetail"));
-const Membership = lazy(() => import("@/pages/Membership"));
-const Contact = lazy(() => import("@/pages/Contact"));
-const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
-const TermsOfService = lazy(() => import("@/pages/TermsOfService"));
-const Safety = lazy(() => import("@/pages/Safety"));
 
 function Shell() {
   return (
