@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const SITE_URL = "https://www.theghumighumi.in";
+const SITE_URL = "https://theghumighumi.in";
 const DEFAULT_TITLE = "College Trips Made Easy & Safer | Ghumi Ghumi — Student Travel India";
 const DEFAULT_DESC = "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop. College trip sorted.";
 const DEFAULT_IMAGE = "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&h=630&q=85";

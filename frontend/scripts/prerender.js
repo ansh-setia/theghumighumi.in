@@ -15,7 +15,7 @@ const { generateSitemap } = require("./generate-sitemap");
 
 const BUILD_DIR = path.resolve(__dirname, "../build");
 const PUBLIC_DIR = path.resolve(__dirname, "../public");
-const DOMAIN = "https://www.theghumighumi.in";
+const DOMAIN = "https://theghumighumi.in";
 const DEFAULT_OG_IMAGE = `${DOMAIN}/og-cover.jpg`;
 
 // Catalog of known trip details with branded OG cards and verified details
@@ -581,8 +581,8 @@ const ORGANIZATION_SCHEMA = {
   "@type": "TravelAgency",
   "name": "Ghumi Ghumi",
   "alternateName": "TheGhumiGhumi",
-  "url": "https://www.theghumighumi.in",
-  "logo": "https://www.theghumighumi.in/logo.svg",
+  "url": "https://theghumighumi.in",
+  "logo": "https://theghumighumi.in/logo.svg",
   "image": DEFAULT_OG_IMAGE,
   "description": "Ghumi Ghumi organises affordable student trips across India. Structured group travel, certified trip leaders, and a Parent Portal that keeps everyone in the loop.",
   "telephone": "+919149151900",

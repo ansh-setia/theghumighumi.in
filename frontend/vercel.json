@@ -5,12 +5,12 @@
       "has": [
         {
           "type": "host",
-          "value": "theghumighumi.in"
+          "value": "www.theghumighumi.in"
         }
       ],
       "status": 301,
       "headers": {
-        "Location": "https://www.theghumighumi.in/$1"
+        "Location": "https://theghumighumi.in/$1"
       }
     },
     { "handle": "filesystem" },
