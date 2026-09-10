@@ -967,17 +967,17 @@ export default function AdminDashboard() {
 
         <div className="mt-6 sm:mt-8 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4">
           {[
-            {l:"Trips", v: stats.total_trips || 0},
-            {l:"Upcoming", v: stats.upcoming_trips || 0},
-            {l:"Ongoing", v: stats.ongoing_trips || 0},
-            {l:"Completed", v: stats.completed_trips || 0},
-            {l:"Students", v: stats.total_students || 0},
-            {l:"Trek Leaders", v: stats.total_trek_leaders || 0},
-            {l:"Bookings total", v: stats.total_bookings || 0},
-            {l:"Pending contact", v: stats.pending_contacts || 0},
+            { l: "Trips", v: stats.total_trips ?? (trips?.length ?? 0) },
+            { l: "Upcoming", v: stats.upcoming_trips ?? (trips?.filter(t => (t.status || "upcoming") === "upcoming")?.length ?? 0) },
+            { l: "Ongoing", v: stats.ongoing_trips ?? (trips?.filter(t => t.status === "ongoing")?.length ?? 0) },
+            { l: "Completed", v: stats.completed_trips ?? (trips?.filter(t => t.status === "completed")?.length ?? 0) },
+            { l: "Students", v: stats.total_students ?? 0 },
+            { l: "Trek Leaders", v: stats.total_trek_leaders ?? stats.total_leaders ?? 0 },
+            { l: "Bookings total", v: stats.total_bookings ?? (enrollments?.length ?? 0) },
+            { l: "Pending contact", v: stats.pending_contacts ?? (enrollments?.filter(e => e.contact_status !== "contacted")?.length ?? 0) },
           ].map(s => (
-            <div key={s.l} className="bg-card border border-border rounded-md p-3.5 sm:p-4 shadow-sm min-w-0">
-              <div className="stat-num text-xl sm:text-2xl font-semibold text-foreground truncate">{s.v}</div>
+            <div key={s.l} className="bg-card border border-border rounded-md p-3.5 sm:p-4 shadow-sm min-w-0" title={`${s.l}: ${s.v ?? 0}`}>
+              <div className="stat-num text-xl sm:text-2xl font-semibold text-foreground truncate">{s.v ?? 0}</div>
               <div className="label-caps text-muted-foreground text-[10px] sm:text-xs mt-1 truncate">{s.l}</div>
             </div>
           ))}

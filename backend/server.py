@@ -1466,12 +1466,16 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
     if cached:
         return cached
 
-    # Fast estimated document counts for totals, exact count for status filter
-    users_fut = db.users.estimated_document_count()
-    trips_fut = db.trips.estimated_document_count()
-    students_fut = db.students.estimated_document_count()
-    leaders_fut = db.trek_leaders.estimated_document_count()
-    upcoming_fut = db.trips.count_documents({"status": "upcoming"})
+    # Parallelize document counts and collections
+    users_fut = db.users.count_documents({})
+    students_fut = db.students.count_documents({})
+    leaders_fut = db.trek_leaders.count_documents({})
+    leader_users_fut = db.users.count_documents({"role": "trek_leader"})
+    bookings_fut = db.payments.count_documents({"status": {"$ne": "cancelled"}})
+    pending_contacts_fut = db.payments.count_documents({"status": {"$ne": "cancelled"}, "contact_status": {"$ne": "contacted"}})
+    alerts_fut = db.emergency_alerts.count_documents({"status": {"$ne": "resolved"}})
+
+    trips_list_fut = db.trips.find({}, {"_id": 0, "status": 1, "start_date": 1, "end_date": 1}).to_list(1000)
     
     recent_proj = {
         "_id": 0, "id": 1, "name": 1, "destination": 1, "price": 1,
@@ -1479,21 +1483,68 @@ async def get_admin_stats(admin: dict = Depends(require_roles("admin"))):
     }
     recent_trips_fut = db.trips.find({}, recent_proj).sort("created_at", -1).limit(5).to_list(5)
 
-    total_users, total_trips, total_students, total_leaders, upcoming_trips, recent_trips = await asyncio.gather(
-        users_fut, trips_fut, students_fut, leaders_fut, upcoming_fut, recent_trips_fut
+    (
+        total_users,
+        total_students,
+        total_leaders_docs,
+        leader_users_count,
+        total_bookings,
+        pending_contacts,
+        open_alerts,
+        all_trips,
+        recent_trips,
+    ) = await asyncio.gather(
+        users_fut,
+        students_fut,
+        leaders_fut,
+        leader_users_fut,
+        bookings_fut,
+        pending_contacts_fut,
+        alerts_fut,
+        trips_list_fut,
+        recent_trips_fut,
     )
-    t_db = time.perf_counter()
+
+    total_trips = len(all_trips)
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    upcoming_trips = 0
+    ongoing_trips = 0
+    completed_trips = 0
+
+    for t in all_trips:
+        st = (t.get("status") or "").strip().lower()
+        s_date = str(t.get("start_date") or "")[:10]
+        e_date = str(t.get("end_date") or "")[:10]
+
+        if e_date and e_date < today_str:
+            completed_trips += 1
+        elif s_date and s_date <= today_str and (not e_date or e_date >= today_str):
+            ongoing_trips += 1
+        elif st == "completed":
+            completed_trips += 1
+        elif st == "ongoing":
+            ongoing_trips += 1
+        else:
+            upcoming_trips += 1
+
+    total_trek_leaders = max(total_leaders_docs, leader_users_count)
 
     res = {
         "total_users": total_users,
         "total_trips": total_trips,
-        "total_students": total_students,
-        "total_leaders": total_leaders,
         "upcoming_trips": upcoming_trips,
+        "ongoing_trips": ongoing_trips,
+        "completed_trips": completed_trips,
+        "total_students": total_students,
+        "total_leaders": total_trek_leaders,
+        "total_trek_leaders": total_trek_leaders,
+        "total_bookings": total_bookings,
+        "pending_contacts": pending_contacts,
+        "open_alerts": open_alerts,
         "recent_trips": recent_trips,
     }
     t_end = time.perf_counter()
-    logger.info(f"[PERF] GET /api/admin/stats -> DB Queries: {(t_db - t_start)*1000:.1f}ms, Total: {(t_end - t_start)*1000:.1f}ms")
+    logger.info(f"[PERF] GET /api/admin/stats -> DB Queries: {(t_end - t_start)*1000:.1f}ms")
 
     set_cache("admin_stats", res, ttl_seconds=30)
     return res
