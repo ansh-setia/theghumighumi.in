@@ -495,18 +495,20 @@ def test_parent_login_and_dashboard(http):
     assert d.status_code == 200
 
 
-# ---------------- OPTIONAL ACTIVITIES & COMBO ----------------
-def test_checkout_single_activity(http, student_token, admin_token, seed_trip):
-    # Update seed trip to have optional activities and combo pricing
+# ---------------- OPTIONAL ACTIVITIES & TIERED DISCOUNTS ----------------
+def test_checkout_single_activity_no_tier(http, student_token, admin_token, seed_trip):
     act1 = {"id": "act_boat", "name": "Boating", "price": 150, "capacity": 20, "description": "Pedal boating"}
     act2 = {"id": "act_zip", "name": "Zip-lining", "price": 200, "capacity": 20, "description": "Zip-line ride"}
     http.patch(f"{API}/admin/trips/{seed_trip['id']}",
-               json={"optional_activities": [act1, act2], "combo_enabled": True, "combo_price": 250},
+               json={"optional_activities": [act1, act2],
+                     "activity_discounts_enabled": True,
+                     "activity_discount_tiers": [{"min_activities": 2, "discount_amount": 100}]},
                headers=_auth_headers(admin_token))
 
+    # Single activity selected (1 activity -> no tier discount applied)
     r = http.post(f"{API}/payments/checkout",
                   json={"trip_id": seed_trip["id"], "sharing_type": "single",
-                        "activity_mode": "single", "activity_ids": ["act_boat"],
+                        "activity_ids": ["act_boat"],
                         "origin_url": BASE_URL},
                   headers=_auth_headers(student_token))
     assert r.status_code == 200, r.text
@@ -517,16 +519,20 @@ def test_checkout_single_activity(http, student_token, admin_token, seed_trip):
     assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
 
 
-def test_checkout_combo_activities(http, student_token, admin_token, seed_trip):
+def test_checkout_flat_discount_tier_2(http, student_token, admin_token, seed_trip):
     act1 = {"id": "act_boat", "name": "Boating", "price": 150, "capacity": 20, "description": "Pedal boating"}
     act2 = {"id": "act_zip", "name": "Zip-lining", "price": 200, "capacity": 20, "description": "Zip-line ride"}
+    tiers = [{"min_activities": 2, "discount_amount": 100}, {"min_activities": 3, "discount_amount": 200}]
     http.patch(f"{API}/admin/trips/{seed_trip['id']}",
-               json={"optional_activities": [act1, act2], "combo_enabled": True, "combo_price": 250},
+               json={"optional_activities": [act1, act2],
+                     "activity_discounts_enabled": True,
+                     "activity_discount_tiers": tiers},
                headers=_auth_headers(admin_token))
 
+    # 2 activities selected (subtotal = 150 + 200 = 350; discount = 100; net activity cost = 250)
     r = http.post(f"{API}/payments/checkout",
                   json={"trip_id": seed_trip["id"], "sharing_type": "single",
-                        "activity_mode": "combo", "activity_ids": ["act_boat", "act_zip"],
+                        "activity_ids": ["act_boat", "act_zip"],
                         "origin_url": BASE_URL},
                   headers=_auth_headers(student_token))
     assert r.status_code == 200, r.text
@@ -537,13 +543,39 @@ def test_checkout_combo_activities(http, student_token, admin_token, seed_trip):
     assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
 
 
+def test_checkout_discount_capped_at_subtotal(http, student_token, admin_token, seed_trip):
+    # Test guardrail: 2 cheap activities totaling 70 with flat discount 100 -> capped at 70 (net activities = 0)
+    act1 = {"id": "act_cheap1", "name": "Cheap Act 1", "price": 30, "capacity": 50, "description": "Cheap"}
+    act2 = {"id": "act_cheap2", "name": "Cheap Act 2", "price": 40, "capacity": 50, "description": "Cheap"}
+    tiers = [{"min_activities": 2, "discount_amount": 100}]
+    http.patch(f"{API}/admin/trips/{seed_trip['id']}",
+               json={"optional_activities": [act1, act2],
+                     "activity_discounts_enabled": True,
+                     "activity_discount_tiers": tiers},
+               headers=_auth_headers(admin_token))
+
+    r = http.post(f"{API}/payments/checkout",
+                  json={"trip_id": seed_trip["id"], "sharing_type": "single",
+                        "activity_ids": ["act_cheap1", "act_cheap2"],
+                        "origin_url": BASE_URL},
+                  headers=_auth_headers(student_token))
+    assert r.status_code == 200, r.text
+    d = r.json()
+    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(student_token)).json()
+    # Net activity cost = 70 - min(100, 70) = 0
+    expected_amount = seed_trip["price"] + 0
+    assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
+
+
 def test_activities_report(http, admin_token, seed_trip):
     r = http.get(f"{API}/admin/activities-report?trip_id={seed_trip['id']}", headers=_auth_headers(admin_token))
     assert r.status_code == 200, r.text
     data = r.json()
     assert "summary" in data
     assert "activities" in data
+    assert "tier_breakdown" in data
     assert "total_activity_revenue" in data["summary"]
+    assert "total_discount_awarded" in data["summary"]
 
 
 

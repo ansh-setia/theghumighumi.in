@@ -32,6 +32,12 @@ const empty = {
   early_bird_sharing: { double: null, triple: null, quad: null },
   offer_start: "", offer_end: "",
   optional_activities: [],
+  activity_discounts_enabled: true,
+  activity_discount_tiers: [
+    { min_activities: 2, discount_amount: 100 },
+    { min_activities: 3, discount_amount: 200 },
+    { min_activities: 4, discount_amount: 350 },
+  ],
   combo_enabled: false,
   combo_price: null,
   departure_location: null, destination_location: null,
@@ -148,6 +154,8 @@ function TripEditor({ trip, onSaved, onClose }) {
   const [form, setForm] = useState(trip ? {
     ...empty, ...trip,
     optional_activities: trip.optional_activities || [],
+    activity_discounts_enabled: trip.activity_discounts_enabled !== false,
+    activity_discount_tiers: trip.activity_discount_tiers || empty.activity_discount_tiers,
     combo_enabled: Boolean(trip.combo_enabled),
     combo_price: trip.combo_price ?? null,
     sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
@@ -161,6 +169,8 @@ function TripEditor({ trip, onSaved, onClose }) {
     setForm(trip ? {
       ...empty, ...trip,
       optional_activities: trip.optional_activities || [],
+      activity_discounts_enabled: trip.activity_discounts_enabled !== false,
+      activity_discount_tiers: trip.activity_discount_tiers || empty.activity_discount_tiers,
       combo_enabled: Boolean(trip.combo_enabled),
       combo_price: trip.combo_price ?? null,
       sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
@@ -1416,17 +1426,17 @@ export default function AdminDashboard() {
                           <td className="p-3">
                             <div className="font-semibold text-foreground">{item.trip_name}</div>
                             <div className="text-xs text-muted-foreground">{item.trip_destination} {item.trip_code && `(${item.trip_code})`}</div>
-                            {item.activity_mode === "single" && item.activities_selected?.length > 0 && (
-                              <div className="mt-1">
+                            {item.activities_selected?.length > 0 && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1">
                                 <Badge variant="outline" className="text-[10px] font-medium bg-primary/5 text-primary border-primary/20">
-                                  + {item.activities_selected[0].name} ({inr(item.activity_amount)})
-                                </Badge>
-                              </div>
-                            )}
-                            {item.activity_mode === "combo" && item.activities_selected?.length > 0 && (
-                              <div className="mt-1">
-                                <Badge variant="outline" className="text-[10px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30">
-                                  ✨ Combo: {item.activities_selected.map(a => a.name).join(" + ")} ({inr(item.activity_amount)})
+                                  + {item.activities_selected.map(a => a.name).join(", ")}
+                                  {Number(item.discount_amount) > 0 ? (
+                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold ml-1">
+                                      ({inr(item.activities_total_after_discount || item.activity_amount)} • Save {inr(item.discount_amount)})
+                                    </span>
+                                  ) : (
+                                    <span className="ml-1">({inr(item.activities_total_after_discount || item.activity_amount || item.activities_subtotal)})</span>
+                                  )}
                                 </Badge>
                               </div>
                             )}

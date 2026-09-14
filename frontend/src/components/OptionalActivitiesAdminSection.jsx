@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Plus, Trash2, ArrowUp, ArrowDown, Sparkles, Image as ImageIcon, CheckCircle2, Info, Compass } from "lucide-react";
+import React from "react";
+import { Plus, Trash2, ArrowUp, ArrowDown, Sparkles, Image as ImageIcon, Info, Compass, Tag, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -16,10 +16,22 @@ function toBase64(file) {
   });
 }
 
+const DEFAULT_TIERS = [
+  { min_activities: 2, discount_amount: 100 },
+  { min_activities: 3, discount_amount: 200 },
+  { min_activities: 4, discount_amount: 350 },
+];
+
 export default function OptionalActivitiesAdminSection({ form, patch }) {
   const activities = form.optional_activities || [];
-  const comboEnabled = Boolean(form.combo_enabled);
-  const comboPrice = form.combo_price ?? "";
+  const discountsEnabled = form.activity_discounts_enabled !== false;
+  const tiers = form.activity_discount_tiers || [];
+
+  // Sort prices ascending for subtotal capping warning check
+  const validPrices = activities
+    .map((a) => Number(a.price) || 0)
+    .filter((p) => p > 0)
+    .sort((a, b) => a - b);
 
   const addActivity = () => {
     const newId = `act_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
@@ -68,16 +80,42 @@ export default function OptionalActivitiesAdminSection({ form, patch }) {
     }
   };
 
+  // Tier operations
+  const addTier = () => {
+    const nextMin = tiers.length > 0 ? Math.max(...tiers.map((t) => Number(t.min_activities) || 0)) + 1 : 2;
+    const newTier = { min_activities: nextMin, discount_amount: 100 };
+    patch("activity_discount_tiers", [...tiers, newTier]);
+  };
+
+  const updateTier = (idx, field, value) => {
+    const updated = tiers.map((t, i) => {
+      if (i === idx) {
+        return { ...t, [field]: value };
+      }
+      return t;
+    });
+    patch("activity_discount_tiers", updated);
+  };
+
+  const removeTier = (idx) => {
+    patch("activity_discount_tiers", tiers.filter((_, i) => i !== idx));
+  };
+
+  const loadDefaultTiers = () => {
+    patch("activity_discount_tiers", DEFAULT_TIERS);
+    patch("activity_discounts_enabled", true);
+  };
+
   return (
-    <div className="pt-4 border-t border-border space-y-4">
-      {/* SECTION HEADER */}
+    <div className="pt-4 border-t border-border space-y-5">
+      {/* 1. SECTION HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <span className="label-caps flex items-center gap-2 text-primary font-bold">
-            <Compass className="h-4 w-4" /> Optional Activities & Flat Combo Pricing
+            <Compass className="h-4 w-4" /> Optional Activities
           </span>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Configure optional add-on activities with individual rates and flat 2-activity combo discounts.
+            Add optional add-on activities with individual prices, slot capacities, and image previews.
           </p>
         </div>
         <Button
@@ -92,7 +130,7 @@ export default function OptionalActivitiesAdminSection({ form, patch }) {
         </Button>
       </div>
 
-      {/* ACTIVITIES LIST */}
+      {/* 2. ACTIVITIES LIST */}
       {activities.length === 0 ? (
         <div className="p-4 rounded-xl border border-dashed border-border/80 bg-muted/20 text-center text-xs text-muted-foreground">
           No optional activities added yet. Click <strong>Add Activity</strong> above to create add-ons like Boating, Zip-lining, ATV Ride, etc.
@@ -106,7 +144,7 @@ export default function OptionalActivitiesAdminSection({ form, patch }) {
             >
               {/* HEADER BAR */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-bold text-muted-foreground font-mono">#{idx + 1}</span>
                   <span className="text-xs sm:text-sm font-bold text-foreground">
                     {act.name?.trim() || "Untitled Activity"}
@@ -239,53 +277,143 @@ export default function OptionalActivitiesAdminSection({ form, patch }) {
         </div>
       )}
 
-      {/* FLAT 2-ACTIVITY COMBO PRICING CARD */}
-      <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-3">
-        <div className="flex items-center justify-between gap-3">
+      {/* 3. ACTIVITY DISCOUNT TIERS CONFIGURATION */}
+      <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary shrink-0" />
             <div>
-              <div className="text-xs sm:text-sm font-bold text-foreground">
-                Offer 2-Activity Combo Pricing
+              <div className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-2">
+                <span>Activity Discount Tiers (Flat ₹ Off)</span>
+                <Badge variant="secondary" className="text-[10px] font-mono">
+                  {tiers.length} Tiers Configured
+                </Badge>
               </div>
               <div className="text-[11px] text-muted-foreground">
-                Give students a flat discount rate when they choose any 2 activities together.
+                Give students flat-rupee savings as they add more activities (e.g. 2 → ₹100 off, 3 → ₹200 off, 4+ → ₹350 off).
               </div>
             </div>
           </div>
-          <Switch
-            checked={comboEnabled}
-            onCheckedChange={(c) => patch("combo_enabled", Boolean(c))}
-            data-testid="toggle-combo-pricing"
-          />
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={loadDefaultTiers}
+              className="h-7 text-[11px] font-medium bg-background/80 hover:bg-background"
+            >
+              Load Defaults (2/3/4+)
+            </Button>
+            <Switch
+              checked={discountsEnabled}
+              onCheckedChange={(c) => patch("activity_discounts_enabled", Boolean(c))}
+              data-testid="toggle-discount-tiers"
+            />
+          </div>
         </div>
 
-        {comboEnabled && (
-          <div className="pt-2 border-t border-primary/10 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">
-                  Any 2 Activities Combo Price (₹) *
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  placeholder="e.g. 250"
-                  value={comboPrice}
-                  onChange={(e) => patch("combo_price", e.target.value ? parseFloat(e.target.value) : null)}
-                  className="h-9 text-xs font-mono font-bold text-primary bg-background"
-                  data-testid="tf-combo-price"
-                />
+        {discountsEnabled && (
+          <div className="space-y-3 pt-2 border-t border-primary/10">
+            {tiers.length === 0 ? (
+              <div className="p-3 rounded-lg bg-background/60 border border-border/80 text-center text-xs text-muted-foreground space-y-2">
+                <p>No discount tiers configured yet. Students will pay full price for all activities.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={loadDefaultTiers}
+                  className="h-7 text-xs font-semibold"
+                >
+                  <Tag className="h-3 w-3 mr-1" /> Add Suggested Tiers (2→₹100, 3→₹200, 4+→₹350)
+                </Button>
               </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-bold text-muted-foreground uppercase">
+                  <div className="col-span-5 sm:col-span-4">Min Activities Selected</div>
+                  <div className="col-span-5 sm:col-span-6">Flat Discount (₹)</div>
+                  <div className="col-span-2 text-right">Actions</div>
+                </div>
 
-              <div className="p-2.5 rounded-lg bg-background/80 border border-border text-[11px] text-muted-foreground leading-relaxed flex items-start gap-1.5">
-                <Info className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
-                <span>
-                  <strong>Reference Note:</strong> Individual total varies by selection; combo price is fixed at{" "}
-                  <strong>{inr(comboPrice || 0)}</strong> for any 2 activities chosen.
-                </span>
+                {tiers.map((tier, tIdx) => {
+                  const minCount = Number(tier.min_activities) || 0;
+                  const discountVal = Number(tier.discount_amount) || 0;
+
+                  // Guardrail check: compute cheapest sum
+                  const cheapestSum = validPrices.slice(0, minCount).reduce((acc, p) => acc + p, 0);
+                  const isDiscountHigh = validPrices.length >= minCount && cheapestSum > 0 && discountVal > cheapestSum;
+
+                  return (
+                    <div key={tIdx} className="space-y-1">
+                      <div className="grid grid-cols-12 gap-2 items-center p-2 rounded-lg bg-background/80 border border-border">
+                        <div className="col-span-5 sm:col-span-4 flex items-center gap-1.5">
+                          <Input
+                            type="number"
+                            min="2"
+                            value={tier.min_activities || ""}
+                            onChange={(e) => updateTier(tIdx, "min_activities", parseInt(e.target.value, 10) || 2)}
+                            className="h-8 text-xs font-mono font-bold text-foreground"
+                            data-testid={`tier-min-${tIdx}`}
+                          />
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">+ activities</span>
+                        </div>
+
+                        <div className="col-span-5 sm:col-span-6 flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-muted-foreground font-mono">₹</span>
+                          <Input
+                            type="number"
+                            min="0"
+                            placeholder="e.g. 100"
+                            value={tier.discount_amount || ""}
+                            onChange={(e) => updateTier(tIdx, "discount_amount", parseFloat(e.target.value) || 0)}
+                            className="h-8 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400"
+                            data-testid={`tier-discount-${tIdx}`}
+                          />
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">flat off total</span>
+                        </div>
+
+                        <div className="col-span-2 text-right">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => removeTier(tIdx)}
+                            className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                            title="Delete tier"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* GUARDRAIL WARNING */}
+                      {isDiscountHigh && (
+                        <div className="px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-1.5">
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            <strong>Note:</strong> Flat discount of {inr(discountVal)} exceeds the {inr(cheapestSum)} combined price of your {minCount} cheapest activities. The discount will be automatically capped at checkout so the activities total never goes negative.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                <div className="flex items-center justify-between pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={addTier}
+                    className="h-7 text-xs font-semibold gap-1 bg-background/80"
+                  >
+                    <Plus className="h-3 w-3" /> Add Discount Tier
+                  </Button>
+                  <p className="text-[11px] text-muted-foreground">
+                    Highest tier reached applies automatically at checkout.
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

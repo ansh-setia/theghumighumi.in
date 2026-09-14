@@ -3,7 +3,7 @@ import { api, inr } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sparkles, Compass, TrendingUp, Users, DollarSign, Layers } from "lucide-react";
+import { Sparkles, Compass, TrendingUp, Users, DollarSign, Layers, Tag, Percent } from "lucide-react";
 
 export default function AdminActivitiesReport({ trips = [] }) {
   const [selectedTripId, setSelectedTripId] = useState("all");
@@ -30,15 +30,15 @@ export default function AdminActivitiesReport({ trips = [] }) {
   const summary = reportData?.summary || {
     total_bookings: 0,
     total_base_revenue: 0,
+    total_activity_subtotal: 0,
+    total_discount_awarded: 0,
     total_activity_revenue: 0,
     total_combined_revenue: 0,
-    total_single_bookings: 0,
-    total_single_revenue: 0,
-    total_combo_bookings: 0,
-    total_combo_revenue: 0,
+    total_activity_bookings: 0,
     activity_attachment_rate: 0,
   };
 
+  const tierBreakdown = reportData?.tier_breakdown || [];
   const activities = reportData?.activities || [];
 
   return (
@@ -49,11 +49,11 @@ export default function AdminActivitiesReport({ trips = [] }) {
           <div className="flex items-center gap-2">
             <Compass className="h-5 w-5 text-primary" />
             <h2 className="text-base sm:text-lg font-bold text-foreground">
-              Optional Activities & Combo Analytics
+              Optional Activities & Discount Tiers Analytics
             </h2>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Track activity uptake, standalone vs combo headcounts, and extra add-on revenue separate from base trip sales.
+            Analyze activity headcounts, flat-rupee discounts awarded, and tier adoption driving basket sizes.
           </p>
         </div>
 
@@ -80,15 +80,15 @@ export default function AdminActivitiesReport({ trips = [] }) {
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Activity Revenue
+                Net Activity Revenue
               </span>
               <DollarSign className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-foreground font-mono">
               {inr(summary.total_activity_revenue)}
             </div>
-            <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-              <span>Base Trip: {inr(summary.total_base_revenue)}</span>
+            <div className="text-[11px] text-muted-foreground">
+              Gross Subtotal: {inr(summary.total_activity_subtotal)}
             </div>
           </CardContent>
         </Card>
@@ -97,15 +97,15 @@ export default function AdminActivitiesReport({ trips = [] }) {
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Combo Bookings
+                Total Discounts Given
               </span>
-              <Sparkles className="h-4 w-4 text-amber-500" />
+              <Tag className="h-4 w-4 text-amber-500" />
             </div>
-            <div className="text-xl sm:text-2xl font-extrabold text-foreground font-mono">
-              {summary.total_combo_bookings} <span className="text-xs font-normal text-muted-foreground">orders</span>
+            <div className="text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 font-mono">
+              {inr(summary.total_discount_awarded)}
             </div>
-            <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
-              {inr(summary.total_combo_revenue)} combo revenue
+            <div className="text-[11px] text-muted-foreground">
+              Flat ₹ savings across orders
             </div>
           </CardContent>
         </Card>
@@ -114,15 +114,15 @@ export default function AdminActivitiesReport({ trips = [] }) {
           <CardContent className="p-4 space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                Single Add-ons
+                Activity Bookings
               </span>
               <Layers className="h-4 w-4 text-primary" />
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-foreground font-mono">
-              {summary.total_single_bookings} <span className="text-xs font-normal text-muted-foreground">orders</span>
+              {summary.total_activity_bookings} <span className="text-xs font-normal text-muted-foreground">/ {summary.total_bookings}</span>
             </div>
             <div className="text-[11px] text-muted-foreground">
-              {inr(summary.total_single_revenue)} single revenue
+              Orders with ≥ 1 activity
             </div>
           </CardContent>
         </Card>
@@ -145,6 +145,44 @@ export default function AdminActivitiesReport({ trips = [] }) {
         </Card>
       </div>
 
+      {/* DISCOUNT TIER ADOPTION BREAKDOWN */}
+      <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-amber-500" />
+            <span className="text-xs sm:text-sm font-bold text-foreground">
+              Discount Tier Adoption & Basket Distribution
+            </span>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {summary.total_bookings} total bookings
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {tierBreakdown.map((t, idx) => {
+            const pct = summary.total_bookings > 0 ? Math.round((t.count / summary.total_bookings) * 100) : 0;
+            return (
+              <div key={idx} className="p-3 rounded-lg bg-background/80 border border-border/80 space-y-1.5">
+                <div className="text-xs font-semibold text-foreground truncate" title={t.label}>
+                  {t.label}
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <div className="text-lg font-bold font-mono text-foreground">
+                    {t.count} <span className="text-xs font-normal text-muted-foreground">({pct}%)</span>
+                  </div>
+                  {t.total_discount > 0 && (
+                    <Badge variant="outline" className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+                      -{inr(t.total_discount)}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* ACTIVITIES BREAKDOWN TABLE */}
       <div className="bg-card border border-border rounded-xl overflow-hidden shadow-xs">
         <div className="p-4 border-b border-border/80 flex items-center justify-between">
@@ -163,23 +201,22 @@ export default function AdminActivitiesReport({ trips = [] }) {
                 <th className="p-3 font-semibold">Activity Name</th>
                 <th className="p-3 font-semibold">Expedition</th>
                 <th className="p-3 font-semibold text-right">Unit Price</th>
-                <th className="p-3 font-semibold text-center">Standalone</th>
-                <th className="p-3 font-semibold text-center">In Combos</th>
-                <th className="p-3 font-semibold text-center">Total Headcount</th>
-                <th className="p-3 font-semibold text-right">Generated Revenue</th>
+                <th className="p-3 font-semibold text-center">Headcount (Pax)</th>
+                <th className="p-3 font-semibold text-right">Gross Subtotal</th>
+                <th className="p-3 font-semibold text-right">Net Revenue</th>
               </tr>
             </thead>
             <tbody>
               {activities.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-xs text-muted-foreground">
+                  <td colSpan={6} className="p-6 text-center text-xs text-muted-foreground">
                     No activities configured or booked for the selected filter.
                   </td>
                 </tr>
               ) : (
                 activities.map((act) => {
                   const hasCapacity = act.capacity && Number(act.capacity) > 0;
-                  const capPct = hasCapacity ? Math.min(100, Math.round((act.total_count / act.capacity) * 100)) : null;
+                  const capPct = hasCapacity ? Math.min(100, Math.round((act.headcount / act.capacity) * 100)) : null;
 
                   return (
                     <tr key={act.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
@@ -187,23 +224,22 @@ export default function AdminActivitiesReport({ trips = [] }) {
                         <div>{act.name}</div>
                         {hasCapacity && (
                           <div className="text-[10px] text-muted-foreground font-normal mt-0.5">
-                            Capacity: {act.total_count}/{act.capacity} ({capPct}% filled)
+                            Capacity: {act.headcount}/{act.capacity} ({capPct}% filled)
                           </div>
                         )}
                       </td>
                       <td className="p-3 text-muted-foreground text-xs">{act.trip_name || "—"}</td>
                       <td className="p-3 text-right font-mono font-medium">{inr(act.price)}</td>
-                      <td className="p-3 text-center font-mono">{act.standalone_count}</td>
-                      <td className="p-3 text-center font-mono text-amber-600 dark:text-amber-400 font-semibold">
-                        {act.combo_count}
-                      </td>
                       <td className="p-3 text-center font-mono font-bold text-foreground">
                         <Badge variant="secondary" className="font-mono text-xs">
-                          {act.total_count} pax
+                          {act.headcount} pax
                         </Badge>
                       </td>
+                      <td className="p-3 text-right font-mono text-muted-foreground">
+                        {inr(act.gross_revenue)}
+                      </td>
                       <td className="p-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {inr(act.total_revenue)}
+                        {inr(act.net_revenue)}
                       </td>
                     </tr>
                   );

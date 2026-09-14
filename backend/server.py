@@ -546,6 +546,11 @@ class OptionalActivityItem(BaseModel):
     price: float
     capacity: Optional[int] = None
     image: Optional[str] = ""
+    included_in_combo: Optional[bool] = True
+
+class ActivityDiscountTier(BaseModel):
+    min_activities: int
+    discount_amount: float
 
 class TripCreate(BaseModel):
     name: str
@@ -574,6 +579,8 @@ class TripCreate(BaseModel):
     exclusions: List[str] = []
     activities: List[str] = []
     optional_activities: List[OptionalActivityItem] = []
+    activity_discounts_enabled: Optional[bool] = True
+    activity_discount_tiers: List[ActivityDiscountTier] = []
     combo_enabled: Optional[bool] = False
     combo_price: Optional[float] = None
     hotels: List[str] = []
@@ -611,6 +618,8 @@ class TripUpdate(BaseModel):
     exclusions: Optional[List[str]] = None
     activities: Optional[List[str]] = None
     optional_activities: Optional[List[OptionalActivityItem]] = None
+    activity_discounts_enabled: Optional[bool] = None
+    activity_discount_tiers: Optional[List[ActivityDiscountTier]] = None
     combo_enabled: Optional[bool] = None
     combo_price: Optional[float] = None
     hotels: Optional[List[str]] = None
@@ -668,8 +677,8 @@ class LocationUpdate(BaseModel):
 class CheckoutStart(BaseModel):
     trip_id: str
     sharing_type: Literal["quad", "triple", "double", "single", "standard"] = "single"
-    activity_mode: Literal["none", "single", "combo"] = "none"
     activity_ids: List[str] = []
+    activity_mode: Optional[str] = "none"
     origin_url: str
     referral_code: Optional[str] = None
 
@@ -1298,6 +1307,8 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
         "exclusions": req.exclusions,
         "activities": req.activities,
         "optional_activities": [a.model_dump() for a in req.optional_activities],
+        "activity_discounts_enabled": bool(req.activity_discounts_enabled) if req.activity_discounts_enabled is not None else True,
+        "activity_discount_tiers": [t.model_dump() for t in req.activity_discount_tiers] if req.activity_discount_tiers else [],
         "combo_enabled": bool(req.combo_enabled),
         "combo_price": req.combo_price,
         "hotels": req.hotels,
@@ -1329,6 +1340,9 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
 
     if "optional_activities" in data and data["optional_activities"] is not None:
         data["optional_activities"] = [a.model_dump() for a in req.optional_activities]
+
+    if "activity_discount_tiers" in data and data["activity_discount_tiers"] is not None:
+        data["activity_discount_tiers"] = [t.model_dump() for t in req.activity_discount_tiers]
 
     if "sharing" in data and data["sharing"] is not None:
         data["sharing"] = req.sharing.model_dump(exclude_unset=True)
@@ -2284,7 +2298,9 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         "student_name": 1, "student_contact": 1, "contact_number": 1,
         "parent_contact": 1, "parent_contact_number": 1, "student_email": 1,
         "trip_name": 1, "amount": 1, "base_amount": 1, "activity_mode": 1,
-        "activity_ids": 1, "activities_selected": 1, "activity_amount": 1,
+        "activity_ids": 1, "activities_selected": 1, "activities_subtotal": 1,
+        "discount_amount": 1, "discount_tier_applied": 1, "activities_total_after_discount": 1,
+        "activity_amount": 1,
         "sharing_type": 1, "status": 1, "contact_status": 1,
         "created_at": 1, "paid_at": 1
     }
@@ -2346,6 +2362,10 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
             "activity_mode": p.get("activity_mode", "none"),
             "activity_ids": p.get("activity_ids", []),
             "activities_selected": p.get("activities_selected", []),
+            "activities_subtotal": p.get("activities_subtotal", 0),
+            "discount_amount": p.get("discount_amount", 0),
+            "discount_tier_applied": p.get("discount_tier_applied"),
+            "activities_total_after_discount": p.get("activities_total_after_discount", p.get("activity_amount", 0)),
             "activity_amount": p.get("activity_amount", 0),
             "sharing_type": p.get("sharing_type", "single"),
             "status": payment_st,
@@ -2369,24 +2389,30 @@ async def get_activities_report(trip_id: Optional[str] = None, admin: dict = Dep
 
     # Fetch all matching payments
     payments = await db.payments.find(match_q, {
-        "_id": 0, "trip_id": 1, "trip_name": 1, "activity_mode": 1,
-        "activity_ids": 1, "activities_selected": 1, "activity_amount": 1,
-        "base_amount": 1, "amount": 1, "status": 1
+        "_id": 0, "trip_id": 1, "trip_name": 1,
+        "activity_ids": 1, "activities_selected": 1, "activities_subtotal": 1,
+        "discount_amount": 1, "discount_tier_applied": 1, "activities_total_after_discount": 1,
+        "activity_amount": 1, "base_amount": 1, "amount": 1, "status": 1
     }).to_list(5000)
 
     # Fetch all trips to map activity definitions
     trips_q = {"id": trip_id} if trip_id and trip_id != "all" else {}
     all_trips = await db.trips.find(trips_q, {
-        "_id": 0, "id": 1, "name": 1, "optional_activities": 1, "combo_enabled": 1, "combo_price": 1
+        "_id": 0, "id": 1, "name": 1, "optional_activities": 1, "activity_discounts_enabled": 1, "activity_discount_tiers": 1
     }).to_list(1000)
 
     total_bookings = len(payments)
-    total_activity_revenue = 0.0
     total_base_revenue = 0.0
-    total_combo_bookings = 0
-    total_combo_revenue = 0.0
-    total_single_bookings = 0
-    total_single_revenue = 0.0
+    total_activity_subtotal = 0.0
+    total_discount_awarded = 0.0
+    total_activity_revenue = 0.0
+    total_activity_bookings = 0
+
+    # Tier breakdown map: key e.g. "tier_2" or "no_tier" or "no_activities"
+    tier_counts = {
+        "no_activities": {"label": "No Activities Selected", "count": 0, "total_discount": 0.0},
+        "no_tier_single": {"label": "1 Activity (No Tier)", "count": 0, "total_discount": 0.0},
+    }
 
     activities_stats = {}
 
@@ -2404,70 +2430,98 @@ async def get_activities_report(trip_id: Optional[str] = None, admin: dict = Dep
                     "trip_id": t_id,
                     "trip_name": t_name,
                     "capacity": act.get("capacity"),
-                    "standalone_count": 0,
-                    "combo_count": 0,
-                    "total_count": 0,
-                    "standalone_revenue": 0.0,
-                    "combo_revenue": 0.0,
-                    "total_revenue": 0.0,
+                    "headcount": 0,
+                    "gross_revenue": 0.0,
+                    "net_revenue": 0.0,
                 }
 
     for p in payments:
         b_amt = float(p.get("base_amount") or p.get("amount") or 0)
-        a_amt = float(p.get("activity_amount") or 0)
-        mode = p.get("activity_mode") or "none"
+        total_base_revenue += b_amt
+
         act_ids = p.get("activity_ids") or []
+        subtotal = float(p.get("activities_subtotal") or 0)
+        disc = float(p.get("discount_amount") or 0)
+        net_act = float(p.get("activities_total_after_discount") if "activities_total_after_discount" in p else (p.get("activity_amount") or 0))
+        tier_applied = p.get("discount_tier_applied")
         t_id = p.get("trip_id")
         t_name = p.get("trip_name")
 
-        total_base_revenue += b_amt
-        total_activity_revenue += a_amt
+        # Backwards compatibility fallback if activities_subtotal wasn't recorded
+        if subtotal == 0 and net_act > 0:
+            subtotal = net_act + disc
 
-        if mode == "single":
-            total_single_bookings += 1
-            total_single_revenue += a_amt
-            for a_id in act_ids:
-                if a_id not in activities_stats:
-                    activities_stats[a_id] = {
-                        "id": a_id, "name": "Activity", "price": a_amt, "trip_id": t_id, "trip_name": t_name,
-                        "capacity": None,
-                        "standalone_count": 0, "combo_count": 0, "total_count": 0,
-                        "standalone_revenue": 0.0, "combo_revenue": 0.0, "total_revenue": 0.0
-                    }
-                activities_stats[a_id]["standalone_count"] += 1
-                activities_stats[a_id]["total_count"] += 1
-                activities_stats[a_id]["standalone_revenue"] += a_amt
-                activities_stats[a_id]["total_revenue"] += a_amt
+        total_activity_subtotal += subtotal
+        total_discount_awarded += disc
+        total_activity_revenue += net_act
 
-        elif mode == "combo":
-            total_combo_bookings += 1
-            total_combo_revenue += a_amt
-            split_combo_rev = (a_amt / len(act_ids)) if act_ids else 0.0
-            for a_id in act_ids:
-                if a_id not in activities_stats:
-                    activities_stats[a_id] = {
-                        "id": a_id, "name": "Activity", "price": split_combo_rev, "trip_id": t_id, "trip_name": t_name,
-                        "capacity": None,
-                        "standalone_count": 0, "combo_count": 0, "total_count": 0,
-                        "standalone_revenue": 0.0, "combo_revenue": 0.0, "total_revenue": 0.0
+        num_acts = len(act_ids)
+        if num_acts == 0:
+            tier_counts["no_activities"]["count"] += 1
+        else:
+            total_activity_bookings += 1
+            if tier_applied and isinstance(tier_applied, dict) and tier_applied.get("min_activities"):
+                min_a = tier_applied["min_activities"]
+                disc_val = tier_applied.get("discount_amount", disc)
+                tier_key = f"tier_{min_a}"
+                if tier_key not in tier_counts:
+                    tier_counts[tier_key] = {
+                        "label": f"Tier: {min_a}+ Activities (₹{int(disc_val)} off)",
+                        "min_activities": min_a,
+                        "discount_amount": disc_val,
+                        "count": 0,
+                        "total_discount": 0.0
                     }
-                activities_stats[a_id]["combo_count"] += 1
-                activities_stats[a_id]["total_count"] += 1
-                activities_stats[a_id]["combo_revenue"] += split_combo_rev
-                activities_stats[a_id]["total_revenue"] += split_combo_rev
+                tier_counts[tier_key]["count"] += 1
+                tier_counts[tier_key]["total_discount"] += disc
+            elif num_acts == 1:
+                tier_counts["no_tier_single"]["count"] += 1
+            else:
+                tier_key = f"{num_acts}_acts_no_tier"
+                if tier_key not in tier_counts:
+                    tier_counts[tier_key] = {
+                        "label": f"{num_acts} Activities (No Tier)",
+                        "count": 0,
+                        "total_discount": 0.0
+                    }
+                tier_counts[tier_key]["count"] += 1
+
+        # Per activity stats
+        # Proportionally attribute net revenue per activity in multi-activity bookings
+        discount_ratio = (1.0 - (disc / subtotal)) if subtotal > 0 else 1.0
+
+        for a_id in act_ids:
+            if a_id not in activities_stats:
+                activities_stats[a_id] = {
+                    "id": a_id,
+                    "name": "Activity",
+                    "price": (subtotal / max(1, num_acts)),
+                    "trip_id": t_id,
+                    "trip_name": t_name,
+                    "capacity": None,
+                    "headcount": 0,
+                    "gross_revenue": 0.0,
+                    "net_revenue": 0.0,
+                }
+            
+            act_price = activities_stats[a_id]["price"]
+            act_net = act_price * discount_ratio
+            activities_stats[a_id]["headcount"] += 1
+            activities_stats[a_id]["gross_revenue"] += act_price
+            activities_stats[a_id]["net_revenue"] += act_net
 
     return {
         "summary": {
             "total_bookings": total_bookings,
             "total_base_revenue": total_base_revenue,
+            "total_activity_subtotal": total_activity_subtotal,
+            "total_discount_awarded": total_discount_awarded,
             "total_activity_revenue": total_activity_revenue,
             "total_combined_revenue": total_base_revenue + total_activity_revenue,
-            "total_single_bookings": total_single_bookings,
-            "total_single_revenue": total_single_revenue,
-            "total_combo_bookings": total_combo_bookings,
-            "total_combo_revenue": total_combo_revenue,
-            "activity_attachment_rate": round(((total_single_bookings + total_combo_bookings) / max(1, total_bookings)) * 100, 1)
+            "total_activity_bookings": total_activity_bookings,
+            "activity_attachment_rate": round((total_activity_bookings / max(1, total_bookings)) * 100, 1),
         },
+        "tier_breakdown": list(tier_counts.values()),
         "activities": list(activities_stats.values())
     }
 
@@ -2939,19 +2993,17 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
 
     base_amount = get_effective_price(trip, req.sharing_type)
 
-    # Activity calculation & capacity validation
-    activity_mode = req.activity_mode or "none"
+    # Activity calculation & capacity validation (Flat-₹ Quantity-Based Discount Tiers)
     activity_ids = req.activity_ids or []
+    # Deduplicate while preserving order
+    unique_act_ids = list(dict.fromkeys(activity_ids))
     optional_acts = trip.get("optional_activities") or []
     acts_by_id = {a.get("id"): a for a in optional_acts if a.get("id")}
 
-    activity_amount = 0.0
+    activities_subtotal = 0.0
     selected_acts_snapshot = []
 
-    if activity_mode == "single":
-        if len(activity_ids) != 1:
-            raise HTTPException(400, "Please select exactly 1 activity for Single Activity mode")
-        act_id = activity_ids[0]
+    for act_id in unique_act_ids:
         if act_id not in acts_by_id:
             raise HTTPException(400, f"Selected activity '{act_id}' not found on this trip")
         act = acts_by_id[act_id]
@@ -2964,50 +3016,43 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
             })
             if booked >= cap:
                 raise HTTPException(400, f"Activity '{act.get('name')}' is sold out ({booked}/{cap} slots filled)")
-        activity_amount = float(act.get("price", 0))
+        
+        price = float(act.get("price", 0))
+        activities_subtotal += price
         selected_acts_snapshot.append({
             "id": act_id,
             "name": act.get("name", ""),
-            "price": float(act.get("price", 0)),
+            "price": price,
             "image": act.get("image", "")
         })
 
-    elif activity_mode == "combo":
-        if not trip.get("combo_enabled"):
-            raise HTTPException(400, "2-Activity Combo pricing is not available for this trip")
-        if len(activity_ids) != 2:
-            raise HTTPException(400, "Please select exactly 2 activities for 2 Activities (Combo) mode")
-        if activity_ids[0] == activity_ids[1]:
-            raise HTTPException(400, "Please select two distinct activities for Combo mode")
-        
-        for act_id in activity_ids:
-            if act_id not in acts_by_id:
-                raise HTTPException(400, f"Selected activity '{act_id}' not found on this trip")
-            act = acts_by_id[act_id]
-            cap = act.get("capacity")
-            if cap is not None and cap > 0:
-                booked = await db.payments.count_documents({
-                    "trip_id": real_trip_id,
-                    "activity_ids": act_id,
-                    "status": {"$in": ["paid", "unpaid", "initiated", "completed"]}
-                })
-                if booked >= cap:
-                    raise HTTPException(400, f"Activity '{act.get('name')}' is sold out ({booked}/{cap} slots filled)")
-            selected_acts_snapshot.append({
-                "id": act_id,
-                "name": act.get("name", ""),
-                "price": float(act.get("price", 0)),
-                "image": act.get("image", "")
-            })
-        activity_amount = float(trip.get("combo_price", 0) or 0)
+    # Calculate flat-rupee tiered discount
+    discount_amount = 0.0
+    discount_tier_applied = None
+    count_selected = len(unique_act_ids)
 
-    elif activity_mode == "none":
-        activity_ids = []
-        activity_amount = 0.0
-    else:
-        raise HTTPException(400, f"Invalid activity mode '{activity_mode}'")
+    if count_selected > 0 and trip.get("activity_discounts_enabled", True):
+        raw_tiers = trip.get("activity_discount_tiers") or []
+        # Sort tiers by min_activities descending to find highest applicable tier
+        sorted_tiers = sorted(
+            [t for t in raw_tiers if isinstance(t, dict) and t.get("min_activities") and t.get("discount_amount")],
+            key=lambda t: t.get("min_activities", 0),
+            reverse=True
+        )
+        for t in sorted_tiers:
+            if count_selected >= t["min_activities"]:
+                raw_discount = float(t.get("discount_amount", 0))
+                # Guardrail: cap discount at activities_subtotal so it never exceeds subtotal or goes negative
+                discount_amount = min(raw_discount, activities_subtotal)
+                discount_tier_applied = {
+                    "min_activities": t["min_activities"],
+                    "discount_amount": raw_discount,
+                    "effective_discount": discount_amount
+                }
+                break
 
-    total_amount = base_amount + activity_amount
+    activities_total_after_discount = max(0.0, activities_subtotal - discount_amount)
+    total_amount = base_amount + activities_total_after_discount
     session_id = f"direct_{new_id()}"
 
     # Referral code attribution
@@ -3043,10 +3088,13 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "trip_id": real_trip_id,
         "trip_name": trip["name"],
         "base_amount": base_amount,
-        "activity_mode": activity_mode,
-        "activity_ids": activity_ids,
+        "activity_ids": unique_act_ids,
         "activities_selected": selected_acts_snapshot,
-        "activity_amount": activity_amount,
+        "activities_subtotal": activities_subtotal,
+        "discount_amount": discount_amount,
+        "discount_tier_applied": discount_tier_applied,
+        "activities_total_after_discount": activities_total_after_discount,
+        "activity_amount": activities_total_after_discount,
         "amount": total_amount,
         "sharing_type": req.sharing_type,
         "status": "unpaid",
