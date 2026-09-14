@@ -159,32 +159,53 @@ function TripEditor({ trip, onSaved, onClose }) {
     combo_enabled: Boolean(trip.combo_enabled),
     combo_price: trip.combo_price ?? null,
     sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
+    images: Array.isArray(trip.images) ? trip.images : [],
     parent_password: "",
   } : { ...empty });
   const [itnDraft, setItnDraft] = useState({ day: 1, title: "", description: "", scheduled_time: "09:00" });
   const [itineraryItems, setItineraryItems] = useState([]);
+  const [loadingTrip, setLoadingTrip] = useState(Boolean(trip?.id));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setForm(trip ? {
-      ...empty, ...trip,
-      optional_activities: trip.optional_activities || [],
-      activity_discounts_enabled: trip.activity_discounts_enabled !== false,
-      activity_discount_tiers: trip.activity_discount_tiers || empty.activity_discount_tiers,
-      combo_enabled: Boolean(trip.combo_enabled),
-      combo_price: trip.combo_price ?? null,
-      sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
-      parent_password: "",
-    } : { ...empty });
-
     if (trip?.id) {
+      setLoadingTrip(true);
       api.get(`/trips/${trip.id}/full`)
-        .then(r => setItineraryItems(r.data.itinerary || []))
-        .catch(() => setItineraryItems([]));
+        .then(r => {
+          const fullTrip = r.data || {};
+          setForm({
+            ...empty,
+            ...fullTrip,
+            optional_activities: fullTrip.optional_activities || [],
+            activity_discounts_enabled: fullTrip.activity_discounts_enabled !== false,
+            activity_discount_tiers: fullTrip.activity_discount_tiers || empty.activity_discount_tiers,
+            combo_enabled: Boolean(fullTrip.combo_enabled),
+            combo_price: fullTrip.combo_price ?? null,
+            sharing: { double: null, triple: null, quad: null, ...(fullTrip.sharing || {}) },
+            early_bird_sharing: { double: null, triple: null, quad: null, ...(fullTrip.early_bird_sharing || {}) },
+            images: Array.isArray(fullTrip.images) ? fullTrip.images : [],
+            checkpoints: Array.isArray(fullTrip.checkpoints) ? fullTrip.checkpoints : [],
+            waypoints: Array.isArray(fullTrip.waypoints) ? fullTrip.waypoints : [],
+            inclusions: Array.isArray(fullTrip.inclusions) ? fullTrip.inclusions : [],
+            exclusions: Array.isArray(fullTrip.exclusions) ? fullTrip.exclusions : [],
+            activities: Array.isArray(fullTrip.activities) ? fullTrip.activities : [],
+            hotels: Array.isArray(fullTrip.hotels) ? fullTrip.hotels : [],
+            parent_password: "",
+          });
+          setItineraryItems(fullTrip.itinerary || []);
+        })
+        .catch(err => {
+          toast.error("Failed to fetch full trip details: " + formatErr(err));
+        })
+        .finally(() => {
+          setLoadingTrip(false);
+        });
     } else {
+      setForm({ ...empty });
       setItineraryItems([]);
+      setLoadingTrip(false);
     }
-  }, [trip]);
+  }, [trip?.id]);
 
   const patch = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
@@ -308,6 +329,15 @@ function TripEditor({ trip, onSaved, onClose }) {
       setItineraryItems(itineraryItems.filter(i => i.id !== id));
     } catch (e) { toast.error(formatErr(e)); }
   };
+
+  if (loadingTrip) {
+    return (
+      <div className="p-12 flex flex-col items-center justify-center space-y-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <p className="text-xs text-muted-foreground font-medium">Loading full trip details & media gallery…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-1 sm:pr-2">
@@ -611,7 +641,7 @@ export default function AdminDashboard() {
           if (!axios.isCancel(err)) console.error("Admin stats fetch error:", err);
           return { data: {} };
         }),
-        api.get("/trips?limit=100", { signal: controller.signal }).catch((err) => {
+        api.get("/trips?limit=100&full_details=true", { signal: controller.signal }).catch((err) => {
           if (!axios.isCancel(err)) console.error("Trips fetch error:", err);
           return { data: [] };
         }),

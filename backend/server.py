@@ -1086,9 +1086,9 @@ def _sanitize_trip(t: dict) -> dict:
     return t
 
 @api.get("/trips")
-async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: int = 100):
+async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: int = 100, full_details: bool = False):
     t_start = time.perf_counter()
-    cache_key = f"public_trips:{status}:{page}:{limit}"
+    cache_key = f"public_trips:{status}:{page}:{limit}:{full_details}"
     cached = get_cache(cache_key)
     if cached:
         return cached
@@ -1100,9 +1100,12 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
     skip = (max(1, page) - 1) * min(200, max(1, limit))
     proj = {
         "_id": 0, "parent_password_hash": 0, "itinerary": 0,
-        "checkpoints": 0, "waypoints": 0, "route_polyline": 0, "description": 0,
-        "images": {"$slice": 1}
     }
+    if not full_details:
+        proj.update({
+            "checkpoints": 0, "waypoints": 0, "route_polyline": 0, "description": 0,
+            "images": {"$slice": 1}
+        })
     
     trips_fut = db.trips.find(q, proj).sort("start_date", -1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
     counts_fut = db.students.aggregate([
