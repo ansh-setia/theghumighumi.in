@@ -653,7 +653,7 @@ class LocationUpdate(BaseModel):
 
 class CheckoutStart(BaseModel):
     trip_id: str
-    sharing_type: Literal["quad", "triple", "double", "single"] = "quad"
+    sharing_type: Literal["quad", "triple", "double", "single", "standard"] = "single"
     origin_url: str
     referral_code: Optional[str] = None
 
@@ -2724,7 +2724,7 @@ def is_early_bird_active(trip: dict) -> bool:
 
     return True
 
-def get_effective_price(trip: dict, sharing_type: str = "quad") -> float:
+def get_effective_price(trip: dict, sharing_type: str = "single") -> float:
     # Gather all non-zero base prices to ensure base_price is never 0
     all_prices = []
     if trip.get("price") and float(trip.get("price")) > 0:

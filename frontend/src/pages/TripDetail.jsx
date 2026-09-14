@@ -66,8 +66,8 @@ const sharingOptions = (trip) => {
   const defaultDetails = getCheapestPricingDetails(trip);
   return [
     {
-      key: defaultDetails.sharingType || "quad",
-      label: defaultDetails.label || "Quad sharing",
+      key: defaultDetails.sharingType || "single",
+      label: defaultDetails.label || "Standard",
       amount: defaultDetails.effectivePrice,
       basePrice: defaultDetails.basePrice,
       isEarlyBird: defaultDetails.isEarlyBird,
@@ -482,46 +482,48 @@ function BoutiqueReservationPanel({
         </div>
       )}
 
-      {/* 4. CHOOSE SHARING (CLEAN SELECTABLE ROWS) */}
-      <div className="space-y-2.5">
-        <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Choose Sharing</div>
-        <div className="space-y-2">
-          {opts.map((o) => {
-            const isSelected = sharing === o.key;
-            return (
-              <button
-                key={o.key}
-                type="button"
-                data-testid={`${isMobile ? "sharing-mobile-" : "sharing-"}${o.key}`}
-                onClick={() => setSharing(o.key)}
-                className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-200 flex items-center justify-between cursor-pointer ${
-                  isSelected
-                    ? "bg-[hsl(150_25%_18%)] text-white border-[hsl(150_25%_18%)] shadow-sm"
-                    : "bg-card/70 hover:bg-card text-foreground border-border/70 hover:border-border"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`h-4 w-4 rounded-full border flex items-center justify-center transition-colors ${
-                    isSelected ? "border-white bg-white/20" : "border-muted-foreground/60"
-                  }`}>
-                    {isSelected && <span className="h-2 w-2 rounded-full bg-white" />}
+      {/* 4. CHOOSE SHARING (CLEAN SELECTABLE ROWS) - ONLY IF MULTIPLE OPTIONS */}
+      {opts.length > 1 && (
+        <div className="space-y-2.5">
+          <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Choose Sharing</div>
+          <div className="space-y-2">
+            {opts.map((o) => {
+              const isSelected = sharing === o.key;
+              return (
+                <button
+                  key={o.key}
+                  type="button"
+                  data-testid={`${isMobile ? "sharing-mobile-" : "sharing-"}${o.key}`}
+                  onClick={() => setSharing(o.key)}
+                  className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-200 flex items-center justify-between cursor-pointer ${
+                    isSelected
+                      ? "bg-[hsl(150_25%_18%)] text-white border-[hsl(150_25%_18%)] shadow-sm"
+                      : "bg-card/70 hover:bg-card text-foreground border-border/70 hover:border-border"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className={`h-4 w-4 rounded-full border flex items-center justify-center transition-colors ${
+                      isSelected ? "border-white bg-white/20" : "border-muted-foreground/60"
+                    }`}>
+                      {isSelected && <span className="h-2 w-2 rounded-full bg-white" />}
+                    </div>
+                    <span className="text-xs sm:text-sm font-semibold">{o.label}</span>
                   </div>
-                  <span className="text-xs sm:text-sm font-semibold">{o.label}</span>
-                </div>
 
-                <div className="flex items-baseline gap-1.5 font-mono text-xs sm:text-sm font-bold">
-                  {o.isEarlyBird && o.basePrice > o.amount && (
-                    <span className={`text-[11px] line-through font-normal ${isSelected ? "text-white/70" : "text-muted-foreground"}`}>
-                      {inr(o.basePrice)}
-                    </span>
-                  )}
-                  <span>{inr(o.amount)}</span>
-                </div>
-              </button>
-            );
-          })}
+                  <div className="flex items-baseline gap-1.5 font-mono text-xs sm:text-sm font-bold">
+                    {o.isEarlyBird && o.basePrice > o.amount && (
+                      <span className={`text-[11px] line-through font-normal ${isSelected ? "text-white/70" : "text-muted-foreground"}`}>
+                        {inr(o.basePrice)}
+                      </span>
+                    )}
+                    <span>{inr(o.amount)}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* REFERRAL CODE SECTION (OPTIONAL - ATTRIBUTION ONLY) */}
       <div className="pt-2 pb-1 space-y-2 border-t border-border/50">
@@ -698,7 +700,7 @@ export default function TripDetail() {
   const nav = useNavigate();
   const { user } = useAuth();
   const [trip, setTrip] = useState(null);
-  const [sharing, setSharing] = useState("quad");
+  const [sharing, setSharing] = useState("single");
   const [paying, setPaying] = useState(false);
   const [enrolledSuccess, setEnrolledSuccess] = useState(false);
   const [heroImgIdx, setHeroImgIdx] = useState(0);

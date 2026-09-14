@@ -53,7 +53,7 @@ export function getTripAllValidPrices(trip) {
  * If admin provided a specific base price for that sharing option or trip.price > 0, it uses that.
  * Otherwise, it uses the lowest available non-zero price so price is never 0.
  */
-export function getPricingDetails(trip, sharingType = "quad") {
+export function getPricingDetails(trip, sharingType = "single") {
   if (!trip) {
     return {
       basePrice: 0,
@@ -126,8 +126,8 @@ export function getPricingDetails(trip, sharingType = "quad") {
 export function getCheapestPricingDetails(trip) {
   if (!trip) {
     return {
-      sharingType: "quad",
-      label: "Quad sharing",
+      sharingType: "single",
+      label: "Standard",
       basePrice: 0,
       effectivePrice: 0,
       earlyBirdPrice: null,
@@ -151,32 +151,29 @@ export function getCheapestPricingDetails(trip) {
     return Boolean(hasBase || hasEb);
   });
 
-  const optionsToCheck = validOptions.length > 0 ? validOptions : sharingKeys;
-
-  let cheapest = null;
-  for (const opt of optionsToCheck) {
-    const details = getPricingDetails(trip, opt.key);
-    if (details.effectivePrice > 0) {
-      if (!cheapest || details.effectivePrice < cheapest.effectivePrice) {
-        cheapest = {
-          sharingType: opt.key,
-          label: opt.label,
-          ...details,
-        };
+  if (validOptions.length > 0) {
+    let cheapest = null;
+    for (const opt of validOptions) {
+      const details = getPricingDetails(trip, opt.key);
+      if (details.effectivePrice > 0) {
+        if (!cheapest || details.effectivePrice < cheapest.effectivePrice) {
+          cheapest = {
+            sharingType: opt.key,
+            label: opt.label,
+            ...details,
+          };
+        }
       }
     }
+    if (cheapest) return cheapest;
   }
 
-  if (!cheapest) {
-    const fallbackDetails = getPricingDetails(trip, "quad");
-    cheapest = {
-      sharingType: "quad",
-      label: "Quad sharing",
-      ...fallbackDetails,
-    };
-  }
-
-  return cheapest;
+  const fallbackDetails = getPricingDetails(trip, "single");
+  return {
+    sharingType: "single",
+    label: "Standard",
+    ...fallbackDetails,
+  };
 }
 
 export function getCountdownTime(offerEndStr) {

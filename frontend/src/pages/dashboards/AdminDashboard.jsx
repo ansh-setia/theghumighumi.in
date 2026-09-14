@@ -1406,7 +1406,11 @@ export default function AdminDashboard() {
                             {parentPhoneNum && <div className="text-muted-foreground text-[11px]">Parent: {parentPhoneNum}</div>}
                           </td>
                           <td className="p-3 text-xs whitespace-nowrap">
-                            <div className="capitalize font-medium">{item.sharing_type || "Single"} Sharing</div>
+                            <div className="capitalize font-medium">
+                              {item.sharing_type === "single" || item.sharing_type === "standard" || !item.sharing_type
+                                ? "Standard"
+                                : `${item.sharing_type} Sharing`}
+                            </div>
                             <div className="text-muted-foreground text-[11px]">{dateDisplay}</div>
                           </td>
                           {/* SEPARATE PAYMENT STATUS COLUMN */}
