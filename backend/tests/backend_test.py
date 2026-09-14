@@ -578,6 +578,34 @@ def test_activities_report(http, admin_token, seed_trip):
     assert "total_discount_awarded" in data["summary"]
 
 
+# ---------------- FEATURED PROMOTION ----------------
+def test_featured_promo_admin_and_public(http, admin_token, seed_trip):
+    # 1. Update featured promo configuration
+    promo_payload = {
+        "enabled": True,
+        "trip_id": seed_trip["id"],
+        "promo_start": "",
+        "promo_end": "",
+        "redisplay_hours": 24,
+        "priority": 1,
+    }
+    r = http.put(f"{API}/admin/featured-promo", json=promo_payload, headers=_auth_headers(admin_token))
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is True
+
+    # 2. Verify public endpoint returns active promo
+    r_pub = http.get(f"{API}/featured-promo")
+    assert r_pub.status_code == 200, r_pub.text
+    pub_data = r_pub.json()
+    assert pub_data["active"] is True
+    assert pub_data["trip"]["id"] == seed_trip["id"]
+
+    # 3. Disable promo and verify public endpoint returns inactive
+    http.put(f"{API}/admin/featured-promo", json={"enabled": False, "trip_id": seed_trip["id"]}, headers=_auth_headers(admin_token))
+    r_pub_disabled = http.get(f"{API}/featured-promo")
+    assert r_pub_disabled.status_code == 200
+    assert r_pub_disabled.json()["active"] is False
+
 
 # ---------------- CLEANUP ----------------
 @pytest.fixture(scope="session", autouse=True)

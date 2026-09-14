@@ -1381,6 +1381,38 @@ async def reset_parent_password(trip_id: str, body: dict, admin: dict = Depends(
     invalidate_cache(f"trip_detail:{trip_id}")
     return {"ok": True}
 
+def is_promo_active_time(start_str: str | None, end_str: str | None) -> bool:
+    """
+    Evaluates whether the current time falls between start_str and end_str.
+    Correctly handles ISO formats, datetime-local inputs, and timezones (assuming IST +05:30 for naive local timestamps).
+    """
+    now_utc = datetime.now(timezone.utc)
+    ist_tz = timezone(timedelta(hours=5, minutes=30))
+
+    def parse_dt(val: str | None):
+        if not val or not str(val).strip():
+            return None
+        s = str(val).strip()
+        try:
+            if s.endswith("Z"):
+                return datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if "+" in s or (s.count("-") >= 3):
+                return datetime.fromisoformat(s)
+            dt_naive = datetime.fromisoformat(s)
+            return dt_naive.replace(tzinfo=ist_tz)
+        except Exception:
+            return None
+
+    dt_start = parse_dt(start_str)
+    if dt_start and now_utc < dt_start:
+        return False
+
+    dt_end = parse_dt(end_str)
+    if dt_end and now_utc > dt_end:
+        return False
+
+    return True
+
 # ---------- FEATURED TRIP PROMOTION ENDPOINTS ----------
 @api.get("/featured-promo")
 async def get_public_featured_promo():
@@ -1391,6 +1423,8 @@ async def get_public_featured_promo():
             "id": "featured_promo",
             "enabled": True,
             "trip_id": first_trip["id"] if first_trip else "",
+            "promo_start": "",
+            "promo_end": "",
             "redisplay_hours": 24,
             "priority": 1,
         }
@@ -1399,10 +1433,7 @@ async def get_public_featured_promo():
     if not is_enabled:
         return {"active": False, "config": config, "trip": None}
 
-    now_str = now_iso()
-    if config.get("promo_start") and now_str < config["promo_start"]:
-        return {"active": False, "config": config, "trip": None}
-    if config.get("promo_end") and now_str > config["promo_end"]:
+    if not is_promo_active_time(config.get("promo_start"), config.get("promo_end")):
         return {"active": False, "config": config, "trip": None}
 
     trip_id = config.get("trip_id")
@@ -1420,7 +1451,12 @@ async def get_public_featured_promo():
 
     return {
         "active": True,
-        "config": {**config, "enabled": True, "redisplay_hours": config.get("redisplay_hours", 24), "trip_id": trip["id"]},
+        "config": {
+            **config,
+            "enabled": True,
+            "redisplay_hours": config.get("redisplay_hours", 24),
+            "trip_id": trip["id"]
+        },
         "trip": trip
     }
 

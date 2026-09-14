@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { inr } from "@/lib/api";
-import { getPricingDetails, getCheapestPricingDetails } from "@/lib/earlyBird";
+import { getCheapestPricingDetails } from "@/lib/earlyBird";
 import EarlyBirdCountdown from "@/components/EarlyBirdCountdown";
 import { Button } from "@/components/ui/button";
 import { X, ArrowRight, MapPin } from "lucide-react";
@@ -12,40 +12,49 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
   const [floating, setFloating] = useState(false);
 
   const trip = promoData?.trip;
-  const isActive = promoData?.active || isPreview;
+  const isActive = Boolean(promoData?.active || isPreview);
 
   useEffect(() => {
     if (isPreview) {
       setOpen(true);
+      setFloating(false);
       return;
     }
 
-    if (!isActive || !trip) return;
+    if (!isActive || !trip) {
+      setOpen(false);
+      setFloating(false);
+      return;
+    }
 
-    // Check localStorage for dismissal re-display interval
-    const dismissedAt = localStorage.getItem("ghumi_promo_dismissed_at");
+    // Check localStorage for dismissal re-display interval scoped to trip
+    const dismissedKey = `ghumi_promo_dismissed_${trip.id || "default"}`;
+    const dismissedAt = localStorage.getItem(dismissedKey);
     const now = Date.now();
     const redisplayHours = promoData?.config?.redisplay_hours || 24;
     const redisplayMs = redisplayHours * 60 * 60 * 1000;
 
     if (dismissedAt && now - parseInt(dismissedAt, 10) < redisplayMs) {
       setFloating(true);
+      setOpen(false);
       return;
     }
 
-    // Fade in after 0.8 seconds
+    // Fade in modal after 800ms
     const timer = setTimeout(() => {
       setOpen(true);
+      setFloating(false);
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [isActive, trip, isPreview, promoData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, trip?.id, isPreview, promoData?.config?.updated_at]);
 
   const dismissModal = () => {
     setOpen(false);
-    if (!isPreview) {
+    if (!isPreview && trip) {
       setFloating(true);
-      localStorage.setItem("ghumi_promo_dismissed_at", Date.now().toString());
+      localStorage.setItem(`ghumi_promo_dismissed_${trip.id || "default"}`, Date.now().toString());
     } else if (onClosePreview) {
       onClosePreview();
     }
@@ -74,8 +83,7 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
   if (!isActive || !trip) return null;
 
   const pricing = getCheapestPricingDetails(trip);
-
-  const img = trip.images?.[0] || "https://images.pexels.com/photos/939726/pexels-photo-939726.jpeg";
+  const img = trip.images?.[0] || "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80";
 
   return (
     <>
@@ -84,17 +92,21 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
         <div className="fixed bottom-6 right-6 z-40 animate-in slide-in-from-bottom-5 fade-in duration-300">
           <button
             type="button"
-            onClick={() => setOpen(true)}
-            className="flex items-center gap-3 p-3 pr-4 rounded-full bg-[hsl(150_25%_18%)] text-white shadow-xl border border-emerald-500/20 hover:-translate-y-1 hover:bg-[hsl(150_25%_22%)] transition-all cursor-pointer group"
+            onClick={() => {
+              setOpen(true);
+              setFloating(false);
+            }}
+            className="flex items-center gap-3 p-2.5 sm:p-3 pr-4 rounded-full bg-[hsl(150_25%_18%)] text-white shadow-2xl border border-emerald-500/30 hover:-translate-y-1 hover:bg-[hsl(150_25%_24%)] transition-all cursor-pointer group"
+            title="View Featured Expedition"
           >
-            <div className="h-8 w-8 rounded-full overflow-hidden border border-white/20 flex-shrink-0">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full overflow-hidden border border-white/20 shrink-0">
               <img src={img} alt={trip.name} className="h-full w-full object-cover" />
             </div>
             <div className="text-left space-y-0.5 min-w-0">
-              <div className="text-[10px] font-medium text-emerald-300 uppercase tracking-wider">
-                Featured Expedition
+              <div className="text-[10px] font-bold text-[#C8A977] uppercase tracking-wider">
+                ⭐ Featured Expedition
               </div>
-              <div className="text-xs font-semibold truncate max-w-[130px] text-white">
+              <div className="text-xs font-semibold truncate max-w-[140px] text-white">
                 {trip.name}
               </div>
             </div>
@@ -105,7 +117,7 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
 
       {/* LUXURY EDITORIAL PROMOTIONAL MODAL */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md animate-in fade-in duration-300">
           <div
             className="relative w-full max-w-3xl bg-card border border-border/60 rounded-2xl md:rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 grid grid-cols-1 md:grid-cols-12 group"
             role="dialog"
@@ -116,31 +128,31 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
             <button
               type="button"
               onClick={dismissModal}
-              className="absolute top-3.5 right-3.5 z-20 h-8 w-8 rounded-full bg-black/30 hover:bg-black/60 backdrop-blur-xs text-white flex items-center justify-center border border-white/10 transition-all cursor-pointer"
+              className="absolute top-3.5 right-3.5 z-20 h-8 w-8 rounded-full bg-black/40 hover:bg-black/70 backdrop-blur-xs text-white flex items-center justify-center border border-white/20 transition-all cursor-pointer"
               aria-label="Close"
             >
               <X className="h-4 w-4" />
             </button>
 
-            {/* LEFT COLUMN: EDGE-TO-EDGE DESTINATION IMAGE WITH 2 SUBTLE OVERLAYS */}
+            {/* LEFT COLUMN: EDGE-TO-EDGE DESTINATION IMAGE WITH SUBTLE OVERLAYS */}
             <div className="md:col-span-6 relative aspect-[16/10] md:aspect-auto md:h-full w-full overflow-hidden bg-muted">
               <img
                 src={img}
                 alt={trip.name}
                 className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
 
               {/* OVERLAY 1: TOP LEFT - EARLY BIRD ONLY */}
               {pricing.isEarlyBird && (
-                <div className="absolute top-4 left-4 z-10 text-[10px] font-medium tracking-wider uppercase text-white/90 bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-full border border-white/15">
-                  Early Bird
+                <div className="absolute top-4 left-4 z-10 text-[10px] font-bold tracking-wider uppercase text-white bg-emerald-700/90 backdrop-blur-xs px-2.5 py-1 rounded-full border border-emerald-400/30">
+                  Early Bird Deal
                 </div>
               )}
 
               {/* OVERLAY 2: BOTTOM LEFT - DESTINATION LOCATION */}
               {trip.destination && (
-                <div className="absolute bottom-4 left-4 z-10 text-xs font-semibold text-white tracking-wide flex items-center gap-1 drop-shadow-xs">
+                <div className="absolute bottom-4 left-4 z-10 text-xs font-semibold text-white tracking-wide flex items-center gap-1 drop-shadow-md">
                   <MapPin className="h-3.5 w-3.5 text-emerald-300" />
                   <span>{trip.destination}</span>
                 </div>
@@ -148,23 +160,27 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
             </div>
 
             {/* RIGHT COLUMN: BOUTIQUE EDITORIAL CONTENT */}
-            <div className="md:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-6 bg-card">
-              <div className="space-y-4">
+            <div className="md:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-5 bg-card">
+              <div className="space-y-3">
+                <div className="text-[10px] font-bold text-[#C8A977] uppercase tracking-wider">
+                  ⭐ Featured Student Expedition
+                </div>
+
                 {/* 1. TRIP NAME */}
                 <h2 id="promo-title" className="font-display text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-snug">
                   {trip.name}
                 </h2>
 
-                {/* 2. SHORT EDITORIAL DESCRIPTION (MAX 2 LINES) */}
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed line-clamp-2">
-                  {trip.description || `One unforgettable day in the hills. Cafés • Breakfast • Activities • Sunset`}
+                {/* 2. SHORT EDITORIAL DESCRIPTION */}
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed line-clamp-3">
+                  {trip.description || "One unforgettable student expedition in the hills. Cafés • Breakfast • Activities • Bonfire • Sunset."}
                 </p>
               </div>
 
-              <div className="space-y-4 pt-2">
+              <div className="space-y-4 pt-1">
                 {/* 3. CLEAN EDITORIAL PRICING */}
-                <div className="space-y-1">
-                  <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">From</div>
+                <div className="space-y-1 bg-muted/40 p-3 rounded-xl border border-border/50">
+                  <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Starting from</div>
                   <div className="flex items-baseline gap-2 flex-wrap">
                     {pricing.isEarlyBird && pricing.basePrice > pricing.effectivePrice ? (
                       <>
@@ -174,7 +190,7 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
                         <span className="text-xs text-muted-foreground line-through font-mono">
                           {inr(pricing.basePrice)}
                         </span>
-                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                           Save {pricing.discountPercent}%
                         </span>
                       </>
@@ -183,21 +199,21 @@ export default function FeaturedPromoModal({ promoData, isPreview = false, onClo
                         {inr(pricing.effectivePrice)}
                       </span>
                     )}
+                    <span className="text-xs text-muted-foreground">/ person</span>
                   </div>
-                  <div className="text-xs text-muted-foreground">per person</div>
                 </div>
 
-                {/* 4. COUNTDOWN TYPOGRAPHY SENTENCE (NO CONTAINERS/GLOWS) */}
+                {/* 4. COUNTDOWN TYPOGRAPHY SENTENCE */}
                 {pricing.isEarlyBird && trip.offer_end && (
-                  <EarlyBirdCountdown offerEnd={trip.offer_end} variant="sentence" className="text-xs text-muted-foreground font-medium pt-1" />
+                  <EarlyBirdCountdown offerEnd={trip.offer_end} variant="sentence" className="text-xs text-muted-foreground font-medium" />
                 )}
 
                 {/* 5. CTA BUTTON: EXPLORE JOURNEY → */}
-                <div className="space-y-2 pt-2">
+                <div className="space-y-2 pt-1">
                   <Button
                     type="button"
                     onClick={handleViewTrip}
-                    className="w-full rounded-full h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-xs sm:text-sm transition-all shadow-xs hover:-translate-y-0.5 cursor-pointer"
+                    className="w-full rounded-full h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_24%)] text-white font-semibold text-xs sm:text-sm transition-all shadow-md hover:-translate-y-0.5 cursor-pointer"
                     data-testid="promo-view-trip-btn"
                   >
                     Explore Journey <ArrowRight className="h-3.5 w-3.5 ml-1" />
