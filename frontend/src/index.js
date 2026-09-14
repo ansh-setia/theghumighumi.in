@@ -21,3 +21,8 @@ root.render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+
+if (typeof document !== "undefined") {
+  document.getElementById("root")?.classList.add("hydrated");
+}
+
