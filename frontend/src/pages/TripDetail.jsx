@@ -391,6 +391,10 @@ function BoutiqueReservationPanel({
   opts,
   sharing,
   setSharing,
+  activityMode,
+  setActivityMode,
+  selectedActivityIds,
+  setSelectedActivityIds,
   paying,
   enrolledSuccess,
   isAlreadyEnrolled,
@@ -423,6 +427,47 @@ function BoutiqueReservationPanel({
     return nights > 0 ? `${calcDays}D / ${nights}N` : `${calcDays} ${calcDays === 1 ? "Day" : "Days"}`;
   })();
 
+  // Optional Activities & Combo Pricing Calculations
+  const optionalActivities = trip.optional_activities || [];
+  const comboEnabled = Boolean(trip.combo_enabled && optionalActivities.length >= 2);
+
+  const basePrice = Number(chosen?.amount || chosen?.effectivePrice || 0);
+
+  let activityCost = 0;
+  let rawActivitySum = 0;
+  const selectedActs = optionalActivities.filter(a => selectedActivityIds.includes(a.id));
+
+  if (activityMode === "single" && selectedActs.length === 1) {
+    activityCost = Number(selectedActs[0].price || 0);
+    rawActivitySum = activityCost;
+  } else if (activityMode === "combo" && selectedActs.length === 2) {
+    activityCost = Number(trip.combo_price || 0);
+    rawActivitySum = selectedActs.reduce((sum, a) => sum + Number(a.price || 0), 0);
+  }
+
+  const comboSavings = activityMode === "combo" && selectedActs.length === 2 ? Math.max(0, rawActivitySum - activityCost) : 0;
+  const finalTotalPrice = basePrice + activityCost;
+
+  const handleToggleActivity = (act) => {
+    if (act.is_sold_out) return;
+
+    if (activityMode === "single") {
+      if (selectedActivityIds.includes(act.id)) {
+        setSelectedActivityIds([]);
+      } else {
+        setSelectedActivityIds([act.id]);
+      }
+    } else if (activityMode === "combo") {
+      if (selectedActivityIds.includes(act.id)) {
+        setSelectedActivityIds(selectedActivityIds.filter(id => id !== act.id));
+      } else {
+        if (selectedActivityIds.length < 2) {
+          setSelectedActivityIds([...selectedActivityIds, act.id]);
+        }
+      }
+    }
+  };
+
   return (
     <div
       className="bg-[#FAF8F5] dark:bg-card border border-border/60 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 transition-all duration-300"
@@ -441,25 +486,63 @@ function BoutiqueReservationPanel({
         </div>
 
         <div className="pt-1">
-          <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Starting From</div>
+          <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Total Payable</div>
           <div className="flex items-baseline gap-3 flex-wrap">
             {/* HERO PRICE 48-56px */}
             <span className="font-display text-4xl sm:text-5xl font-extrabold text-foreground font-mono tracking-tight transition-all duration-300">
-              {inr(chosen?.amount || chosen?.effectivePrice)}
+              {inr(finalTotalPrice)}
             </span>
 
+            {/* BASE EARLY BIRD DISCOUNT */}
             {chosen?.isEarlyBird && chosen?.basePrice > (chosen?.amount || chosen?.effectivePrice) && (
               <div className="flex items-center gap-2">
                 <span className="text-sm sm:text-base text-muted-foreground line-through font-mono">
-                  {inr(chosen.basePrice)}
+                  {inr(chosen.basePrice + activityCost)}
                 </span>
                 <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                   Save {chosen.discountPercent}%
                 </span>
               </div>
             )}
+
+            {/* COMBO SAVINGS BADGE */}
+            {comboSavings > 0 && (
+              <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/30 flex items-center gap-1">
+                <Sparkles className="h-3 w-3" /> Combo Saves {inr(comboSavings)}
+              </span>
+            )}
           </div>
           <div className="text-xs text-muted-foreground mt-0.5">per person</div>
+
+          {/* DYNAMIC BREAKDOWN SUMMARY */}
+          {activityCost > 0 && (
+            <div className="mt-2.5 p-2.5 rounded-xl bg-card border border-border/80 text-xs font-mono space-y-1">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Expedition Base:</span>
+                <span>{inr(basePrice)}</span>
+              </div>
+              {activityMode === "single" && selectedActs.length === 1 && (
+                <div className="flex justify-between text-primary font-semibold">
+                  <span>+ {selectedActs[0].name}:</span>
+                  <span>{inr(activityCost)}</span>
+                </div>
+              )}
+              {activityMode === "combo" && selectedActs.length === 2 && (
+                <div className="space-y-0.5">
+                  <div className="flex justify-between text-amber-600 dark:text-amber-400 font-semibold">
+                    <span>+ Combo ({selectedActs.map(a => a.name).join(" + ")}):</span>
+                    <span>{inr(activityCost)}</span>
+                  </div>
+                  {rawActivitySum > activityCost && (
+                    <div className="text-[10px] text-muted-foreground flex justify-between">
+                      <span className="line-through">Individual Total: {inr(rawActivitySum)}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold">Flat Rate Applied</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 2. TINY TRIP SUMMARY UNDER PRICE */}
@@ -522,6 +605,188 @@ function BoutiqueReservationPanel({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* 5. OPTIONAL ACTIVITIES & FLAT COMBO PRICING SELECTION */}
+      {optionalActivities.length > 0 && (
+        <div className="space-y-3 pt-2 border-t border-border/50" data-testid="optional-activities-section">
+          <div className="flex items-center justify-between">
+            <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5">
+              <Compass className="h-3.5 w-3.5 text-primary" />
+              <span>Add Activities</span>
+            </div>
+            {comboEnabled && (
+              <Badge variant="outline" className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 border-amber-500/30 bg-amber-500/10">
+                ✨ Flat Combo Available
+              </Badge>
+            )}
+          </div>
+
+          {/* MODE SELECTOR TOGGLE */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-muted/60 border border-border/70 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setActivityMode("none");
+                setSelectedActivityIds([]);
+              }}
+              className={`py-1.5 px-2 rounded-lg font-semibold text-center transition-all cursor-pointer ${
+                activityMode === "none"
+                  ? "bg-card text-foreground shadow-xs border border-border/80"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid="activity-mode-none"
+            >
+              No activities
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActivityMode("single");
+                if (selectedActivityIds.length > 1) {
+                  setSelectedActivityIds([selectedActivityIds[0]]);
+                }
+              }}
+              className={`py-1.5 px-2 rounded-lg font-semibold text-center transition-all cursor-pointer ${
+                activityMode === "single"
+                  ? "bg-[hsl(150_25%_18%)] text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              data-testid="activity-mode-single"
+            >
+              Single (Pick 1)
+            </button>
+
+            {comboEnabled ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setActivityMode("combo");
+                }}
+                className={`py-1.5 px-2 rounded-lg font-semibold text-center transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  activityMode === "combo"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "text-amber-700 dark:text-amber-400 hover:text-foreground font-bold"
+                }`}
+                data-testid="activity-mode-combo"
+              >
+                <span>2 (Combo)</span>
+              </button>
+            ) : (
+              <div className="py-1.5 px-2 text-center text-muted-foreground/50 cursor-not-allowed select-none">
+                Combo N/A
+              </div>
+            )}
+          </div>
+
+          {/* INSTRUCTIONS / SELECTION COUNTER */}
+          {activityMode === "single" && (
+            <div className="text-[11px] text-muted-foreground flex items-center justify-between px-1">
+              <span>Select 1 activity below:</span>
+              <span className="font-semibold text-foreground">
+                {selectedActivityIds.length === 1 ? "1/1 selected" : "0/1 selected"}
+              </span>
+            </div>
+          )}
+
+          {activityMode === "combo" && (
+            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <div className="flex items-center justify-between font-semibold">
+                <span>Pick any 2 for flat {inr(trip.combo_price || 0)}</span>
+                <span className="font-bold font-mono">
+                  {selectedActivityIds.length}/2 selected
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 leading-tight">
+                {selectedActivityIds.length === 2
+                  ? "✅ 2 activities selected. Deselect one to choose a different activity."
+                  : "Click any 2 activities from the list below."}
+              </p>
+            </div>
+          )}
+
+          {/* ACTIVITIES CARDS LIST */}
+          {activityMode !== "none" && (
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5 scrollbar-none">
+              {optionalActivities.map((act) => {
+                const isSelected = selectedActivityIds.includes(act.id);
+                const isSoldOut = act.is_sold_out;
+                const isComboFull = activityMode === "combo" && selectedActivityIds.length >= 2 && !isSelected;
+                const isDisabled = isSoldOut || isComboFull;
+
+                return (
+                  <button
+                    key={act.id}
+                    type="button"
+                    disabled={isDisabled}
+                    onClick={() => handleToggleActivity(act)}
+                    data-testid={`activity-card-${act.id}`}
+                    className={`w-full text-left p-3 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-2.5 ${
+                      isSelected
+                        ? activityMode === "combo"
+                          ? "bg-amber-500/10 border-amber-500/60 shadow-xs text-foreground"
+                          : "bg-[hsl(150_25%_18%)] text-white border-[hsl(150_25%_18%)] shadow-xs"
+                        : isDisabled
+                        ? "bg-muted/40 border-border/40 opacity-60 cursor-not-allowed text-muted-foreground"
+                        : "bg-card/70 hover:bg-card text-foreground border-border/70 hover:border-border cursor-pointer"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {/* CHECKBOX / RADIO CIRCLE */}
+                      <div className={`h-4 w-4 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                        isSelected
+                          ? activityMode === "combo"
+                            ? "border-amber-600 bg-amber-500"
+                            : "border-white bg-white/20"
+                          : "border-muted-foreground/60"
+                      }`}>
+                        {isSelected && <span className="h-2 w-2 rounded-full bg-white" />}
+                      </div>
+
+                      {/* THUMBNAIL */}
+                      {act.image && (
+                        <div className="h-9 w-9 rounded-lg overflow-hidden shrink-0 border border-border/50 bg-muted">
+                          <img src={act.image} alt={act.name} className="h-full w-full object-cover" />
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-semibold truncate flex items-center gap-1.5">
+                          <span>{act.name}</span>
+                          {isSoldOut && (
+                            <Badge variant="destructive" className="text-[9px] py-0 px-1.5 h-4">
+                              Sold Out
+                            </Badge>
+                          )}
+                        </div>
+                        {act.description && (
+                          <div className={`text-[11px] truncate ${
+                            isSelected && activityMode === "single" ? "text-white/80" : "text-muted-foreground"
+                          }`}>
+                            {act.description}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-xs font-bold">
+                        {activityMode === "combo" ? (
+                          <span className={isSelected ? "text-amber-700 dark:text-amber-300 font-semibold" : "text-muted-foreground"}>
+                            {inr(act.price)}
+                          </span>
+                        ) : (
+                          <span>+{inr(act.price)}</span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -701,6 +966,8 @@ export default function TripDetail() {
   const { user } = useAuth();
   const [trip, setTrip] = useState(null);
   const [sharing, setSharing] = useState("single");
+  const [activityMode, setActivityMode] = useState("none"); // "none" | "single" | "combo"
+  const [selectedActivityIds, setSelectedActivityIds] = useState([]);
   const [paying, setPaying] = useState(false);
   const [enrolledSuccess, setEnrolledSuccess] = useState(false);
   const [heroImgIdx, setHeroImgIdx] = useState(0);
@@ -915,6 +1182,8 @@ export default function TripDetail() {
       const payload = {
         trip_id: trip?.id || id,
         sharing_type: sharing,
+        activity_mode: activityMode,
+        activity_ids: activityMode === "none" ? [] : selectedActivityIds,
         origin_url: window.location.origin,
       };
       if (referralStatus?.valid && referralStatus?.code) {
@@ -959,6 +1228,14 @@ export default function TripDetail() {
   const startCheckout = async () => {
     if (!agreedTerms) {
       toast.error("Please read and accept the Terms & Conditions and Disclaimer to proceed with booking.");
+      return;
+    }
+    if (activityMode === "single" && selectedActivityIds.length !== 1) {
+      toast.error("Please pick 1 activity from the list or choose 'No activities'.");
+      return;
+    }
+    if (activityMode === "combo" && selectedActivityIds.length !== 2) {
+      toast.error("Please pick 2 activities to claim the flat combo discount.");
       return;
     }
     if (!user) {
@@ -1318,6 +1595,10 @@ export default function TripDetail() {
                   opts={opts}
                   sharing={sharing}
                   setSharing={setSharing}
+                  activityMode={activityMode}
+                  setActivityMode={setActivityMode}
+                  selectedActivityIds={selectedActivityIds}
+                  setSelectedActivityIds={setSelectedActivityIds}
                   paying={paying}
                   enrolledSuccess={enrolledSuccess}
                   isAlreadyEnrolled={isAlreadyEnrolled}
@@ -1444,6 +1725,10 @@ export default function TripDetail() {
                   opts={opts}
                   sharing={sharing}
                   setSharing={setSharing}
+                  activityMode={activityMode}
+                  setActivityMode={setActivityMode}
+                  selectedActivityIds={selectedActivityIds}
+                  setSelectedActivityIds={setSelectedActivityIds}
                   paying={paying}
                   enrolledSuccess={enrolledSuccess}
                   isAlreadyEnrolled={isAlreadyEnrolled}

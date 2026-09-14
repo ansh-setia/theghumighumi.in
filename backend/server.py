@@ -539,6 +539,14 @@ class WaypointItem(BaseModel):
     description: Optional[str] = ""
     formattedAddress: Optional[str] = ""
 
+class OptionalActivityItem(BaseModel):
+    id: str
+    name: str
+    description: Optional[str] = ""
+    price: float
+    capacity: Optional[int] = None
+    image: Optional[str] = ""
+
 class TripCreate(BaseModel):
     name: str
     destination: str
@@ -565,6 +573,9 @@ class TripCreate(BaseModel):
     inclusions: List[str] = []
     exclusions: List[str] = []
     activities: List[str] = []
+    optional_activities: List[OptionalActivityItem] = []
+    combo_enabled: Optional[bool] = False
+    combo_price: Optional[float] = None
     hotels: List[str] = []
     travel_details: str = ""
     max_students: int = 30
@@ -599,6 +610,9 @@ class TripUpdate(BaseModel):
     inclusions: Optional[List[str]] = None
     exclusions: Optional[List[str]] = None
     activities: Optional[List[str]] = None
+    optional_activities: Optional[List[OptionalActivityItem]] = None
+    combo_enabled: Optional[bool] = None
+    combo_price: Optional[float] = None
     hotels: Optional[List[str]] = None
     travel_details: Optional[str] = None
     max_students: Optional[int] = None
@@ -654,6 +668,8 @@ class LocationUpdate(BaseModel):
 class CheckoutStart(BaseModel):
     trip_id: str
     sharing_type: Literal["quad", "triple", "double", "single", "standard"] = "single"
+    activity_mode: Literal["none", "single", "combo"] = "none"
+    activity_ids: List[str] = []
     origin_url: str
     referral_code: Optional[str] = None
 
@@ -1163,14 +1179,34 @@ async def get_trip_public(trip_id_or_slug: str):
         trip["status"] = "completed"
         asyncio.create_task(db.trips.update_one({"id": real_trip_id}, {"$set": {"status": "completed"}}))
 
-    # Parallelize enrollment count & itinerary fetch using actual trip ID
+    # Parallelize enrollment count, itinerary fetch, and activity booking counts
     enrolled_fut = db.students.count_documents({"trip_ids": real_trip_id})
     itinerary_fut = db.itinerary.find({"trip_id": real_trip_id}, {"_id": 0}).to_list(500)
+    act_counts_fut = db.payments.aggregate([
+        {"$match": {"trip_id": real_trip_id, "status": {"$in": ["paid", "unpaid", "initiated", "completed"]}}},
+        {"$unwind": "$activity_ids"},
+        {"$group": {"_id": "$activity_ids", "count": {"$sum": 1}}}
+    ]).to_list(100)
 
-    enrolled_count, itinerary = await asyncio.gather(enrolled_fut, itinerary_fut)
+    enrolled_count, itinerary, act_counts_list = await asyncio.gather(enrolled_fut, itinerary_fut, act_counts_fut)
+
+    act_counts_map = {c["_id"]: c["count"] for c in act_counts_list if isinstance(c, dict) and "_id" in c}
+    enriched_activities = []
+    for act in trip.get("optional_activities") or []:
+        act_id = act.get("id")
+        booked = act_counts_map.get(act_id, 0)
+        cap = act.get("capacity")
+        is_sold_out = bool(cap is not None and cap > 0 and booked >= cap)
+        enriched_activities.append({
+            **act,
+            "booked_count": booked,
+            "is_sold_out": is_sold_out,
+            "remaining_slots": max(0, cap - booked) if cap is not None and cap > 0 else None
+        })
 
     trip["enrolled_count"] = enrolled_count
     trip["itinerary"] = itinerary
+    trip["optional_activities"] = enriched_activities
     set_cache(cache_key, trip, ttl_seconds=300)
     return trip
 
@@ -1261,6 +1297,9 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
         "inclusions": req.inclusions,
         "exclusions": req.exclusions,
         "activities": req.activities,
+        "optional_activities": [a.model_dump() for a in req.optional_activities],
+        "combo_enabled": bool(req.combo_enabled),
+        "combo_price": req.combo_price,
         "hotels": req.hotels,
         "travel_details": req.travel_details,
         "max_students": req.max_students,
@@ -1287,6 +1326,9 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
             res = await upload_image(img, folder="trips")
             uploaded_images.append(res["secure_url"])
         data["images"] = uploaded_images
+
+    if "optional_activities" in data and data["optional_activities"] is not None:
+        data["optional_activities"] = [a.model_dump() for a in req.optional_activities]
 
     if "sharing" in data and data["sharing"] is not None:
         data["sharing"] = req.sharing.model_dump(exclude_unset=True)
@@ -2241,7 +2283,9 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         "_id": 0, "id": 1, "session_id": 1, "user_id": 1, "trip_id": 1,
         "student_name": 1, "student_contact": 1, "contact_number": 1,
         "parent_contact": 1, "parent_contact_number": 1, "student_email": 1,
-        "trip_name": 1, "amount": 1, "sharing_type": 1, "status": 1, "contact_status": 1,
+        "trip_name": 1, "amount": 1, "base_amount": 1, "activity_mode": 1,
+        "activity_ids": 1, "activities_selected": 1, "activity_amount": 1,
+        "sharing_type": 1, "status": 1, "contact_status": 1,
         "created_at": 1, "paid_at": 1
     }
     raw_payments = await db.payments.find({"status": {"$ne": "cancelled"}}, pmt_proj).sort("created_at", -1).to_list(300)
@@ -2298,6 +2342,11 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
             "trip_destination": trip_dest,
             "trip_code": trip_code,
             "amount": p.get("amount", 0),
+            "base_amount": p.get("base_amount", p.get("amount", 0)),
+            "activity_mode": p.get("activity_mode", "none"),
+            "activity_ids": p.get("activity_ids", []),
+            "activities_selected": p.get("activities_selected", []),
+            "activity_amount": p.get("activity_amount", 0),
             "sharing_type": p.get("sharing_type", "single"),
             "status": payment_st,
             "payment_status": payment_st,
@@ -2311,6 +2360,116 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
 
     set_cache("admin_enrollments_list", enrollments, ttl_seconds=8)
     return enrollments
+
+@api.get("/admin/activities-report")
+async def get_activities_report(trip_id: Optional[str] = None, admin: dict = Depends(require_roles("admin"))):
+    match_q = {"status": {"$in": ["paid", "unpaid", "initiated", "completed"]}}
+    if trip_id and trip_id != "all":
+        match_q["trip_id"] = trip_id
+
+    # Fetch all matching payments
+    payments = await db.payments.find(match_q, {
+        "_id": 0, "trip_id": 1, "trip_name": 1, "activity_mode": 1,
+        "activity_ids": 1, "activities_selected": 1, "activity_amount": 1,
+        "base_amount": 1, "amount": 1, "status": 1
+    }).to_list(5000)
+
+    # Fetch all trips to map activity definitions
+    trips_q = {"id": trip_id} if trip_id and trip_id != "all" else {}
+    all_trips = await db.trips.find(trips_q, {
+        "_id": 0, "id": 1, "name": 1, "optional_activities": 1, "combo_enabled": 1, "combo_price": 1
+    }).to_list(1000)
+
+    total_bookings = len(payments)
+    total_activity_revenue = 0.0
+    total_base_revenue = 0.0
+    total_combo_bookings = 0
+    total_combo_revenue = 0.0
+    total_single_bookings = 0
+    total_single_revenue = 0.0
+
+    activities_stats = {}
+
+    # Initialize all configured activities from trips
+    for t in all_trips:
+        t_id = t.get("id")
+        t_name = t.get("name")
+        for act in t.get("optional_activities", []):
+            a_id = act.get("id")
+            if a_id:
+                activities_stats[a_id] = {
+                    "id": a_id,
+                    "name": act.get("name", "Unnamed Activity"),
+                    "price": float(act.get("price", 0)),
+                    "trip_id": t_id,
+                    "trip_name": t_name,
+                    "capacity": act.get("capacity"),
+                    "standalone_count": 0,
+                    "combo_count": 0,
+                    "total_count": 0,
+                    "standalone_revenue": 0.0,
+                    "combo_revenue": 0.0,
+                    "total_revenue": 0.0,
+                }
+
+    for p in payments:
+        b_amt = float(p.get("base_amount") or p.get("amount") or 0)
+        a_amt = float(p.get("activity_amount") or 0)
+        mode = p.get("activity_mode") or "none"
+        act_ids = p.get("activity_ids") or []
+        t_id = p.get("trip_id")
+        t_name = p.get("trip_name")
+
+        total_base_revenue += b_amt
+        total_activity_revenue += a_amt
+
+        if mode == "single":
+            total_single_bookings += 1
+            total_single_revenue += a_amt
+            for a_id in act_ids:
+                if a_id not in activities_stats:
+                    activities_stats[a_id] = {
+                        "id": a_id, "name": "Activity", "price": a_amt, "trip_id": t_id, "trip_name": t_name,
+                        "capacity": None,
+                        "standalone_count": 0, "combo_count": 0, "total_count": 0,
+                        "standalone_revenue": 0.0, "combo_revenue": 0.0, "total_revenue": 0.0
+                    }
+                activities_stats[a_id]["standalone_count"] += 1
+                activities_stats[a_id]["total_count"] += 1
+                activities_stats[a_id]["standalone_revenue"] += a_amt
+                activities_stats[a_id]["total_revenue"] += a_amt
+
+        elif mode == "combo":
+            total_combo_bookings += 1
+            total_combo_revenue += a_amt
+            split_combo_rev = (a_amt / len(act_ids)) if act_ids else 0.0
+            for a_id in act_ids:
+                if a_id not in activities_stats:
+                    activities_stats[a_id] = {
+                        "id": a_id, "name": "Activity", "price": split_combo_rev, "trip_id": t_id, "trip_name": t_name,
+                        "capacity": None,
+                        "standalone_count": 0, "combo_count": 0, "total_count": 0,
+                        "standalone_revenue": 0.0, "combo_revenue": 0.0, "total_revenue": 0.0
+                    }
+                activities_stats[a_id]["combo_count"] += 1
+                activities_stats[a_id]["total_count"] += 1
+                activities_stats[a_id]["combo_revenue"] += split_combo_rev
+                activities_stats[a_id]["total_revenue"] += split_combo_rev
+
+    return {
+        "summary": {
+            "total_bookings": total_bookings,
+            "total_base_revenue": total_base_revenue,
+            "total_activity_revenue": total_activity_revenue,
+            "total_combined_revenue": total_base_revenue + total_activity_revenue,
+            "total_single_bookings": total_single_bookings,
+            "total_single_revenue": total_single_revenue,
+            "total_combo_bookings": total_combo_bookings,
+            "total_combo_revenue": total_combo_revenue,
+            "activity_attachment_rate": round(((total_single_bookings + total_combo_bookings) / max(1, total_bookings)) * 100, 1)
+        },
+        "activities": list(activities_stats.values())
+    }
 
 @api.patch("/admin/enrollments/{enrollment_id}/payment-status")
 async def update_enrollment_payment_status(enrollment_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
@@ -2778,7 +2937,77 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     if max_students and enrolled_count >= max_students:
         raise HTTPException(400, f"Trip '{trip.get('name', 'Expedition')}' is fully booked ({enrolled_count}/{max_students} seats filled)")
 
-    amount = get_effective_price(trip, req.sharing_type)
+    base_amount = get_effective_price(trip, req.sharing_type)
+
+    # Activity calculation & capacity validation
+    activity_mode = req.activity_mode or "none"
+    activity_ids = req.activity_ids or []
+    optional_acts = trip.get("optional_activities") or []
+    acts_by_id = {a.get("id"): a for a in optional_acts if a.get("id")}
+
+    activity_amount = 0.0
+    selected_acts_snapshot = []
+
+    if activity_mode == "single":
+        if len(activity_ids) != 1:
+            raise HTTPException(400, "Please select exactly 1 activity for Single Activity mode")
+        act_id = activity_ids[0]
+        if act_id not in acts_by_id:
+            raise HTTPException(400, f"Selected activity '{act_id}' not found on this trip")
+        act = acts_by_id[act_id]
+        cap = act.get("capacity")
+        if cap is not None and cap > 0:
+            booked = await db.payments.count_documents({
+                "trip_id": real_trip_id,
+                "activity_ids": act_id,
+                "status": {"$in": ["paid", "unpaid", "initiated", "completed"]}
+            })
+            if booked >= cap:
+                raise HTTPException(400, f"Activity '{act.get('name')}' is sold out ({booked}/{cap} slots filled)")
+        activity_amount = float(act.get("price", 0))
+        selected_acts_snapshot.append({
+            "id": act_id,
+            "name": act.get("name", ""),
+            "price": float(act.get("price", 0)),
+            "image": act.get("image", "")
+        })
+
+    elif activity_mode == "combo":
+        if not trip.get("combo_enabled"):
+            raise HTTPException(400, "2-Activity Combo pricing is not available for this trip")
+        if len(activity_ids) != 2:
+            raise HTTPException(400, "Please select exactly 2 activities for 2 Activities (Combo) mode")
+        if activity_ids[0] == activity_ids[1]:
+            raise HTTPException(400, "Please select two distinct activities for Combo mode")
+        
+        for act_id in activity_ids:
+            if act_id not in acts_by_id:
+                raise HTTPException(400, f"Selected activity '{act_id}' not found on this trip")
+            act = acts_by_id[act_id]
+            cap = act.get("capacity")
+            if cap is not None and cap > 0:
+                booked = await db.payments.count_documents({
+                    "trip_id": real_trip_id,
+                    "activity_ids": act_id,
+                    "status": {"$in": ["paid", "unpaid", "initiated", "completed"]}
+                })
+                if booked >= cap:
+                    raise HTTPException(400, f"Activity '{act.get('name')}' is sold out ({booked}/{cap} slots filled)")
+            selected_acts_snapshot.append({
+                "id": act_id,
+                "name": act.get("name", ""),
+                "price": float(act.get("price", 0)),
+                "image": act.get("image", "")
+            })
+        activity_amount = float(trip.get("combo_price", 0) or 0)
+
+    elif activity_mode == "none":
+        activity_ids = []
+        activity_amount = 0.0
+    else:
+        raise HTTPException(400, f"Invalid activity mode '{activity_mode}'")
+
+    total_amount = base_amount + activity_amount
     session_id = f"direct_{new_id()}"
 
     # Referral code attribution
@@ -2813,7 +3042,12 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "student_email": student_email,
         "trip_id": real_trip_id,
         "trip_name": trip["name"],
-        "amount": amount,
+        "base_amount": base_amount,
+        "activity_mode": activity_mode,
+        "activity_ids": activity_ids,
+        "activities_selected": selected_acts_snapshot,
+        "activity_amount": activity_amount,
+        "amount": total_amount,
         "sharing_type": req.sharing_type,
         "status": "unpaid",
         "contact_status": "pending",
@@ -2845,7 +3079,15 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     invalidate_cache("admin_stats")
 
     profile_complete = is_student_profile_complete(prof)
-    wa_msg = f"Hi Ghumi Ghumi Team! I just reserved my seat for {trip['name']}. My registered name is {student_name}. Please share the booking details!"
+    
+    act_summary = ""
+    if activity_mode == "single" and selected_acts_snapshot:
+        act_summary = f" with activity: {selected_acts_snapshot[0]['name']}"
+    elif activity_mode == "combo" and selected_acts_snapshot:
+        names = " + ".join([a["name"] for a in selected_acts_snapshot])
+        act_summary = f" with 2-Activity Combo: {names}"
+
+    wa_msg = f"Hi Ghumi Ghumi Team! I just reserved my seat for {trip['name']}{act_summary}. My registered name is {student_name}. Please share the booking details!"
 
     return {
         "ok": True,

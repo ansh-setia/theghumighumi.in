@@ -21,6 +21,8 @@ import AdminReferralsManager from "@/components/AdminReferralsManager";
 import AdminFeedbackManager from "@/components/AdminFeedbackManager";
 import AdminMemoriesManager from "@/components/AdminMemoriesManager";
 import EarlyBirdAdminSection from "@/components/EarlyBirdAdminSection";
+import OptionalActivitiesAdminSection from "@/components/OptionalActivitiesAdminSection";
+import AdminActivitiesReport from "@/components/AdminActivitiesReport";
 
 const empty = {
   name: "", destination: "", start_date: "", end_date: "", description: "", price: 15000,
@@ -29,6 +31,9 @@ const empty = {
   early_bird_price: null,
   early_bird_sharing: { double: null, triple: null, quad: null },
   offer_start: "", offer_end: "",
+  optional_activities: [],
+  combo_enabled: false,
+  combo_price: null,
   departure_location: null, destination_location: null,
   departure_data: null, destination_data: null,
   waypoints: [], route_polyline: "", total_distance: 0, estimated_duration: "",
@@ -142,6 +147,9 @@ class SafeErrorBoundary extends Component {
 function TripEditor({ trip, onSaved, onClose }) {
   const [form, setForm] = useState(trip ? {
     ...empty, ...trip,
+    optional_activities: trip.optional_activities || [],
+    combo_enabled: Boolean(trip.combo_enabled),
+    combo_price: trip.combo_price ?? null,
     sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
     parent_password: "",
   } : { ...empty });
@@ -152,6 +160,9 @@ function TripEditor({ trip, onSaved, onClose }) {
   useEffect(() => {
     setForm(trip ? {
       ...empty, ...trip,
+      optional_activities: trip.optional_activities || [],
+      combo_enabled: Boolean(trip.combo_enabled),
+      combo_price: trip.combo_price ?? null,
       sharing: { double: null, triple: null, quad: null, ...(trip.sharing||{}) },
       parent_password: "",
     } : { ...empty });
@@ -321,6 +332,8 @@ function TripEditor({ trip, onSaved, onClose }) {
       </div>
 
       <EarlyBirdAdminSection form={form} patch={patch} />
+
+      <OptionalActivitiesAdminSection form={form} patch={patch} />
 
       <div>
         <span className="label-caps flex items-center gap-2"><ImageIcon className="h-4 w-4"/>Trip images (base64)</span>
@@ -1137,6 +1150,9 @@ export default function AdminDashboard() {
             <TabsTrigger value="referrals" data-testid="admin-tab-referrals" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
               Marketing → Referral Codes
             </TabsTrigger>
+            <TabsTrigger value="activities" data-testid="admin-tab-activities" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
+              Activities & Combos
+            </TabsTrigger>
             <TabsTrigger value="feedback" data-testid="admin-tab-feedback" className="rounded-full flex-shrink-0 px-3.5 sm:px-4 py-2 text-xs font-semibold data-[state=active]:bg-[hsl(150_25%_18%)] dark:data-[state=active]:bg-[hsl(150_25%_25%)] data-[state=active]:text-white hover:bg-foreground/5 hover:text-foreground data-[state=active]:hover:bg-[hsl(150_25%_18%)] data-[state=active]:hover:text-white transition-all whitespace-nowrap">
               Reviews & Moderation
             </TabsTrigger>
@@ -1400,6 +1416,20 @@ export default function AdminDashboard() {
                           <td className="p-3">
                             <div className="font-semibold text-foreground">{item.trip_name}</div>
                             <div className="text-xs text-muted-foreground">{item.trip_destination} {item.trip_code && `(${item.trip_code})`}</div>
+                            {item.activity_mode === "single" && item.activities_selected?.length > 0 && (
+                              <div className="mt-1">
+                                <Badge variant="outline" className="text-[10px] font-medium bg-primary/5 text-primary border-primary/20">
+                                  + {item.activities_selected[0].name} ({inr(item.activity_amount)})
+                                </Badge>
+                              </div>
+                            )}
+                            {item.activity_mode === "combo" && item.activities_selected?.length > 0 && (
+                              <div className="mt-1">
+                                <Badge variant="outline" className="text-[10px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30">
+                                  ✨ Combo: {item.activities_selected.map(a => a.name).join(" + ")} ({inr(item.activity_amount)})
+                                </Badge>
+                              </div>
+                            )}
                           </td>
                           <td className="p-3 text-xs">
                             <div className="font-medium text-foreground">{phoneNum || "No phone"}</div>
@@ -1677,6 +1707,10 @@ export default function AdminDashboard() {
 
           <TabsContent value="referrals" className="mt-6">
             <AdminReferralsManager />
+          </TabsContent>
+
+          <TabsContent value="activities" className="mt-6">
+            <AdminActivitiesReport trips={trips} />
           </TabsContent>
 
           <TabsContent value="feedback" className="mt-6">

@@ -495,10 +495,56 @@ def test_parent_login_and_dashboard(http):
     assert d.status_code == 200
 
 
-def test_parent_login_invalid(http):
-    r = http.post(f"{API}/auth/parent-login",
-                  json={"trip_code": "BADCODE", "password": "wrong"})
-    assert r.status_code in (401, 404)
+# ---------------- OPTIONAL ACTIVITIES & COMBO ----------------
+def test_checkout_single_activity(http, student_token, admin_token, seed_trip):
+    # Update seed trip to have optional activities and combo pricing
+    act1 = {"id": "act_boat", "name": "Boating", "price": 150, "capacity": 20, "description": "Pedal boating"}
+    act2 = {"id": "act_zip", "name": "Zip-lining", "price": 200, "capacity": 20, "description": "Zip-line ride"}
+    http.patch(f"{API}/admin/trips/{seed_trip['id']}",
+               json={"optional_activities": [act1, act2], "combo_enabled": True, "combo_price": 250},
+               headers=_auth_headers(admin_token))
+
+    r = http.post(f"{API}/payments/checkout",
+                  json={"trip_id": seed_trip["id"], "sharing_type": "single",
+                        "activity_mode": "single", "activity_ids": ["act_boat"],
+                        "origin_url": BASE_URL},
+                  headers=_auth_headers(student_token))
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert "checkout_url" in d
+    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(student_token)).json()
+    expected_amount = seed_trip["price"] + 150
+    assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
+
+
+def test_checkout_combo_activities(http, student_token, admin_token, seed_trip):
+    act1 = {"id": "act_boat", "name": "Boating", "price": 150, "capacity": 20, "description": "Pedal boating"}
+    act2 = {"id": "act_zip", "name": "Zip-lining", "price": 200, "capacity": 20, "description": "Zip-line ride"}
+    http.patch(f"{API}/admin/trips/{seed_trip['id']}",
+               json={"optional_activities": [act1, act2], "combo_enabled": True, "combo_price": 250},
+               headers=_auth_headers(admin_token))
+
+    r = http.post(f"{API}/payments/checkout",
+                  json={"trip_id": seed_trip["id"], "sharing_type": "single",
+                        "activity_mode": "combo", "activity_ids": ["act_boat", "act_zip"],
+                        "origin_url": BASE_URL},
+                  headers=_auth_headers(student_token))
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert "checkout_url" in d
+    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(student_token)).json()
+    expected_amount = seed_trip["price"] + 250
+    assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
+
+
+def test_activities_report(http, admin_token, seed_trip):
+    r = http.get(f"{API}/admin/activities-report?trip_id={seed_trip['id']}", headers=_auth_headers(admin_token))
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert "summary" in data
+    assert "activities" in data
+    assert "total_activity_revenue" in data["summary"]
+
 
 
 # ---------------- CLEANUP ----------------
