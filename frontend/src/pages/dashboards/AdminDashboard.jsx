@@ -886,13 +886,18 @@ export default function AdminDashboard() {
   };
 
   const createTL = async () => {
+    const cleanPhone = String(tlForm.contact_number || "").replace(/\D/g, "").slice(-10);
+    if (!cleanPhone || cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      toast.error("Please enter a valid 10-digit mobile number for the trek leader");
+      return;
+    }
     try {
       if (tlEditing) {
         const { email, password, ...rest } = tlForm;
-        await api.patch(`/admin/trek-leaders/${tlEditing.id}`, rest);
+        await api.patch(`/admin/trek-leaders/${tlEditing.id}`, { ...rest, contact_number: cleanPhone });
         toast.success("Trek leader updated");
       } else {
-        await api.post("/admin/trek-leaders", tlForm);
+        await api.post("/admin/trek-leaders", { ...tlForm, contact_number: cleanPhone });
         toast.success("Trek leader created");
       }
       setTlDialog(false);
@@ -1659,7 +1664,7 @@ export default function AdminDashboard() {
                     <div><Label>Full name</Label><Input value={tlForm.full_name} onChange={e=>setTlForm({...tlForm,full_name:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-full-name"/></div>
                     <div><Label>Email {tlEditing && <span className="text-xs text-muted-foreground">(locked)</span>}</Label><Input value={tlForm.email} onChange={e=>setTlForm({...tlForm,email:e.target.value})} disabled={!!tlEditing} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-email"/></div>
                     {!tlEditing && <div><Label>Password</Label><Input value={tlForm.password} onChange={e=>setTlForm({...tlForm,password:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-password"/></div>}
-                    <div><Label>Contact</Label><Input value={tlForm.contact_number} onChange={e=>setTlForm({...tlForm,contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+                    <div><Label>Contact (10-digit number)</Label><Input type="tel" maxLength={10} placeholder="9876543210" value={tlForm.contact_number} onChange={e=>setTlForm({...tlForm,contact_number:e.target.value.replace(/\D/g, "").slice(0, 10)})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
                     <div><Label>Instagram handle</Label><Input value={tlForm.instagram} onChange={e=>setTlForm({...tlForm,instagram:e.target.value.replace(/^@/, "")})} placeholder="rohan.explores" className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1" data-testid="tl-instagram"/></div>
                     <div><Label>Years experience</Label><Input type="number" value={tlForm.years_experience} onChange={e=>setTlForm({...tlForm,years_experience:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
                     <div><Label>Treks completed</Label><Input type="number" value={tlForm.treks_completed} onChange={e=>setTlForm({...tlForm,treks_completed:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>

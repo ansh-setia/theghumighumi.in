@@ -431,10 +431,34 @@ async def get_current_parent(request: Request) -> dict:
         pass
     return {"trip_id": payload["sub"], "trip_code": payload["trip_code"], "trip": trip}
 
-async def check_contact_number_unique(contact_num: str, exclude_user_id: str = None):
+def validate_phone_number(val: Optional[str], field_name: str = "Contact number", required: bool = True) -> str:
+    if not val or not str(val).strip():
+        if required:
+            raise HTTPException(400, f"{field_name} is required")
+        return ""
+    
+    raw = str(val).strip()
+    digits = re.sub(r"\D", "", raw)
+    
+    # Strip country code prefix (+91 or 91) if 12 digits
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    # Strip leading 0 if 11 digits
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+        
+    if len(digits) != 10:
+        raise HTTPException(400, f"{field_name} must be a valid 10-digit mobile number (e.g. 9876543210)")
+    
+    if not re.match(r"^[6-9]\d{9}$", digits):
+        raise HTTPException(400, f"{field_name} must be a valid 10-digit mobile number starting with 6, 7, 8, or 9")
+        
+    return digits
+
+async def check_contact_number_unique(contact_num: str, exclude_user_id: str = None) -> str:
     if not contact_num:
-        return
-    num = contact_num.strip()
+        return ""
+    num = validate_phone_number(contact_num, "Contact number", required=True)
     student_query = {"contact_number": num}
     leader_query = {"contact_number": num}
     if exclude_user_id:
@@ -448,6 +472,7 @@ async def check_contact_number_unique(contact_num: str, exclude_user_id: str = N
 
     if existing_student or existing_leader:
         raise HTTPException(400, "Contact number is already registered with another account")
+    return num
 
 EMAIL_REGEX = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
@@ -973,8 +998,7 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email already registered")
 
-    if req.contact_number:
-        await check_contact_number_unique(req.contact_number)
+    clean_contact = await check_contact_number_unique(req.contact_number)
 
     otp_entry = otp_store.get(email)
     if not otp_entry or otp_entry["code"] != req.otp.strip():
@@ -1000,6 +1024,7 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
         "password_hash": hash_password(req.password),
         "full_name": req.full_name,
         "role": req.role,
+        "contact_number": clean_contact,
         "referral_code_id": ref_id,
         "referral_code": ref_code,
         "created_at": now_iso(),
@@ -1011,10 +1036,11 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
             "id": new_id(),
             "user_id": uid,
             "full_name": req.full_name,
-            "contact_number": req.contact_number,
+            "contact_number": clean_contact,
             "referral_code_id": ref_id,
             "referral_code": ref_code,
             "created_at": now_iso(),
+            "trip_ids": []
         })
 
     otp_store.pop(email, None)
@@ -1771,13 +1797,12 @@ async def create_trek_leader(req: TrekLeaderCreate, admin: dict = Depends(requir
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email already registered")
 
-    if req.contact_number:
-        await check_contact_number_unique(req.contact_number)
+    clean_contact = await check_contact_number_unique(req.contact_number)
 
     uid = new_id()
     await db.users.insert_one({
         "id": uid, "email": email, "password_hash": hash_password(req.password),
-        "full_name": req.full_name, "role": "trek_leader", "created_at": now_iso(),
+        "full_name": req.full_name, "role": "trek_leader", "contact_number": clean_contact, "created_at": now_iso(),
     })
 
     uploaded_photo = ""
@@ -1787,7 +1812,7 @@ async def create_trek_leader(req: TrekLeaderCreate, admin: dict = Depends(requir
 
     leader = {
         "id": new_id(), "user_id": uid, "full_name": req.full_name,
-        "contact_number": req.contact_number, "email": email,
+        "contact_number": clean_contact, "email": email,
         "years_experience": req.years_experience, "treks_completed": req.treks_completed,
         "certifications": req.certifications, "bio": req.bio,
         "emergency_contact": req.emergency_contact, "profile_photo": uploaded_photo,
@@ -1799,11 +1824,25 @@ async def create_trek_leader(req: TrekLeaderCreate, admin: dict = Depends(requir
 
 @api.patch("/admin/trek-leaders/{leader_id}")
 async def update_trek_leader(leader_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
+    leader = await db.trek_leaders.find_one({"$or": [{"id": leader_id}, {"user_id": leader_id}]})
+    if not leader:
+        raise HTTPException(404, "Trek leader not found")
+
+    if "contact_number" in body and body["contact_number"]:
+        body["contact_number"] = await check_contact_number_unique(body["contact_number"], exclude_user_id=leader.get("user_id"))
+
     allowed = ["full_name", "contact_number", "years_experience", "treks_completed", "certifications", "bio", "emergency_contact", "profile_photo", "instagram"]
     updates = {k: v for k, v in body.items() if k in allowed}
     if updates:
-        await db.trek_leaders.update_one({"id": leader_id}, {"$set": updates})
-    updated = await db.trek_leaders.find_one({"id": leader_id}, {"_id": 0})
+        await db.trek_leaders.update_one({"$or": [{"id": leader_id}, {"user_id": leader_id}]}, {"$set": updates})
+        if "full_name" in updates or "contact_number" in updates:
+            u_updates = {}
+            if "full_name" in updates:
+                u_updates["full_name"] = updates["full_name"]
+            if "contact_number" in updates:
+                u_updates["contact_number"] = updates["contact_number"]
+            await db.users.update_one({"id": leader.get("user_id")}, {"$set": u_updates})
+    updated = await db.trek_leaders.find_one({"$or": [{"id": leader_id}, {"user_id": leader_id}]}, {"_id": 0})
     return updated
 
 # ---------- REFERRAL CODES ENDPOINTS (ATTRIBUTION ONLY) ----------
@@ -2624,19 +2663,24 @@ async def delete_enrollment_admin(enrollment_id: str, admin: dict = Depends(requ
     user_id = pmt.get("user_id")
     trip_id = pmt.get("trip_id")
 
-    if user_id and trip_id:
-        # Remove trip from student's enrolled trips
-        await db.students.update_one(
-            {"$or": [{"user_id": user_id}, {"id": user_id}]},
-            {"$pull": {"trip_ids": trip_id}}
-        )
-        # Remove student from trip's assigned lists
-        await db.trips.update_one(
-            {"id": trip_id},
-            {"$pull": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
-        )
-
     await db.payments.delete_one({"_id": pmt["_id"]})
+
+    if user_id and trip_id:
+        # Only remove trip from student's enrolled trips if no other active payment exists
+        remaining = await db.payments.count_documents({
+            "user_id": user_id,
+            "trip_id": trip_id,
+            "status": {"$ne": "cancelled"}
+        })
+        if remaining == 0:
+            await db.students.update_one(
+                {"$or": [{"user_id": user_id}, {"id": user_id}]},
+                {"$pull": {"trip_ids": trip_id}}
+            )
+            await db.trips.update_one(
+                {"id": trip_id},
+                {"$pull": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
+            )
 
     invalidate_cache("public_trips")
     if trip_id:
@@ -2649,16 +2693,33 @@ async def delete_enrollment_admin(enrollment_id: str, admin: dict = Depends(requ
 async def get_student_profile(user: dict = Depends(require_roles("student"))):
     prof = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
     if not prof:
-        prof = {"id": new_id(), "user_id": user["id"], "full_name": user.get("full_name", ""), "created_at": now_iso()}
+        prof = {
+            "id": new_id(),
+            "user_id": user["id"],
+            "full_name": user.get("full_name", ""),
+            "contact_number": user.get("contact_number", ""),
+            "created_at": now_iso(),
+            "trip_ids": []
+        }
         await db.students.insert_one(prof)
         prof.pop("_id", None)
+    
+    trip_ids = list(prof.get("trip_ids") or [])
+    active_payments = await db.payments.find({"user_id": user["id"], "status": {"$ne": "cancelled"}}, {"trip_id": 1, "_id": 0}).to_list(100)
+    for p in active_payments:
+        tid = p.get("trip_id")
+        if tid and tid not in trip_ids:
+            trip_ids.append(tid)
+    prof["trip_ids"] = trip_ids
     return prof
 
 @api.patch("/me/student-profile")
 async def update_student_profile(body: dict, user: dict = Depends(require_roles("student"))):
-    num = body.get("contact_number")
-    if num:
-        await check_contact_number_unique(num, exclude_user_id=user["id"])
+    if "contact_number" in body and body["contact_number"]:
+        body["contact_number"] = await check_contact_number_unique(body["contact_number"], exclude_user_id=user["id"])
+
+    if "parent_contact_number" in body and body["parent_contact_number"]:
+        body["parent_contact_number"] = validate_phone_number(body["parent_contact_number"], "Parent contact number", required=False)
 
     if "profile_photo" in body and body["profile_photo"]:
         res = await upload_image(body["profile_photo"], folder="students")
@@ -2668,9 +2729,15 @@ async def update_student_profile(body: dict, user: dict = Depends(require_roles(
     updates = {k: v for k, v in body.items() if k in allowed}
     if updates:
         await db.students.update_one({"user_id": user["id"]}, {"$set": updates})
+        u_updates = {}
         if "full_name" in updates:
-            await db.users.update_one({"id": user["id"]}, {"$set": {"full_name": updates["full_name"]}})
-    prof = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
+            u_updates["full_name"] = updates["full_name"]
+        if "contact_number" in updates:
+            u_updates["contact_number"] = updates["contact_number"]
+        if u_updates:
+            await db.users.update_one({"id": user["id"]}, {"$set": u_updates})
+    invalidate_cache("admin_enrollments_list")
+    prof = await get_student_profile(user)
     return prof
 
 @api.get("/me/trips")
@@ -2695,8 +2762,8 @@ async def get_my_trips(user: dict = Depends(require_roles("student", "trek_leade
     student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
     trip_ids = list(student.get("trip_ids", [])) if student else []
 
-    # Include any trips enrolled via payments
-    payments = await db.payments.find({"user_id": user["id"], "status": "paid"}, {"_id": 0}).to_list(100)
+    # Include any trips enrolled via payments (paid or awaiting verification)
+    payments = await db.payments.find({"user_id": user["id"], "status": {"$ne": "cancelled"}}, {"_id": 0}).to_list(100)
     for p in payments:
         if p.get("trip_id") and p["trip_id"] not in trip_ids:
             trip_ids.append(p["trip_id"])
@@ -3025,6 +3092,17 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         raise HTTPException(404, f"Trip '{req.trip_id}' not found")
 
     real_trip_id = trip["id"]
+
+    # Prevent multiple registrations for the same trip
+    existing_payment = await db.payments.find_one({
+        "user_id": user["id"],
+        "trip_id": real_trip_id,
+        "status": {"$in": ["paid", "unpaid", "initiated", "completed"]}
+    })
+    enrolled_trips = prof.get("trip_ids") or []
+    if existing_payment or real_trip_id in enrolled_trips:
+        raise HTTPException(400, f"You are already registered for '{trip.get('name', 'this trip')}'. Multiple registrations for the same trip are not allowed.")
+
     max_students = trip.get("max_students", 30)
     enrolled_count = await db.students.count_documents({"trip_ids": real_trip_id})
     if max_students and enrolled_count >= max_students:

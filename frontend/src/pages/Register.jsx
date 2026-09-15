@@ -63,20 +63,32 @@ export default function Register() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  const cleanContactNumber = (num) => {
+    if (!num) return "";
+    let digits = String(num).replace(/\D/g, "");
+    if (digits.length === 12 && digits.startsWith("91")) {
+      digits = digits.slice(2);
+    } else if (digits.length === 11 && digits.startsWith("0")) {
+      digits = digits.slice(1);
+    }
+    return digits.slice(0, 10);
+  };
+
   const sendOtp = async () => {
     if (!form.email) {
       toast.error("Please enter your email address first!");
       return;
     }
-    if (!form.contact_number) {
-      toast.error("Please enter your contact number!");
+    const cleanPhone = cleanContactNumber(form.contact_number);
+    if (!cleanPhone || cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      toast.error("Please enter a valid 10-digit mobile number (e.g. 9876543210)");
       return;
     }
     setLoading(true);
     try {
       const { data } = await api.post("/auth/send-otp", {
         email: form.email,
-        contact_number: form.contact_number
+        contact_number: cleanPhone
       });
       setOtpSent(true);
       setEmailSent(!!data.email_sent);
@@ -94,13 +106,18 @@ export default function Register() {
 
   const submit = async (e) => {
     e.preventDefault();
+    const cleanPhone = cleanContactNumber(form.contact_number);
+    if (!cleanPhone || cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      toast.error("Please enter a valid 10-digit mobile number");
+      return;
+    }
     if (!form.otp || form.otp.length < 6) {
       toast.error("Please enter the 6-digit verification code sent to your email!");
       return;
     }
     setLoading(true);
     try {
-      await register({ ...form, role: "student" });
+      await register({ ...form, contact_number: cleanPhone, role: "student" });
       toast.success("Account created! A welcome email has been sent to your inbox (check spam mailbox if not found).");
       nav("/student");
     } catch (err) {
@@ -165,16 +182,23 @@ export default function Register() {
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-wider text-muted-foreground">Contact number</Label>
+            <Label className="text-xs uppercase tracking-wider text-muted-foreground flex justify-between items-center">
+              <span>Contact number</span>
+              <span className="text-[10px] text-muted-foreground lowercase">10-digit mobile number</span>
+            </Label>
             <Input
               data-testid="reg-contact"
               type="tel"
               required
               disabled={otpSent}
+              maxLength={10}
               value={form.contact_number}
-              onChange={(e) => setForm({ ...form, contact_number: e.target.value })}
+              onChange={(e) => {
+                const clean = e.target.value.replace(/\D/g, "").slice(0, 10);
+                setForm({ ...form, contact_number: clean });
+              }}
               className="border-border bg-card text-foreground focus-visible:ring-[hsl(150_25%_18%)]"
-              placeholder="e.g. +91 98765 43210"
+              placeholder="e.g. 9876543210"
             />
           </div>
 

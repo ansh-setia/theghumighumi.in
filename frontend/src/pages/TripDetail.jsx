@@ -355,13 +355,15 @@ function EditorialItinerary({ trip }) {
 const isProfileComplete = (prof) => {
   if (!prof) return false;
   const ageNum = parseInt(prof.age || 0);
+  const cleanContact = String(prof.contact_number || "").replace(/\D/g, "").slice(-10);
+  const cleanParent = String(prof.parent_contact_number || "").replace(/\D/g, "").slice(-10);
   return (
     Boolean(prof.full_name && String(prof.full_name).trim()) &&
     ageNum > 0 &&
     Boolean(prof.gender && String(prof.gender).trim()) &&
     Boolean(prof.blood_group && String(prof.blood_group).trim()) &&
-    Boolean(prof.contact_number && String(prof.contact_number).trim()) &&
-    Boolean(prof.parent_contact_number && String(prof.parent_contact_number).trim()) &&
+    cleanContact.length === 10 && /^[6-9]\d{9}$/.test(cleanContact) &&
+    cleanParent.length === 10 && /^[6-9]\d{9}$/.test(cleanParent) &&
     Boolean(prof.emergency_contact && String(prof.emergency_contact).trim())
   );
 };
@@ -1166,6 +1168,10 @@ export default function TripDetail() {
   };
 
   const startCheckout = async () => {
+    if (isAlreadyEnrolled || enrolledSuccess) {
+      toast.info("You are already registered for this expedition!");
+      return;
+    }
     if (!agreedTerms) {
       toast.error("Please read and accept the Terms & Conditions and Disclaimer to proceed with booking.");
       return;
@@ -1186,14 +1192,32 @@ export default function TripDetail() {
   const handleSaveProfileAndEnroll = async (e) => {
     e.preventDefault();
     const ageNum = parseInt(profileForm.age || 0);
+    const cleanContact = String(profileForm.contact_number || "").replace(/\D/g, "").slice(-10);
+    const cleanParent = String(profileForm.parent_contact_number || "").replace(/\D/g, "").slice(-10);
+
     if (!profileForm.full_name.trim() || ageNum <= 0 || !profileForm.gender.trim() || !profileForm.blood_group.trim() || !profileForm.contact_number.trim() || !profileForm.parent_contact_number.trim() || !profileForm.emergency_contact.trim()) {
       toast.error("Please fill in all mandatory profile fields (Age, Gender, Blood group, Contact number, Parent contact number, Emergency contact)");
       return;
     }
 
+    if (cleanContact.length !== 10 || !/^[6-9]\d{9}$/.test(cleanContact)) {
+      toast.error("Please enter a valid 10-digit student contact number (e.g. 9876543210)");
+      return;
+    }
+
+    if (cleanParent.length !== 10 || !/^[6-9]\d{9}$/.test(cleanParent)) {
+      toast.error("Please enter a valid 10-digit parent contact number");
+      return;
+    }
+
     setSavingProfile(true);
     try {
-      await api.patch("/me/student-profile", { ...profileForm, age: ageNum });
+      await api.patch("/me/student-profile", {
+        ...profileForm,
+        age: ageNum,
+        contact_number: cleanContact,
+        parent_contact_number: cleanParent
+      });
       toast.success("Profile details saved successfully!");
       setShowProfileModal(false);
     } catch (err) {
@@ -1293,16 +1317,34 @@ export default function TripDetail() {
                     <Input required placeholder="O+, A+, B+, etc." value={profileForm.blood_group} onChange={e=>setProfileForm({...profileForm, blood_group: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-bloodgroup" />
                   </div>
                   <div>
-                    <Label className="text-xs">Contact Number <span className="text-destructive">*</span></Label>
-                    <Input required value={profileForm.contact_number} onChange={e=>setProfileForm({...profileForm, contact_number: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-contact" />
+                    <Label className="text-xs">Contact Number (10 digits) <span className="text-destructive">*</span></Label>
+                    <Input
+                      required
+                      type="tel"
+                      maxLength={10}
+                      placeholder="e.g. 9876543210"
+                      value={profileForm.contact_number}
+                      onChange={e=>setProfileForm({...profileForm, contact_number: e.target.value.replace(/\D/g, "").slice(0, 10)})}
+                      className="mt-1 text-xs sm:text-sm"
+                      data-testid="prof-input-contact"
+                    />
                   </div>
                   <div>
-                    <Label className="text-xs">Parent Contact Number <span className="text-destructive">*</span></Label>
-                    <Input required value={profileForm.parent_contact_number} onChange={e=>setProfileForm({...profileForm, parent_contact_number: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-parentcontact" />
+                    <Label className="text-xs">Parent Contact (10 digits) <span className="text-destructive">*</span></Label>
+                    <Input
+                      required
+                      type="tel"
+                      maxLength={10}
+                      placeholder="e.g. 9876543210"
+                      value={profileForm.parent_contact_number}
+                      onChange={e=>setProfileForm({...profileForm, parent_contact_number: e.target.value.replace(/\D/g, "").slice(0, 10)})}
+                      className="mt-1 text-xs sm:text-sm"
+                      data-testid="prof-input-parentcontact"
+                    />
                   </div>
                   <div className="sm:col-span-2">
-                    <Label className="text-xs">Emergency Contact Number <span className="text-destructive">*</span></Label>
-                    <Input required value={profileForm.emergency_contact} onChange={e=>setProfileForm({...profileForm, emergency_contact: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-emergency" />
+                    <Label className="text-xs">Emergency Contact <span className="text-destructive">*</span></Label>
+                    <Input required placeholder="Name & contact number" value={profileForm.emergency_contact} onChange={e=>setProfileForm({...profileForm, emergency_contact: e.target.value})} className="mt-1 text-xs sm:text-sm" data-testid="prof-input-emergency" />
                   </div>
                   <div className="sm:col-span-2">
                     <Label className="text-xs">Medical Conditions / Allergies (Optional)</Label>

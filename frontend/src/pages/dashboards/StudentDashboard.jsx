@@ -159,9 +159,24 @@ export default function StudentDashboard() {
 
   const saveProfile = async (e) => {
     e.preventDefault();
+    const cleanPhone = String(profile.contact_number || "").replace(/\D/g, "").slice(-10);
+    const cleanParentPhone = String(profile.parent_contact_number || "").replace(/\D/g, "").slice(-10);
+    if (profile.contact_number && (cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone))) {
+      toast.error("Please enter a valid 10-digit contact number (e.g. 9876543210)");
+      return;
+    }
+    if (profile.parent_contact_number && (cleanParentPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanParentPhone))) {
+      toast.error("Please enter a valid 10-digit parent contact number");
+      return;
+    }
     setSaving(true);
     try {
-      const { data } = await api.patch("/me/student-profile", profile);
+      const payload = {
+        ...profile,
+        ...(profile.contact_number ? { contact_number: cleanPhone } : {}),
+        ...(profile.parent_contact_number ? { parent_contact_number: cleanParentPhone } : {})
+      };
+      const { data } = await api.patch("/me/student-profile", payload);
       setProfile(data);
       toast.success("Profile updated");
     } catch (err) { toast.error(formatErr(err)); }
@@ -329,8 +344,8 @@ export default function StudentDashboard() {
               <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Age</Label><Input type="number" value={profile.age||""} onChange={e=>setProfile({...profile,age:parseInt(e.target.value||"0")})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
               <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Gender</Label><Input value={profile.gender||""} onChange={e=>setProfile({...profile,gender:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
               <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Blood group</Label><Input value={profile.blood_group||""} onChange={e=>setProfile({...profile,blood_group:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
-              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Contact number</Label><Input value={profile.contact_number||""} onChange={e=>setProfile({...profile,contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
-              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Parent contact</Label><Input value={profile.parent_contact_number||""} onChange={e=>setProfile({...profile,parent_contact_number:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Contact number (10 digits)</Label><Input type="tel" maxLength={10} placeholder="e.g. 9876543210" value={profile.contact_number||""} onChange={e=>setProfile({...profile,contact_number:e.target.value.replace(/\D/g, "").slice(0, 10)})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
+              <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Parent contact (10 digits)</Label><Input type="tel" maxLength={10} placeholder="e.g. 9876543210" value={profile.parent_contact_number||""} onChange={e=>setProfile({...profile,parent_contact_number:e.target.value.replace(/\D/g, "").slice(0, 10)})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
               <div><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Emergency contact</Label><Input value={profile.emergency_contact||""} onChange={e=>setProfile({...profile,emergency_contact:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
               <div className="sm:col-span-2"><Label className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground">Medical conditions</Label><Textarea value={profile.medical_conditions||""} onChange={e=>setProfile({...profile,medical_conditions:e.target.value})} className="border-border bg-background text-foreground focus-visible:ring-[hsl(150_25%_18%)] text-xs sm:text-sm mt-1"/></div>
               <Button type="submit" disabled={saving} className="rounded-full sm:col-span-2 h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] text-white transition-colors cursor-pointer" data-testid="student-profile-save">
