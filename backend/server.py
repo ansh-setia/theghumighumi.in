@@ -7,6 +7,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 import os
 import re
+import html
 import time
 import uuid
 import logging
@@ -145,7 +146,11 @@ def render_verification_email(
     otp_code: str,
     expiry_minutes: int = 5
 ) -> str:
-    clean_code = str(otp_code).strip()
+    clean_code = html.escape(str(otp_code).strip())
+    safe_name = html.escape(str(formatted_name).strip())
+    safe_title1 = html.escape(str(title_line1).strip())
+    safe_title2 = html.escape(str(title_line2).strip())
+    safe_subtext = html.escape(str(subtext).strip())
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -185,10 +190,10 @@ def render_verification_email(
           <tr>
             <td style="padding: 28px 20px; background-color: #F5EFDF; text-align: center;">
               <h1 class="hero-title" style="font-family: Georgia, 'Times New Roman', serif; font-size: 25px; line-height: 1.3; font-weight: 700; color: #1E3A29; margin: 0 0 6px 0;">
-                {title_line1} {title_line2}
+                {safe_title1} {safe_title2}
               </h1>
               <p style="font-size: 13px; line-height: 1.5; color: #4B564E; margin: 0; max-width: 420px; display: inline-block;">
-                {subtext}
+                {safe_subtext}
               </p>
             </td>
           </tr>
@@ -197,7 +202,7 @@ def render_verification_email(
           <tr>
             <td class="content-padding" style="padding: 30px 28px 26px 28px; background-color: #FFFFFF;">
               <p style="font-size: 15px; color: #2A2A2A; margin: 0 0 6px 0; font-weight: 500;">
-                Hi <strong style="color: #1E3A29;">{formatted_name}</strong>,
+                Hi <strong style="color: #1E3A29;">{safe_name}</strong>,
               </p>
               <p style="font-size: 13.5px; color: #555555; margin: 0 0 22px 0; line-height: 1.5;">
                 Use the verification code below to confirm your account.
@@ -248,6 +253,7 @@ def render_verification_email(
 </html>"""
 
 def render_welcome_membership_email(formatted_name: str) -> str:
+    safe_name = html.escape(str(formatted_name).strip())
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -299,7 +305,7 @@ def render_welcome_membership_email(formatted_name: str) -> str:
           <tr>
             <td class="content-padding" style="padding: 30px 28px 26px 28px; background-color: #FFFFFF;">
               <p style="font-size: 15px; color: #2A2A2A; margin: 0 0 10px 0; font-weight: 500;">
-                Dear <strong style="color: #1E3A29;">{formatted_name}</strong>,
+                Dear <strong style="color: #1E3A29;">{safe_name}</strong>,
               </p>
               <p style="font-size: 13.5px; color: #4A4A4A; line-height: 1.65; margin: 0 0 20px 0;">
                 Thank you for joining <strong>Ghumi Ghumi Student Expeditions</strong>. Your profile has been verified, giving you access to curated mountain adventures with verified university student peers.
@@ -339,6 +345,28 @@ def render_welcome_membership_email(formatted_name: str) -> str:
 </html>"""
 
 # ---------- HELPER UTILS & SECURITY ----------
+_rate_limit_store: dict = {}
+
+def get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+def check_rate_limit(key: str, max_requests: int = 5, window_seconds: int = 60):
+    now = time.time()
+    timestamps = _rate_limit_store.get(key, [])
+    cutoff = now - window_seconds
+    valid_timestamps = [t for t in timestamps if t > cutoff]
+    if len(valid_timestamps) >= max_requests:
+        retry_after = int(window_seconds - (now - valid_timestamps[0]))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many requests. Please try again in {max(1, retry_after)} seconds."
+        )
+    valid_timestamps.append(now)
+    _rate_limit_store[key] = valid_timestamps
+
 def new_id() -> str:
     return str(uuid.uuid4())
 
@@ -1055,7 +1083,9 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
     }
 
 @api.post("/auth/login")
-async def login(req: LoginRequest):
+async def login(req: LoginRequest, request: Request):
+    ip = get_client_ip(request)
+    check_rate_limit(f"login:{ip}", max_requests=5, window_seconds=60)
     email = clean_email(req.email)
     user = await db.users.find_one({"email": email}, {"_id": 0})
     if not user or not verify_password(req.password, user["password_hash"]):
@@ -1075,7 +1105,9 @@ async def logout():
     return {"ok": True}
 
 @api.post("/auth/parent-login")
-async def parent_login(req: ParentLoginRequest):
+async def parent_login(req: ParentLoginRequest, request: Request):
+    ip = get_client_ip(request)
+    check_rate_limit(f"parent_login:{ip}:{req.trip_code.upper()}", max_requests=5, window_seconds=60)
     trip = await db.trips.find_one({"trip_code": req.trip_code.upper()}, {"_id": 0})
     if not trip:
         raise HTTPException(404, "Invalid trip code")
@@ -1847,7 +1879,9 @@ async def update_trek_leader(leader_id: str, body: dict, admin: dict = Depends(r
 
 # ---------- REFERRAL CODES ENDPOINTS (ATTRIBUTION ONLY) ----------
 @api.post("/referrals/validate")
-async def validate_referral_code(req: ReferralCodeValidate):
+async def validate_referral_code(req: ReferralCodeValidate, request: Request):
+    ip = get_client_ip(request)
+    check_rate_limit(f"referral_validate:{ip}", max_requests=15, window_seconds=60)
     if not req.code or not req.code.strip():
         return {"valid": False, "message": "Referral code is required"}
     
@@ -2243,7 +2277,7 @@ async def unassign_student_admin(trip_id: str, sid: str, admin: dict = Depends(r
     return {"ok": True}
 
 @api.get("/trips/{trip_id}/full")
-async def get_trip_full(trip_id: str, user: dict = Depends(get_current_user)):
+async def get_trip_full(trip_id: str, user: dict = Depends(require_roles("admin", "trek_leader"))):
     trip_fut = db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
     itinerary_fut = db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).sort([("day", 1), ("scheduled_time", 1)]).to_list(500)
     payments_fut = db.payments.find({"trip_id": trip_id, "status": {"$ne": "cancelled"}}, {"_id": 0}).to_list(500)
@@ -2975,7 +3009,7 @@ async def create_announcement(req: AnnouncementCreate, user: dict = Depends(requ
     return doc
 
 @api.get("/announcements/{trip_id}")
-async def get_announcements(trip_id: str, page: int = 1, limit: int = 25):
+async def get_announcements(trip_id: str, user: dict = Depends(get_current_user), page: int = 1, limit: int = 25):
     skip = (max(1, page) - 1) * min(100, max(1, limit))
     return await db.announcements.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).skip(skip).limit(min(100, max(1, limit))).to_list(100)
 
@@ -2986,6 +3020,18 @@ async def upload_photo(body: dict, user: dict = Depends(get_current_user)):
     caption = body.get("caption", "")
     if not trip_id or not image:
         raise HTTPException(400, "trip_id and image required")
+
+    trip = await db.trips.find_one({"id": trip_id}, {"_id": 0})
+    if not trip:
+        raise HTTPException(404, "Trip not found")
+
+    # Authorize: Admins and assigned trek leaders can upload; students must be enrolled in the trip
+    if user.get("role") not in ("admin", "trek_leader"):
+        student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
+        payment = await db.payments.find_one({"user_id": user["id"], "trip_id": trip_id, "status": {"$ne": "cancelled"}}, {"_id": 0})
+        student_trips = student.get("trip_ids", []) if student else []
+        if not payment and trip_id not in student_trips:
+            raise HTTPException(403, "You can only upload photos to trips you are enrolled in.")
 
     res = await upload_image(image, folder="user_photos")
     doc = {
@@ -3506,11 +3552,21 @@ async def app_root_healthcheck():
 
 app.include_router(api)
 
+DEFAULT_ALLOWED_ORIGINS = [
+    "https://theghumighumi.in",
+    "https://www.theghumighumi.in",
+    "https://theghumighumi-frontend.vercel.app",
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+]
+
 cors_env = os.environ.get('CORS_ORIGINS', '')
-if cors_env and cors_env != '*':
+if cors_env and cors_env.strip() != '*':
     cors_origins = [o.strip() for o in cors_env.split(',') if o.strip()]
 else:
-    cors_origins = ["*"]
+    cors_origins = DEFAULT_ALLOWED_ORIGINS
 
 app.add_middleware(
     CORSMiddleware,

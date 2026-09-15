@@ -138,7 +138,7 @@ export default function StudentDashboard() {
         setPhotoTripId(activeTrip.id);
         const [af, itn, att] = await Promise.all([
           api.get(`/announcements/${activeTrip.id}`).catch(()=>({data:[]})),
-          api.get(`/trips/${activeTrip.id}/full`).catch(()=>({data:{itinerary:[]}})),
+          api.get(`/trips/${activeTrip.id}`).catch(()=>({data:{itinerary:[]}})),
           api.get(`/attendance/${activeTrip.id}`).catch(()=>({data:[]})),
         ]);
         setAnn(af.data || []);
