@@ -948,16 +948,25 @@ export default function TripDetail() {
 
   useEffect(() => {
     if (trip?.id) {
-      api.get(`/trips/${trip.id}/reviews`).then(res => {
-        setPublicReviews(res.data?.reviews || []);
-        setReviewsStats(res.data?.statistics || { total_reviews: 0, average_rating: 5.0 });
-      }).catch(() => {});
+      if (trip.reviews) {
+        setPublicReviews(trip.reviews);
+        setReviewsStats(trip.reviews_stats || { total_reviews: trip.reviews.length, average_rating: 5.0 });
+      } else {
+        api.get(`/trips/${trip.id}/reviews`).then(res => {
+          setPublicReviews(res.data?.reviews || []);
+          setReviewsStats(res.data?.statistics || { total_reviews: 0, average_rating: 5.0 });
+        }).catch(() => {});
+      }
 
-      api.get(`/trips/${trip.id}/memories`).then(res => {
-        setPublicMemories(res.data || []);
-      }).catch(() => {});
+      if (trip.memories) {
+        setPublicMemories(trip.memories);
+      } else {
+        api.get(`/trips/${trip.id}/memories`).then(res => {
+          setPublicMemories(res.data || []);
+        }).catch(() => {});
+      }
     }
-  }, [trip?.id]);
+  }, [trip?.id, trip?.reviews, trip?.memories]);
 
   useEffect(() => {
     if (user && user.role === "student" && trip) {
@@ -979,6 +988,17 @@ export default function TripDetail() {
       .then(t => {
         if (t && (t.id || t.name)) {
           setTrip(t);
+          const canonicalSlug = t.slug || t.id;
+          if (canonicalSlug && id !== canonicalSlug) {
+            nav(`/trips/${canonicalSlug}`, { replace: true });
+          }
+          if (t.reviews) {
+            setPublicReviews(t.reviews);
+            setReviewsStats(t.reviews_stats || { total_reviews: t.reviews.length, average_rating: 5.0 });
+          }
+          if (t.memories) {
+            setPublicMemories(t.memories);
+          }
           setDetailError(null);
 
           const calculatedOpts = sharingOptions(t);
@@ -1229,7 +1249,7 @@ export default function TripDetail() {
 
   const tripOgImage = trip.slug === "shimla-kufri-2d-1n" || trip.name?.toLowerCase().includes("shimla")
     ? "https://theghumighumi.in/og-shimla.jpg"
-    : trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli")
+    : trip.slug === "kasauli-day-out-27-sep" || trip.slug === "kasauli-day-out-26-sep" || trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli")
     ? "https://theghumighumi.in/og-kasauli.jpg"
     : (typeof gallery[0] === "string" && gallery[0].startsWith("http")
         ? gallery[0]
@@ -1247,7 +1267,7 @@ export default function TripDetail() {
   
   const studentMetaDesc = (trip.slug === "shimla-kufri-2d-1n" || trip.name?.toLowerCase().includes("shimla"))
     ? "2D/1N student trip to Shimla and Kufri from Chandigarh starting ₹3,499. Transport, stay, meals, DJ night and a certified trip leader included. College trip sorted."
-    : (trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli"))
+    : (trip.slug === "kasauli-day-out-27-sep" || trip.slug === "kasauli-day-out-26-sep" || trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli"))
     ? "1 Day student trip to Kasauli from Chandigarh starting ₹1,899. Round-trip transport, Gilbert Trail nature walk, snacks and certified trip leader included. College trip sorted."
     : `${cleanDuration} student trip to ${trip.destination || cleanTripName} from ${originCity} starting ₹${trip.price || 3499}. Transport, stay, meals and certified trip leader included. College trip sorted.`;
 
@@ -1538,7 +1558,7 @@ export default function TripDetail() {
                     Transport, stay, meals, a trip leader, and the full itinerary are sorted. You just need to convince your parents, pack your bag, and show up.
                   </p>
                 </>
-              ) : trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli") ? (
+              ) : trip.slug === "kasauli-day-out-27-sep" || trip.slug === "kasauli-day-out-26-sep" || trip.slug === "kasauli-day-out-16aug" || trip.name?.toLowerCase().includes("kasauli") ? (
                 <>
                   <p>
                     A day trip to Kasauli from Chandigarh — it's the easiest getaway when you want a break from campus without dealing with overnight permissions. Quick drive up, pine-scented air, and back before curfew.

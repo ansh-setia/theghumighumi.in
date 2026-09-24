@@ -30,7 +30,7 @@ const STATIC_ROUTES = [
 // Fallback trip slugs for offline builds
 const SEED_TRIP_SLUGS = [
   "shimla-kufri-2d-1n",
-  "kasauli-day-out-16aug",
+  "kasauli-day-out-27-sep",
 ];
 
 async function fetchTripsFromBackend() {

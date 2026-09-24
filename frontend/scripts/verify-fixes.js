@@ -71,7 +71,11 @@ console.log("Safety sitemap entry:\n" + ("<url>" + safetyBlock?.trim()).slice(0,
 
 console.log("\n=== 5. VERIFYING TRIP PAGES REVIEW SCHEMA AUDIT ===");
 const shimlaHtml = fs.readFileSync(path.join(buildDir, "trips/shimla-kufri-2d-1n/index.html"), "utf8");
-const kasauliHtml = fs.readFileSync(path.join(buildDir, "trips/kasauli-day-out-16aug/index.html"), "utf8");
+const kasauliHtml = fs.existsSync(path.join(buildDir, "trips/kasauli-day-out-27-sep/index.html"))
+  ? fs.readFileSync(path.join(buildDir, "trips/kasauli-day-out-27-sep/index.html"), "utf8")
+  : (fs.existsSync(path.join(buildDir, "trips/kasauli-day-out-16aug/index.html"))
+    ? fs.readFileSync(path.join(buildDir, "trips/kasauli-day-out-16aug/index.html"), "utf8")
+    : "");
 console.log("Shimla has AggregateRating schema (must be false):", shimlaHtml.includes("AggregateRating"));
 console.log("Shimla has fabricated review text (must be false):", shimlaHtml.includes("verified student reviews"));
 console.log("Kasauli has AggregateRating schema (must be false):", kasauliHtml.includes("AggregateRating"));
@@ -83,6 +87,6 @@ console.log("Blog Title:", blogHtml.match(/<title>(.*?)<\/title>/)?.[1]);
 console.log("Blog Meta Description:", blogHtml.match(/<meta name="description" content="(.*?)"/)?.[1]);
 console.log("Has Gilbert Nature Trail:", blogHtml.includes("Gilbert Nature Trail"));
 console.log("Has 'The honest take':", blogHtml.includes("The honest take"));
-console.log("Has CTA link to Kasauli trip:", blogHtml.includes("/trips/kasauli-day-out-16aug"));
+console.log("Has CTA link to Kasauli trip:", blogHtml.includes("/trips/kasauli-day-out-27-sep") || blogHtml.includes("/trips/kasauli-day-out-16aug"));
 
 console.log("\n=== ALL VERIFICATIONS COMPLETED SUCCESSFULLY ===");

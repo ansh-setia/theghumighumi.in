@@ -38,9 +38,9 @@ const DEFAULT_TRIPS = [
     images: ["https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1200&q=80"]
   },
   {
-    id: "kasauli-day-out-16aug",
-    slug: "kasauli-day-out-16aug",
-    name: "Kasauli Day Out 1 Day Student Trip from Chandigarh",
+    id: "kasauli-day-out-27-sep",
+    slug: "kasauli-day-out-27-sep",
+    name: "Kasauli Day Out- 27 Sep",
     destination: "Kasauli",
     price: 1899,
     sharing: { quad: 1899, triple: 1899, double: 1899 },
@@ -579,7 +579,7 @@ export default function Home() {
           </Link>
 
           <Link
-            to="/trips/kasauli-day-out-16aug"
+            to="/trips/kasauli-day-out-27-sep"
             className="p-5 rounded-2xl bg-card border border-border hover:border-primary/50 transition-all shadow-2xs group flex flex-col justify-between"
           >
             <div>

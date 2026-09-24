@@ -139,7 +139,7 @@ const MOCK_BLOGS = {
         ],
         linkCta: {
           text: "See the Kasauli Day Out →",
-          url: "/trips/kasauli-day-out-16aug"
+          url: "/trips/kasauli-day-out-27-sep"
         }
       },
       {
@@ -344,7 +344,7 @@ const MOCK_BLOGS = {
       { value: "1927m", label: "Altitude" },
       { value: "₹1,899", label: "Day Trip" }
     ],
-    tripSlug: "kasauli-day-out-16aug",
+    tripSlug: "kasauli-day-out-27-sep",
     tripCta: "See the Kasauli Day Out trip →",
     intro: [
       "Kasauli doesn't look like much on the map. It's a small hill station in Himachal — quieter than Shimla, less crowded than Manali, not the kind of place that goes viral on Instagram every other week.",

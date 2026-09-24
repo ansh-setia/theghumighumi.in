@@ -43,7 +43,7 @@ const TRIP_METADATA = {
       "Certified trip leader & emergency support"
     ],
   },
-  "kasauli-day-out-16aug": {
+  "kasauli-day-out-27-sep": {
     name: "Kasauli Day Out",
     title: "Kasauli Day Out 1 Day Student Trip from Chandigarh | Ghumi Ghumi",
     destination: "Kasauli, Himachal Pradesh",
@@ -113,14 +113,14 @@ const ROUTE_CONTENT = {
         <h2>Featured Student Expeditions</h2>
         <ul>
           <li><strong><a href="/trips/shimla-kufri-2d-1n">Shimla-Kufri 2D/1N Student Trip from Chandigarh</a>:</strong> From ₹3,499. Overnight trip with Mall Road, Kufri views, DJ night, transport, stay, and meals included.</li>
-          <li><strong><a href="/trips/kasauli-day-out-16aug">Kasauli Day Out 1 Day Student Trip from Chandigarh</a>:</strong> From ₹1,899. Quick drive up, Gilbert Trail nature walk, heritage spots, snacks, and back before curfew.</li>
+          <li><strong><a href="/trips/kasauli-day-out-27-sep">Kasauli Day Out 1 Day Student Trip from Chandigarh</a>:</strong> From ₹1,899. Quick drive up, Gilbert Trail nature walk, heritage spots, snacks, and back before curfew.</li>
         </ul>
 
         <h2>Student trips from Chandigarh</h2>
         <p>Weekend trips, day outs, overnight adventures — all organised, all student-priced, all sorted.</p>
         <ul>
           <li><a href="/trips/shimla-kufri-2d-1n">Shimla + Kufri — 2D/1N from ₹3,499</a></li>
-          <li><a href="/trips/kasauli-day-out-16aug">Kasauli Day Out — 1 Day from ₹1,899</a></li>
+          <li><a href="/trips/kasauli-day-out-27-sep">Kasauli Day Out — 1 Day from ₹1,899</a></li>
           <li>More destinations coming soon</li>
         </ul>
 
@@ -340,7 +340,7 @@ const ROUTE_CONTENT = {
         <p>Because Kasauli has a visitor curfew after sunset, it naturally works as a day trip — which also makes it the easiest one to get parental approval for.</p>
         <p>Best for: First-time student trips, groups where some members can't do overnight travel, anyone with a hostel curfew.</p>
         <p>Budget: From ₹1,899 per person on a Ghumi Ghumi day out.</p>
-        <p><a href="/trips/kasauli-day-out-16aug">See the Kasauli Day Out →</a></p>
+        <p><a href="/trips/kasauli-day-out-27-sep">See the Kasauli Day Out →</a></p>
 
         <h2>3. Manali — the big one</h2>
         <p>Distance from Chandigarh: ~310 km / ~7-8 hours</p>
@@ -527,7 +527,7 @@ const ROUTE_CONTENT = {
         <p>Kasauli isn't going to be the most thrilling trip you ever take. But it's calm, it's easy, it's beautiful in a quiet way, and it's the kind of place where you actually get to talk to your friends without the chaos of a bigger destination. Sometimes that's exactly what a college trip should be.</p>
         <p>If you're looking at doing this with a group — Ghumi Ghumi runs organised day outs to Kasauli from Chandigarh with transport, a trip leader, and the option to share trip details with parents through the Parent Portal.</p>
 
-        <p><a href="/trips/kasauli-day-out-16aug">See the Kasauli Day Out trip →</a></p>
+        <p><a href="/trips/kasauli-day-out-27-sep">See the Kasauli Day Out trip →</a></p>
       </article>
     `,
   },

@@ -40,8 +40,15 @@ export const inr = (n) =>
 // Response Promise cache for trip detail prefetching on hover & instant loads
 const tripDetailCache = new Map();
 
+const legacySlugMap = (idOrSlug) => {
+  if (idOrSlug === "kasauli-day-out" || idOrSlug === "kasauli-day-out-16aug" || idOrSlug === "kasauli-day-out-26-sep") {
+    return "kasauli-day-out-27-sep";
+  }
+  return idOrSlug;
+};
+
 export const prefetchTripDetail = (idOrSlug) => {
-  const effectiveId = idOrSlug === "kasauli-day-out" ? "kasauli-day-out-16aug" : idOrSlug;
+  const effectiveId = legacySlugMap(idOrSlug);
   if (!effectiveId || tripDetailCache.has(effectiveId)) return;
   const promise = api.get(`/trips/${effectiveId}`).then((r) => r.data);
   tripDetailCache.set(effectiveId, promise);
@@ -49,7 +56,7 @@ export const prefetchTripDetail = (idOrSlug) => {
 };
 
 export const fetchTripDetail = (idOrSlug) => {
-  const effectiveId = idOrSlug === "kasauli-day-out" ? "kasauli-day-out-16aug" : idOrSlug;
+  const effectiveId = legacySlugMap(idOrSlug);
   if (tripDetailCache.has(effectiveId)) {
     return tripDetailCache.get(effectiveId);
   }

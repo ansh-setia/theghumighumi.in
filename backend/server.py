@@ -857,13 +857,14 @@ async def single_startup_event():
             "created_at": now_iso(),
         })
 
-    # 5. Automatically backfill slugs for existing trips missing a slug field
-    existing_trips = await db.trips.find({"$or": [{"slug": {"$exists": False}}, {"slug": ""}]}).to_list(500)
-    for trip_doc in existing_trips:
-        if "name" in trip_doc:
-            generated_slug = generate_slug(trip_doc["name"])
-            await db.trips.update_one({"_id": trip_doc["_id"]}, {"$set": {"slug": generated_slug}})
-            logger.info(f"Auto-backfilled slug '{generated_slug}' for trip '{trip_doc['name']}'")
+    # 5. Automatically backfill and synchronize slugs for existing trips
+    all_trips = await db.trips.find({}).to_list(500)
+    for trip_doc in all_trips:
+        if "name" in trip_doc and trip_doc["name"]:
+            expected_slug = generate_slug(trip_doc["name"])
+            if trip_doc.get("slug") != expected_slug:
+                await db.trips.update_one({"_id": trip_doc["_id"]}, {"$set": {"slug": expected_slug}})
+                logger.info(f"Auto-synced slug '{expected_slug}' for trip '{trip_doc['name']}'")
 
     # 6. Auto-sync completed trip statuses
     await sync_trip_completion_statuses()
@@ -1202,25 +1203,35 @@ async def get_trip_public(trip_id_or_slug: str):
     decoded_param = urllib.parse.unquote(trip_id_or_slug).strip()
     norm_param = generate_slug(decoded_param)
 
-    cache_key = f"trip_detail:{norm_param}"
-    cached = get_cache(cache_key)
+    # Multi-key cache lookup for instant 0ms responses
+    cached = (
+        get_cache(f"trip_detail:{trip_id_or_slug}") or
+        get_cache(f"trip_detail:{norm_param}") or
+        get_cache(f"trip_detail:{decoded_param}")
+    )
     if cached:
         return cached
 
-    # 1. Direct lookup by slug, id, or normalized slug
+    # 1. Direct lookup by slug or id (indexed fields first, avoiding regex overhead)
     trip = await db.trips.find_one(
         {"$or": [
             {"slug": trip_id_or_slug},
             {"slug": decoded_param},
             {"slug": norm_param},
             {"id": trip_id_or_slug},
-            {"id": decoded_param},
-            {"name": {"$regex": f"^{re.escape(decoded_param)}$", "$options": "i"}}
+            {"id": decoded_param}
         ]},
         {"_id": 0, "parent_password_hash": 0}
     )
 
-    # 2. Fallback: match normalized slug against all trip names (for unmigrated legacy docs)
+    # 1b. Name match fallback
+    if not trip:
+        trip = await db.trips.find_one(
+            {"name": {"$regex": f"^{re.escape(decoded_param)}$", "$options": "i"}},
+            {"_id": 0, "parent_password_hash": 0}
+        )
+
+    # 2. Fallback: match normalized slug against all trip names
     if not trip:
         all_trips = await db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).to_list(1000)
         for t in all_trips:
@@ -1230,7 +1241,6 @@ async def get_trip_public(trip_id_or_slug: str):
                 raw_name_slug == norm_param or raw_name_slug == decoded_param or
                 t.get("id") == decoded_param or t.get("id") == trip_id_or_slug):
                 trip = t
-                # Persist slug immediately into database if missing
                 if not t.get("slug"):
                     await db.trips.update_one({"id": trip["id"]}, {"$set": {"slug": computed}})
                 break
@@ -1239,9 +1249,13 @@ async def get_trip_public(trip_id_or_slug: str):
         raise HTTPException(404, "Trip not found")
 
     real_trip_id = trip["id"]
-    if not trip.get("slug"):
-        trip["slug"] = generate_slug(trip["name"])
-        await db.trips.update_one({"id": real_trip_id}, {"$set": {"slug": trip["slug"]}})
+    expected_slug = generate_slug(trip.get("name", ""))
+    if expected_slug and trip.get("slug") != expected_slug:
+        trip["slug"] = expected_slug
+        asyncio.create_task(db.trips.update_one({"id": real_trip_id}, {"$set": {"slug": expected_slug}}))
+    elif not trip.get("slug"):
+        trip["slug"] = generate_slug(trip.get("name", ""))
+        asyncio.create_task(db.trips.update_one({"id": real_trip_id}, {"$set": {"slug": trip["slug"]}}))
 
     # Auto-sync trip status if end_date has passed
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1249,7 +1263,7 @@ async def get_trip_public(trip_id_or_slug: str):
         trip["status"] = "completed"
         asyncio.create_task(db.trips.update_one({"id": real_trip_id}, {"$set": {"status": "completed"}}))
 
-    # Parallelize enrollment count, itinerary fetch, and activity booking counts
+    # Parallelize ALL data queries (enrollment count, itinerary, activity bookings, reviews, memories)
     enrolled_fut = db.students.count_documents({"trip_ids": real_trip_id})
     itinerary_fut = db.itinerary.find({"trip_id": real_trip_id}, {"_id": 0}).to_list(500)
     act_counts_fut = db.payments.aggregate([
@@ -1257,8 +1271,18 @@ async def get_trip_public(trip_id_or_slug: str):
         {"$unwind": "$activity_ids"},
         {"$group": {"_id": "$activity_ids", "count": {"$sum": 1}}}
     ]).to_list(100)
+    reviews_fut = db.feedback.find(
+        {"trip_id": real_trip_id, "status": "approved", "is_published": True},
+        {"_id": 0, "user_id": 0, "booking_id": 0}
+    ).sort("created_at", -1).to_list(200)
+    memories_fut = db.trip_memories.find(
+        {"trip_id": real_trip_id, "is_published": True},
+        {"_id": 0}
+    ).sort("sort_order", 1).to_list(200)
 
-    enrolled_count, itinerary, act_counts_list = await asyncio.gather(enrolled_fut, itinerary_fut, act_counts_fut)
+    enrolled_count, itinerary, act_counts_list, reviews_list, memories_list = await asyncio.gather(
+        enrolled_fut, itinerary_fut, act_counts_fut, reviews_fut, memories_fut
+    )
 
     act_counts_map = {c["_id"]: c["count"] for c in act_counts_list if isinstance(c, dict) and "_id" in c}
     enriched_activities = []
@@ -1274,10 +1298,37 @@ async def get_trip_public(trip_id_or_slug: str):
             "remaining_slots": max(0, cap - booked) if cap is not None and cap > 0 else None
         })
 
+    # Fallback to shared photos collection if trip_memories is empty
+    if not memories_list:
+        photos = await db.photos.find({"trip_id": {"$in": [real_trip_id, trip_id_or_slug]}}, {"_id": 0}).sort("created_at", -1).to_list(50)
+        memories_list = [{
+            "id": p.get("id", new_id()),
+            "trip_id": real_trip_id,
+            "image_url": p.get("image") or p.get("image_url", ""),
+            "thumbnail_url": p.get("image") or p.get("image_url", ""),
+            "caption": p.get("caption", ""),
+            "is_featured": False,
+            "is_published": True,
+            "created_at": p.get("created_at", now_iso())
+        } for p in photos if p.get("image") or p.get("image_url")]
+
+    total_reviews = len(reviews_list)
+    avg_rating = round(sum(r.get("rating", 5) for r in reviews_list) / max(1, total_reviews), 1) if total_reviews else 5.0
+
     trip["enrolled_count"] = enrolled_count
     trip["itinerary"] = itinerary
     trip["optional_activities"] = enriched_activities
-    set_cache(cache_key, trip, ttl_seconds=300)
+    trip["reviews"] = reviews_list
+    trip["reviews_stats"] = {"total_reviews": total_reviews, "average_rating": avg_rating}
+    trip["memories"] = memories_list
+
+    # Hydrate cache across all potential lookup keys
+    set_cache(f"trip_detail:{trip_id_or_slug}", trip, ttl_seconds=300)
+    set_cache(f"trip_detail:{norm_param}", trip, ttl_seconds=300)
+    set_cache(f"trip_detail:{real_trip_id}", trip, ttl_seconds=300)
+    if trip.get("slug"):
+        set_cache(f"trip_detail:{trip['slug']}", trip, ttl_seconds=300)
+
     return trip
 
 
@@ -1392,6 +1443,8 @@ async def update_trip(trip_id: str, req: TripUpdate, admin: dict = Depends(requi
     if not existing:
         raise HTTPException(404, "Trip not found")
     data = req.model_dump(exclude_unset=True)
+    if "name" in data and data["name"] and "slug" not in data:
+        data["slug"] = generate_slug(data["name"])
     if "images" in data and data["images"]:
         uploaded_images = []
         for img in data["images"]:
