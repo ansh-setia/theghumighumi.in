@@ -5,7 +5,7 @@ const API_BASE = process.env.REACT_APP_BACKEND_URL || "";
 export const api = axios.create({
   baseURL: API_BASE ? `${API_BASE}/api` : "/api",
   headers: { "Content-Type": "application/json" },
-  timeout: 60000,
+  timeout: 12000,
 });
 
 api.interceptors.request.use((config) => {
@@ -27,6 +27,12 @@ export const formatErr = (e) => {
   const d = e?.response?.data?.detail;
   if (typeof d === "string") return d;
   if (Array.isArray(d)) return d.map((x) => x.msg || JSON.stringify(x)).join(" ");
+  if (e?.code === "ECONNABORTED" || e?.message?.includes("timeout")) {
+    return "Server took too long to respond. Please try again.";
+  }
+  if (e?.message === "Network Error") {
+    return "Network connection issue. Please check your connection.";
+  }
   return e?.message || "Something went wrong";
 };
 

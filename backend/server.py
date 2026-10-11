@@ -3633,11 +3633,10 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
     profile_complete = is_student_profile_complete(prof)
     
     act_summary = ""
-    if activity_mode == "single" and selected_acts_snapshot:
-        act_summary = f" with activity: {selected_acts_snapshot[0]['name']}"
-    elif activity_mode == "combo" and selected_acts_snapshot:
-        names = " + ".join([a["name"] for a in selected_acts_snapshot])
-        act_summary = f" with 2-Activity Combo: {names}"
+    if selected_acts_snapshot:
+        names = " + ".join([a.get("name", "") for a in selected_acts_snapshot if a.get("name")])
+        if names:
+            act_summary = f" with activity: {names}"
 
     wa_msg = f"Hi Ghumi Ghumi Team! I just reserved my seat for {trip['name']}{act_summary}. My registered name is {student_name}. Please share the booking details!"
     wa_url = f"https://wa.me/919149151900?text={urllib.parse.quote(wa_msg)}"

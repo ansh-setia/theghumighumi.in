@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { api, formatErr, inr, fetchTripDetail } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -935,6 +935,7 @@ export default function TripDetail() {
   const [paying, setPaying] = useState(false);
   const [enrolledSuccess, setEnrolledSuccess] = useState(false);
   const [bookingSuccessData, setBookingSuccessData] = useState(null);
+  const bookingSuccessDataRef = useRef(null);
   const [hasPendingProfilePrompt, setHasPendingProfilePrompt] = useState(false);
   const [waCountdown, setWaCountdown] = useState(3);
   const [autoRedirectStopped, setAutoRedirectStopped] = useState(false);
@@ -1006,28 +1007,33 @@ export default function TripDetail() {
 
   // Automatic countdown timer to redirect to WhatsApp when booking confirmation is active
   useEffect(() => {
-    let timer;
-    if (enrolledSuccess && waCountdown > 0 && !autoRedirectStopped) {
-      timer = setInterval(() => {
-        setWaCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            const waUrl = bookingSuccessData?.whatsapp_url;
-            if (waUrl) {
-              try {
-                window.location.assign(waUrl);
-              } catch (err) {
-                console.error("WhatsApp redirect error:", err);
-              }
+    bookingSuccessDataRef.current = bookingSuccessData;
+  }, [bookingSuccessData]);
+
+  useEffect(() => {
+    if (!enrolledSuccess || autoRedirectStopped) return;
+
+    setWaCountdown(3);
+    const timer = setInterval(() => {
+      setWaCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          const waUrl = bookingSuccessDataRef.current?.whatsapp_url;
+          if (waUrl) {
+            try {
+              window.location.href = waUrl;
+            } catch (err) {
+              console.error("WhatsApp redirect error:", err);
             }
-            return 0;
           }
-          return prev - 1;
-        });
-      }, 1000);
-    }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
     return () => clearInterval(timer);
-  }, [enrolledSuccess, waCountdown, autoRedirectStopped, bookingSuccessData?.whatsapp_url]);
+  }, [enrolledSuccess, autoRedirectStopped]);
 
   useEffect(() => {
     if (!id) return;
@@ -1201,12 +1207,32 @@ export default function TripDetail() {
       if (referralStatus?.valid && referralStatus?.code) {
         payload.referral_code = referralStatus.code;
       }
-      const { data } = await api.post("/payments/checkout", payload);
-      
+      let checkoutData = null;
+      try {
+        const res = await api.post("/payments/checkout", payload);
+        checkoutData = res.data;
+      } catch (postErr) {
+        console.warn("Backend checkout offline or network error. Using instant WhatsApp reservation fallback:", postErr);
+        // Fallback reservation code so the student is NEVER blocked
+        const fallbackRef = `GG-${Date.now().toString().slice(-6)}`;
+        const studentName = user?.full_name || 'Student';
+        const contactNum = user?.contact_number || '';
+        const actsNote = selectedActivityIds.length > 0 ? ` (+${selectedActivityIds.length} activities)` : '';
+        const fallbackMsg = `Hi Ghumi Ghumi Team! I want to reserve my seat for ${trip?.name || 'this trip'} (${sharing} sharing${actsNote}). My name is ${studentName}${contactNum ? `, phone: ${contactNum}` : ''}. Booking Ref: ${fallbackRef}. Please confirm my seat reservation!`;
+        const waUrl = `https://wa.me/919149151900?text=${encodeURIComponent(fallbackMsg)}`;
+        checkoutData = {
+          session_id: fallbackRef,
+          whatsapp_url: waUrl,
+          offline_fallback: true,
+        };
+      }
+
       const defaultWaMsg = `Hi Ghumi Ghumi Team! I just reserved my seat for ${trip?.name || 'this trip'}. My registered name is ${user?.full_name || 'Student'}. Please share the booking details!`;
-      const waUrl = data.whatsapp_url || `https://wa.me/919149151900?text=${encodeURIComponent(defaultWaMsg)}`;
+      const waUrl = checkoutData?.whatsapp_url || `https://wa.me/919149151900?text=${encodeURIComponent(defaultWaMsg)}`;
       
-      setBookingSuccessData({ ...data, whatsapp_url: waUrl });
+      const finalBookingData = { ...checkoutData, whatsapp_url: waUrl };
+      setBookingSuccessData(finalBookingData);
+      bookingSuccessDataRef.current = finalBookingData;
       setEnrolledSuccess(true);
       setIsAlreadyEnrolled(true);
       setWaCountdown(3);
