@@ -18,6 +18,7 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Literal
 
+import requests
 import bcrypt
 import jwt as pyjwt
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File, BackgroundTasks
@@ -37,6 +38,7 @@ DB_NAME = os.environ.get('DB_NAME', 'ghumighumi')
 JWT_SECRET = os.environ.get('JWT_SECRET', '')
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_MINUTES = 60 * 24  # 1 day
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 STRIPE_API_KEY = os.environ.get('STRIPE_API_KEY', 'sk_test_emergent')
 STRIPE_WEBHOOK_URL = os.environ.get('STRIPE_WEBHOOK_URL', 'https://theghumighumi.in/api/payments/webhook')
 
@@ -559,6 +561,10 @@ class ReferralCodeValidate(BaseModel):
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+class GoogleAuthRequest(BaseModel):
+    credential: str
+    referral_code: Optional[str] = None
 
 class ParentLoginRequest(BaseModel):
     trip_code: str
@@ -1089,13 +1095,154 @@ async def login(req: LoginRequest, request: Request):
     check_rate_limit(f"login:{ip}", max_requests=5, window_seconds=60)
     email = clean_email(req.email)
     user = await db.users.find_one({"email": email}, {"_id": 0})
-    if not user or not verify_password(req.password, user["password_hash"]):
+    if user and user.get("auth_provider") == "google" and not user.get("password_hash"):
+        raise HTTPException(400, "This account was registered using Google Sign-In. Please sign in with Google or reset your password.")
+    if not user or not verify_password(req.password, user.get("password_hash", "")):
         raise HTTPException(401, "Invalid email or password")
     token = create_token(user["id"], user["role"], email)
     return {"access_token": token, "user": {
         "id": user["id"], "email": user["email"],
         "full_name": user["full_name"], "role": user["role"]
     }}
+
+@api.post("/auth/google")
+async def google_auth(req: GoogleAuthRequest, request: Request, background_tasks: BackgroundTasks):
+    ip = get_client_ip(request)
+    check_rate_limit(f"google_auth:{ip}", max_requests=10, window_seconds=60)
+
+    if not req.credential or not isinstance(req.credential, str) or not req.credential.strip():
+        raise HTTPException(400, "Missing Google credential token")
+
+    credential_token = req.credential.strip()
+
+    # Verify the Google ID token with Google's tokeninfo endpoint
+    try:
+        loop = asyncio.get_running_loop()
+        resp = await loop.run_in_executor(
+            None,
+            lambda: requests.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"id_token": credential_token},
+                timeout=10
+            )
+        )
+    except Exception as e:
+        logger.error(f"Google tokeninfo request failed: {e}")
+        raise HTTPException(502, "Failed to connect to Google verification services")
+
+    if resp.status_code != 200:
+        logger.warning(f"Google token rejected: status={resp.status_code}, body={resp.text[:200]}")
+        raise HTTPException(400, "Invalid or expired Google authentication credential")
+
+    g_data = resp.json()
+
+    # Check issuer
+    iss = g_data.get("iss", "")
+    if iss not in ["accounts.google.com", "https://accounts.google.com"]:
+        raise HTTPException(400, "Invalid token issuer from Google")
+
+    # Check audience if configured in environment
+    if GOOGLE_CLIENT_ID:
+        token_aud = g_data.get("aud", "")
+        if token_aud != GOOGLE_CLIENT_ID:
+            logger.warning(f"Google token audience mismatch: {token_aud} != {GOOGLE_CLIENT_ID}")
+            raise HTTPException(400, "Google Client ID mismatch")
+
+    # Check verified email
+    email_raw = g_data.get("email")
+    if not email_raw:
+        raise HTTPException(400, "No email address returned from Google account")
+
+    verified = g_data.get("email_verified")
+    if verified not in [True, "true", "True", 1, "1"]:
+        raise HTTPException(400, "Google account email is not verified")
+
+    email = clean_email(email_raw)
+    google_sub = g_data.get("sub", "")
+    full_name = (g_data.get("name") or "").strip() or email.split("@")[0]
+    picture = g_data.get("picture", "")
+
+    # Find existing user by email or google_id
+    user = await db.users.find_one({"$or": [{"email": email}, {"google_id": google_sub}]})
+
+    if user:
+        update_fields = {}
+        if not user.get("google_id") and google_sub:
+            update_fields["google_id"] = google_sub
+        if picture and not user.get("profile_photo"):
+            update_fields["profile_photo"] = picture
+
+        if update_fields:
+            await db.users.update_one({"id": user["id"]}, {"$set": update_fields})
+
+        token = create_token(user["id"], user["role"], user["email"])
+        return {
+            "access_token": token,
+            "user": {
+                "id": user["id"],
+                "email": user["email"],
+                "full_name": user["full_name"],
+                "role": user["role"],
+                "contact_number": user.get("contact_number", ""),
+                "profile_photo": user.get("profile_photo") or picture,
+            },
+            "is_new": False
+        }
+
+    # New user: auto-register as student
+    ref_id = None
+    ref_code = None
+    if req.referral_code:
+        clean_ref = req.referral_code.strip().upper()
+        ref_doc = await db.referral_codes.find_one({"code": clean_ref, "status": "active"}, {"_id": 0})
+        if ref_doc:
+            ref_id = ref_doc["id"]
+            ref_code = ref_doc["code"]
+
+    uid = new_id()
+    user_doc = {
+        "id": uid,
+        "email": email,
+        "google_id": google_sub,
+        "password_hash": "",
+        "full_name": full_name,
+        "role": "student",
+        "contact_number": "",
+        "referral_code_id": ref_id,
+        "referral_code": ref_code,
+        "profile_photo": picture,
+        "auth_provider": "google",
+        "created_at": now_iso(),
+    }
+    await db.users.insert_one(user_doc)
+
+    await db.students.insert_one({
+        "id": new_id(),
+        "user_id": uid,
+        "full_name": full_name,
+        "contact_number": "",
+        "referral_code_id": ref_id,
+        "referral_code": ref_code,
+        "created_at": now_iso(),
+        "trip_ids": []
+    })
+
+    welcome_html = render_welcome_membership_email(full_name)
+    background_tasks.add_task(send_email_async, email, "Welcome to Ghumi Ghumi Membership", welcome_html)
+
+    token = create_token(uid, "student", email)
+    return {
+        "access_token": token,
+        "user": {
+            "id": uid,
+            "email": email,
+            "full_name": full_name,
+            "role": "student",
+            "contact_number": "",
+            "profile_photo": picture,
+        },
+        "is_new": True
+    }
 
 @api.get("/auth/me")
 async def me(user: dict = Depends(get_current_user)):

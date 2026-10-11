@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
 import { Mountain } from "lucide-react";
+import GoogleAuthButton from "@/components/GoogleAuthButton";
 
 const BG = "https://images.pexels.com/photos/2526025/pexels-photo-2526025.jpeg";
 
@@ -50,6 +51,14 @@ export default function Login() {
               GG
             </span>
             <span className="font-display text-lg font-semibold text-foreground">Sign In</span>
+          </div>
+
+          <GoogleAuthButton textType="signin_with" />
+
+          <div className="relative flex py-1 items-center">
+            <div className="flex-grow border-t border-border"></div>
+            <span className="shrink-0 mx-3 text-[11px] text-muted-foreground uppercase tracking-wider">or sign in with email</span>
+            <div className="flex-grow border-t border-border"></div>
           </div>
           <div className="space-y-2">
             <Label className="text-xs uppercase tracking-wider text-muted-foreground">Email</Label>

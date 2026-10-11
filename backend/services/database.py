@@ -30,6 +30,7 @@ async def init_indexes():
     try:
         await db.users.create_index("email", unique=True)
         await db.users.create_index("id", unique=True)
+        await db.users.create_index("google_id", sparse=True)
         await db.users.create_index("role")
         await db.trips.create_index("id", unique=True)
         await db.trips.create_index("slug", sparse=True)

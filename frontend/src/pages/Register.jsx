@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
 import { UserPlus, Mail, RefreshCw, Edit2, CheckCircle2 } from "lucide-react";
+import GoogleAuthButton from "@/components/GoogleAuthButton";
 
 export default function Register() {
   const { register } = useAuth();
@@ -133,8 +134,21 @@ export default function Register() {
         <span className="label-caps text-muted-foreground">New Student</span>
         <h1 className="mt-2 font-display text-3xl font-semibold text-foreground">Create your account</h1>
         <p className="text-xs text-muted-foreground mt-1">
-          Verify your email address via OTP code to start booking expeditions.
+          Verify your email address via OTP code or sign up instantly with Google.
         </p>
+
+        {/* Quick Google Sign Up */}
+        <div className="mt-5 space-y-3">
+          <GoogleAuthButton
+            textType="signup_with"
+            referralCode={referralStatus?.valid ? referralStatus.code : referralInput}
+          />
+          <div className="relative flex py-1 items-center">
+            <div className="flex-grow border-t border-border"></div>
+            <span className="shrink-0 mx-3 text-[11px] text-muted-foreground uppercase tracking-wider">or sign up with email</span>
+            <div className="flex-grow border-t border-border"></div>
+          </div>
+        </div>
 
         {/* Spam Mailbox Notice Callout */}
         <div className="mt-3 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-[12px] text-emerald-900 dark:text-emerald-200 flex items-start gap-2 shadow-xs">

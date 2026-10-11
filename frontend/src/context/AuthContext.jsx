@@ -45,6 +45,14 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const googleAuth = async ({ credential, referral_code }) => {
+    const { data } = await api.post("/auth/google", { credential, referral_code });
+    setUserToken(data.access_token);
+    localStorage.setItem("gg_user", JSON.stringify(data.user));
+    setUser(data.user);
+    return data;
+  };
+
   const parentLogin = async (trip_code, password) => {
     const { data } = await api.post("/auth/parent-login", { trip_code, password });
     setParentToken(data.access_token);
@@ -60,7 +68,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthCtx.Provider value={{ user, parentTrip, ready, login, register, parentLogin, logout, refresh }}>
+    <AuthCtx.Provider value={{ user, parentTrip, ready, login, register, googleAuth, parentLogin, logout, refresh }}>
       {children}
     </AuthCtx.Provider>
   );

@@ -114,6 +114,11 @@ def test_login_invalid(http):
     assert r.status_code == 401
 
 
+def test_google_auth_invalid(http):
+    r = http.post(f"{API}/auth/google", json={"credential": "invalid_fake_token"})
+    assert r.status_code == 400
+
+
 def test_auth_me_student(http, student_token):
     r = http.get(f"{API}/auth/me", headers=_auth_headers(student_token))
     assert r.status_code == 200
