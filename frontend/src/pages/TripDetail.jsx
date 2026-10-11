@@ -966,7 +966,7 @@ export default function TripDetail() {
         }).catch(() => {});
       }
     }
-  }, [trip?.id, trip?.reviews, trip?.memories]);
+  }, [trip?.id, trip?.reviews, trip?.reviews_stats, trip?.memories]);
 
   useEffect(() => {
     if (user && user.role === "student" && trip) {
@@ -1047,7 +1047,7 @@ export default function TripDetail() {
       .finally(() => {
         setLoadingDetail(false);
       });
-  }, [id]);
+  }, [id, nav]);
 
   if (loadingDetail) return (
     <div className="min-h-[50vh] flex flex-col items-center justify-center p-10 text-center space-y-4">
