@@ -346,6 +346,147 @@ def render_welcome_membership_email(formatted_name: str) -> str:
 </body>
 </html>"""
 
+def render_trip_confirmation_email(
+    student_name: str,
+    trip_name: str,
+    destination: str,
+    start_date: str,
+    end_date: str,
+    sharing_type: str,
+    amount: float,
+    session_id: str,
+    whatsapp_url: str
+) -> str:
+    safe_name = html.escape(str(student_name).strip())
+    safe_trip = html.escape(str(trip_name).strip())
+    safe_dest = html.escape(str(destination).strip())
+    safe_sharing = html.escape(str(sharing_type).replace("_", " ").title())
+    safe_session = html.escape(str(session_id).strip())
+    safe_wa = html.escape(str(whatsapp_url).strip())
+    safe_start = html.escape(str(start_date).split("T")[0] if start_date else "Upcoming")
+    safe_end = html.escape(str(end_date).split("T")[0] if end_date else "")
+    dates_str = f"{safe_start} to {safe_end}" if safe_end else safe_start
+    amt_str = f"₹{amount:,.0f}" if amount else "Direct Reservation"
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expedition Confirmed: {safe_trip}</title>
+  <style>
+    @media only screen and (max-width: 600px) {{
+      .email-container {{ width: 100% !important; padding: 10px !important; }}
+      .hero-title {{ font-size: 22px !important; }}
+      .content-padding {{ padding: 22px 18px !important; }}
+    }}
+  </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #FAF7F2; -webkit-text-size-adjust: 100%; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #FAF7F2; padding: 16px 0;">
+    <tr>
+      <td align="center" style="padding: 0 8px;">
+        <table role="presentation" class="email-container" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 560px; background-color: #FFFFFF; border-radius: 20px; border: 1px solid #E5E0D8; overflow: hidden; margin: 0 auto; text-align: left; box-shadow: 0 4px 14px rgba(0,0,0,0.03);">
+          
+          <!-- HEADER -->
+          <tr>
+            <td align="center" style="padding: 24px 20px 18px 20px; background-color: #FAF7F2; border-bottom: 1px solid #EAE5DC;">
+              <div style="font-size: 13px; color: #7B8B7B; margin-bottom: 4px;">✦</div>
+              <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 700; letter-spacing: 0.25em; color: #1E3A29; text-transform: uppercase;">
+                GHUMI GHUMI
+              </div>
+              <div style="font-size: 9.5px; font-weight: 600; letter-spacing: 0.15em; color: #667568; text-transform: uppercase; margin-top: 4px;">
+                STUDENT EXPEDITIONS
+              </div>
+            </td>
+          </tr>
+
+          <!-- HERO BANNER -->
+          <tr>
+            <td style="padding: 30px 24px; background-color: #1E3A29; text-align: center; color: #FFFFFF;">
+              <div style="font-size: 28px; margin-bottom: 8px;">🎉</div>
+              <h1 class="hero-title" style="font-family: Georgia, 'Times New Roman', serif; font-size: 24px; line-height: 1.3; font-weight: 700; color: #FFFFFF; margin: 0 0 8px 0;">
+                Expedition Reserved!
+              </h1>
+              <p style="font-size: 13.5px; line-height: 1.5; color: #D1E0D5; margin: 0;">
+                Your seat for <strong>{safe_trip}</strong> is successfully registered.
+              </p>
+            </td>
+          </tr>
+
+          <!-- CONTENT -->
+          <tr>
+            <td class="content-padding" style="padding: 30px 28px; background-color: #FFFFFF;">
+              <p style="font-size: 15px; color: #2A2A2A; margin: 0 0 12px 0; font-weight: 500;">
+                Hey <strong style="color: #1E3A29;">{safe_name}</strong>,
+              </p>
+              <p style="font-size: 13.5px; color: #4A4A4A; line-height: 1.6; margin: 0 0 20px 0;">
+                Get ready for an incredible adventure! Your booking has been received by the Ghumi Ghumi team. Below are your reservation details:
+              </p>
+
+              <!-- BOOKING SUMMARY BOX -->
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #F8F6F1; border-radius: 14px; border: 1px solid #E8E2D5; margin-bottom: 24px; overflow: hidden;">
+                <tr>
+                  <td style="padding: 16px 20px; border-bottom: 1px solid #EAE4D8;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #7B8B7B; font-weight: 600;">Expedition</div>
+                    <div style="font-size: 16px; font-weight: 700; color: #1E3A29; margin-top: 3px;">{safe_trip}</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 14px 20px; border-bottom: 1px solid #EAE4D8;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #7B8B7B; font-weight: 600;">Destination & Dates</div>
+                    <div style="font-size: 13.5px; font-weight: 600; color: #2A2A2A; margin-top: 3px;">📍 {safe_dest} • 📅 {dates_str}</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 14px 20px; border-bottom: 1px solid #EAE4D8;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #7B8B7B; font-weight: 600;">Room Sharing & Total</div>
+                    <div style="font-size: 13.5px; font-weight: 600; color: #2A2A2A; margin-top: 3px;">🛏️ {safe_sharing} • 💰 {amt_str}</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 14px 20px;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #7B8B7B; font-weight: 600;">Booking Reference</div>
+                    <div style="font-family: monospace; font-size: 13px; font-weight: 700; color: #1E3A29; margin-top: 3px;">{safe_session}</div>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- WHATSAPP CALLOUT -->
+              <div style="background-color: #E8F5E9; border-radius: 14px; padding: 20px; border: 1px solid #C8E6C9; text-align: center; margin-bottom: 24px;">
+                <div style="font-size: 14px; font-weight: 700; color: #1B5E20; margin-bottom: 6px;">
+                  📱 Join the Trip WhatsApp Coordinator Chat
+                </div>
+                <p style="font-size: 12.5px; color: #2E7D32; line-height: 1.5; margin: 0 0 16px 0;">
+                  Connect with our team to receive your trip WhatsApp group link, live pickup timings, and packing checklist.
+                </p>
+                <a href="{safe_wa}" style="display: inline-block; background-color: #25D366; color: #FFFFFF; font-weight: 700; font-size: 14px; padding: 12px 28px; border-radius: 50px; text-decoration: none; box-shadow: 0 2px 8px rgba(37,211,102,0.3);">
+                  Open WhatsApp Chat (+91 9149151900) →
+                </a>
+              </div>
+
+              <p style="font-size: 13px; color: #555555; line-height: 1.6; margin: 0;">
+                If you have any questions or need parent assistance, reply to this email or contact us at <strong>+91 9149151900</strong>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- FOOTER -->
+          <tr>
+            <td align="center" style="padding: 18px 20px; background-color: #FAF7F2; border-top: 1px solid #EAE5DC; text-align: center;">
+              <p style="font-size: 11px; color: #888888; margin: 0; line-height: 1.5;">
+                © Ghumi Ghumi Student Expeditions. All rights reserved.<br>
+                Curated mountain adventures for verified university students.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
 # ---------- HELPER UTILS & SECURITY ----------
 _rate_limit_store: dict = {}
 
@@ -3499,14 +3640,49 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         act_summary = f" with 2-Activity Combo: {names}"
 
     wa_msg = f"Hi Ghumi Ghumi Team! I just reserved my seat for {trip['name']}{act_summary}. My registered name is {student_name}. Please share the booking details!"
+    wa_url = f"https://wa.me/919149151900?text={urllib.parse.quote(wa_msg)}"
+
+    # Send official Booking Confirmation Email to student asynchronously
+    if student_email:
+        try:
+            email_html = render_trip_confirmation_email(
+                student_name=student_name,
+                trip_name=trip["name"],
+                destination=trip.get("destination", "Mountain Expedition"),
+                start_date=str(trip.get("start_date", "")),
+                end_date=str(trip.get("end_date", "")),
+                sharing_type=req.sharing_type,
+                amount=total_amount,
+                session_id=session_id,
+                whatsapp_url=wa_url
+            )
+            asyncio.create_task(send_email_async(
+                to_email=student_email,
+                subject=f"🎉 Expedition Reserved: {trip['name']} — Ghumi Ghumi",
+                body=email_html
+            ))
+        except Exception as e:
+            logger.error(f"Error creating booking confirmation email task: {e}")
 
     return {
         "ok": True,
         "direct": True,
         "session_id": session_id,
         "message": f"Successfully reserved seat in {trip['name']}!",
-        "whatsapp_url": f"https://wa.me/919149151900?text={urllib.parse.quote(wa_msg)}",
+        "whatsapp_url": wa_url,
         "profile_complete": profile_complete,
+        "booking": {
+            "session_id": session_id,
+            "trip_name": trip["name"],
+            "destination": trip.get("destination", "Mountain Expedition"),
+            "start_date": trip.get("start_date", ""),
+            "end_date": trip.get("end_date", ""),
+            "amount": total_amount,
+            "sharing_type": req.sharing_type,
+            "student_name": student_name,
+            "student_contact": student_phone,
+            "student_email": student_email,
+        }
     }
 
 @api.get("/payments/verify")

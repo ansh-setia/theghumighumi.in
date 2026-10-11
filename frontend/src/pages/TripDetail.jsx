@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock, ChevronDown, ChevronUp, Compass, ExternalLink, ShieldAlert, Star } from "lucide-react";
+import { MapPin, Calendar, Users, Check, X, Route, Hotel, Bus, Sparkles, CheckCircle2, MessageCircle, User, Clock, ChevronDown, ChevronUp, Compass, ExternalLink, ShieldAlert, Star, Mail } from "lucide-react";
 import MapView from "@/components/MapView";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "@/components/ui/sonner";
@@ -411,7 +411,9 @@ function BoutiqueReservationPanel({
   agreedTerms,
   setAgreedTerms,
   setShowTcModal,
-  isMobile = false
+  isMobile = false,
+  whatsappUrl,
+  onViewConfirmation
 }) {
   const maxSeats = trip.max_students || 30;
   const enrolled = trip.enrolled_count || 0;
@@ -825,16 +827,35 @@ function BoutiqueReservationPanel({
           <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-950 dark:text-emerald-200 space-y-3 animate-in fade-in duration-300" data-testid="already-booked-banner">
             <div className="flex items-center gap-2 font-display text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>🎉 Trip Has Been Booked!</span>
+              <span>🎉 Seat Reserved & Confirmed!</span>
             </div>
             <p className="text-xs text-foreground/90 leading-relaxed font-medium">
               See you on <strong>{formatShortDate(trip.start_date)}</strong>! Your seat for <strong>{trip.name}</strong> is confirmed.
             </p>
-            <div className="pt-1">
+            <div className="pt-1 space-y-2">
+              <a
+                href={whatsappUrl || `https://wa.me/919149151900?text=${encodeURIComponent(`Hi Ghumi Ghumi Team! I have reserved my seat for ${trip.name}. My registered name is ${user?.full_name || 'Student'}. Please share the booking details!`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 h-11 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer"
+              >
+                <MessageCircle className="h-4 w-4 fill-current" />
+                Open WhatsApp Trip Chat →
+              </a>
+              {onViewConfirmation && (
+                <button
+                  type="button"
+                  onClick={onViewConfirmation}
+                  className="w-full text-xs text-emerald-800 dark:text-emerald-300 hover:underline py-0.5 font-semibold text-center cursor-pointer block"
+                >
+                  View Booking Confirmation Details
+                </button>
+              )}
               <Button
                 onClick={() => nav("/student")}
                 size="sm"
-                className="w-full rounded-full h-11 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
+                variant="outline"
+                className="w-full rounded-full h-10 border-border text-foreground font-semibold text-xs transition-all cursor-pointer"
                 data-testid="view-student-dashboard-btn"
               >
                 View Student Dashboard & Itinerary →
@@ -913,6 +934,10 @@ export default function TripDetail() {
   const [selectedActivityIds, setSelectedActivityIds] = useState([]);
   const [paying, setPaying] = useState(false);
   const [enrolledSuccess, setEnrolledSuccess] = useState(false);
+  const [bookingSuccessData, setBookingSuccessData] = useState(null);
+  const [hasPendingProfilePrompt, setHasPendingProfilePrompt] = useState(false);
+  const [waCountdown, setWaCountdown] = useState(3);
+  const [autoRedirectStopped, setAutoRedirectStopped] = useState(false);
   const [heroImgIdx, setHeroImgIdx] = useState(0);
 
   // Mandatory Profile Completion Modal State
@@ -978,6 +1003,31 @@ export default function TripDetail() {
       }).catch(() => {});
     }
   }, [user, trip]);
+
+  // Automatic countdown timer to redirect to WhatsApp when booking confirmation is active
+  useEffect(() => {
+    let timer;
+    if (enrolledSuccess && waCountdown > 0 && !autoRedirectStopped) {
+      timer = setInterval(() => {
+        setWaCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            const waUrl = bookingSuccessData?.whatsapp_url;
+            if (waUrl) {
+              try {
+                window.location.assign(waUrl);
+              } catch (err) {
+                console.error("WhatsApp redirect error:", err);
+              }
+            }
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [enrolledSuccess, waCountdown, autoRedirectStopped, bookingSuccessData?.whatsapp_url]);
 
   useEffect(() => {
     if (!id) return;
@@ -1152,16 +1202,28 @@ export default function TripDetail() {
         payload.referral_code = referralStatus.code;
       }
       const { data } = await api.post("/payments/checkout", payload);
-      setEnrolledSuccess(true);
-      toast.success("🎉 Seat Reserved! Opening WhatsApp chat…");
       
+      const defaultWaMsg = `Hi Ghumi Ghumi Team! I just reserved my seat for ${trip?.name || 'this trip'}. My registered name is ${user?.full_name || 'Student'}. Please share the booking details!`;
+      const waUrl = data.whatsapp_url || `https://wa.me/919149151900?text=${encodeURIComponent(defaultWaMsg)}`;
+      
+      setBookingSuccessData({ ...data, whatsapp_url: waUrl });
+      setEnrolledSuccess(true);
+      setIsAlreadyEnrolled(true);
+      setWaCountdown(3);
+      setAutoRedirectStopped(false);
       setTrip(prev => prev ? ({ ...prev, enrolled_count: (prev.enrolled_count || 0) + 1 }) : prev);
 
-      // Open WhatsApp Chat directly in new tab
-      const waUrl = data.whatsapp_url || `https://wa.me/919149151900?text=${encodeURIComponent(`Hi Ghumi Ghumi Team! I just reserved my seat for ${trip?.name || 'this trip'}. My registered name is ${user?.full_name || 'Student'}. Please share the booking details!`)}`;
-      window.open(waUrl, "_blank");
+      toast.success("🎉 Seat Reserved! View booking confirmation below.");
 
-      // Check if student profile is incomplete to ask for pending details when back on site
+      // Attempt immediate popup window. Even if modern browsers block this async popup,
+      // the high-priority modal with the prominent WhatsApp button and countdown is active on-screen!
+      try {
+        window.open(waUrl, "_blank");
+      } catch (err) {
+        // silent fallback to modal action
+      }
+
+      // Check if student profile has missing fields to prompt AFTER confirmation is dismissed
       try {
         const { data: prof } = await api.get("/me/student-profile");
         if (!isProfileComplete(prof)) {
@@ -1175,7 +1237,7 @@ export default function TripDetail() {
             emergency_contact: prof?.emergency_contact || "",
             medical_conditions: prof?.medical_conditions || "",
           });
-          setShowProfileModal(true);
+          setHasPendingProfilePrompt(true);
         }
       } catch (err) {
         // silent fallback if profile fetch fails
@@ -1385,44 +1447,133 @@ export default function TripDetail() {
           </div>
         )}
 
-        {/* ENROLLMENT SUCCESS MODAL OVERLAY */}
+        {/* ENROLLMENT SUCCESS & BOOKING CONFIRMATION MODAL OVERLAY */}
         {enrolledSuccess && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-            <div className="bg-card border border-border max-w-md w-full rounded-2xl p-6 sm:p-8 shadow-2xl text-center relative space-y-4">
-              <div className="mx-auto w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/80 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="w-10 h-10" />
-              </div>
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div className="bg-card border border-border max-w-lg w-full rounded-3xl p-6 sm:p-8 shadow-2xl relative space-y-5 text-left max-h-[92vh] overflow-y-auto">
               
-              <div>
-                <h2 className="font-display text-2xl font-bold text-foreground">Trip Enrolled Successfully! 🎉</h2>
-                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                  Thank you for booking <strong>{trip.name}</strong>.
+              {/* CELEBRATION HEADER */}
+              <div className="text-center space-y-2">
+                <div className="mx-auto w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border-2 border-emerald-300 dark:border-emerald-700 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-md">
+                  <CheckCircle2 className="w-9 h-9" />
+                </div>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+                  Seat Reserved Successfully! 🎉
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-sm mx-auto">
+                  Your seat for <strong>{trip.name}</strong> is registered with Ghumi Ghumi Student Expeditions.
                 </p>
-                <div className="mt-3 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-sm font-medium">
-                  📞 <strong>You will be contacted shortly</strong> by our team for trip details & itinerary confirmation.
+              </div>
+
+              {/* BOOKING DETAILS SUMMARY CARD */}
+              <div className="p-4 rounded-2xl bg-muted/60 border border-border space-y-3 text-xs">
+                <div className="flex items-center justify-between pb-2 border-b border-border/60">
+                  <span className="text-muted-foreground uppercase tracking-wider text-[10px] font-semibold">Booking Reference</span>
+                  <span className="font-mono font-bold text-primary text-xs">{bookingSuccessData?.session_id || "GG-CONFIRMED"}</span>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-3 text-foreground/90">
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Destination</span>
+                    <span className="font-semibold text-xs">📍 {trip.destination}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Dates</span>
+                    <span className="font-semibold text-xs">📅 {trip.start_date ? formatShortDate(trip.start_date) : "Upcoming"}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Room Sharing</span>
+                    <span className="font-semibold text-xs">🛏️ {sharing.replace("_", " ").toUpperCase()}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Registered Student</span>
+                    <span className="font-semibold text-xs truncate block">{user?.full_name || "Student"}</span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-border/60 flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                  <Mail className="h-3.5 w-3.5 shrink-0" />
+                  <span>Confirmation receipt sent to <strong>{user?.email}</strong></span>
                 </div>
               </div>
 
-              {/* WHATSAPP ACTION BUTTON */}
-              <div className="pt-2 space-y-2.5">
+              {/* HERO WHATSAPP ACTION CALLOUT */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-center space-y-3">
+                <div className="space-y-1">
+                  <div className="text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200 flex items-center justify-center gap-1.5">
+                    <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400 fill-current" />
+                    Trip Coordinator & WhatsApp Group
+                  </div>
+                  <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 leading-relaxed">
+                    Connect with our trek team to receive your WhatsApp group invite, pickup schedule, and packing list.
+                  </p>
+                </div>
+
+                {/* COUNTDOWN NOTICE */}
+                {waCountdown > 0 && !autoRedirectStopped && (
+                  <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 flex items-center justify-center gap-1.5 bg-emerald-100/70 dark:bg-emerald-900/50 py-1 px-3 rounded-full w-fit mx-auto">
+                    <span>Redirecting to WhatsApp in <strong>{waCountdown}s</strong>…</span>
+                    <button
+                      type="button"
+                      onClick={() => setAutoRedirectStopped(true)}
+                      className="underline text-emerald-800 dark:text-emerald-300 hover:text-foreground text-[10px] ml-1 cursor-pointer"
+                    >
+                      Stay here
+                    </button>
+                  </div>
+                )}
+
+                {/* PRIMARY WHATSAPP BUTTON */}
                 <a
-                  href="https://wa.me/919149151900"
+                  href={bookingSuccessData?.whatsapp_url || `https://wa.me/919149151900?text=${encodeURIComponent(`Hi Ghumi Ghumi Team! I just reserved my seat for ${trip.name}. My registered name is ${user?.full_name || 'Student'}. Please share the booking details!`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md transition-all text-sm"
+                  onClick={() => setAutoRedirectStopped(true)}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full h-12 bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all cursor-pointer"
+                  data-testid="whatsapp-confirm-btn"
                 >
-                  <MessageCircle className="h-5 w-5" />
-                  Connect with us on WhatsApp (9149151900)
+                  <MessageCircle className="h-5 w-5 fill-current" />
+                  Open WhatsApp Chat (+91 9149151900) →
                 </a>
-
-                <Button
-                  onClick={() => nav("/student")}
-                  variant="outline"
-                  className="w-full rounded-full h-11 border-border text-foreground hover:bg-accent transition-colors"
-                >
-                  Go to Student Dashboard
-                </Button>
               </div>
+
+              {/* ACTION BUTTONS */}
+              <div className="space-y-2 pt-1">
+                {hasPendingProfilePrompt ? (
+                  <Button
+                    onClick={() => {
+                      setAutoRedirectStopped(true);
+                      setEnrolledSuccess(false);
+                      setShowProfileModal(true);
+                    }}
+                    className="w-full rounded-full h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                  >
+                    Complete Profile (Emergency & Parent Contact) →
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => {
+                      setAutoRedirectStopped(true);
+                      nav("/student");
+                    }}
+                    className="w-full rounded-full h-11 bg-[hsl(150_25%_18%)] hover:bg-[hsl(150_25%_25%)] dark:bg-[hsl(150_25%_25%)] dark:hover:bg-[hsl(150_25%_32%)] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                  >
+                    Go to Student Dashboard →
+                  </Button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAutoRedirectStopped(true);
+                    setEnrolledSuccess(false);
+                  }}
+                  className="w-full text-center text-xs text-muted-foreground hover:text-foreground py-1 transition-colors cursor-pointer"
+                >
+                  Close & stay on trip page
+                </button>
+              </div>
+
             </div>
           </div>
         )}
@@ -1516,12 +1667,23 @@ export default function TripDetail() {
                 </p>
               </div>
             </div>
-            <Button
-              onClick={() => nav("/student")}
-              className="rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-5 py-2 font-semibold shadow-xs shrink-0 self-stretch sm:self-auto cursor-pointer"
-            >
-              My Student Dashboard →
-            </Button>
+            <div className="flex items-center gap-2.5 shrink-0 self-stretch sm:self-auto flex-wrap">
+              <a
+                href={bookingSuccessData?.whatsapp_url || `https://wa.me/919149151900?text=${encodeURIComponent(`Hi Ghumi Ghumi Team! I have reserved my seat for ${trip.name}. My name is ${user?.full_name || 'Student'}. Please share the booking details!`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-white text-xs px-4 py-2 font-bold shadow-xs cursor-pointer"
+              >
+                <MessageCircle className="h-3.5 w-3.5 fill-current" />
+                WhatsApp Chat
+              </a>
+              <Button
+                onClick={() => nav("/student")}
+                className="rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-5 py-2 font-semibold shadow-xs cursor-pointer"
+              >
+                My Student Dashboard →
+              </Button>
+            </div>
           </div>
         )}
 
@@ -1608,6 +1770,8 @@ export default function TripDetail() {
                   setAgreedTerms={setAgreedTerms}
                   setShowTcModal={setShowTcModal}
                   isMobile={true}
+                  whatsappUrl={bookingSuccessData?.whatsapp_url}
+                  onViewConfirmation={() => setEnrolledSuccess(true)}
                 />
               </div>
 
@@ -1736,6 +1900,8 @@ export default function TripDetail() {
                   setAgreedTerms={setAgreedTerms}
                   setShowTcModal={setShowTcModal}
                   isMobile={false}
+                  whatsappUrl={bookingSuccessData?.whatsapp_url}
+                  onViewConfirmation={() => setEnrolledSuccess(true)}
                 />
               </div>
             </aside>

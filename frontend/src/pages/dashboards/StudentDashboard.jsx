@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/sonner";
-import { Calendar, MapPin, Camera, Route, Bell, User, Sparkles, Star, CheckCircle2, MessageSquare } from "lucide-react";
+import { Calendar, MapPin, Camera, Route, Bell, User, Sparkles, Star, CheckCircle2, MessageSquare, MessageCircle } from "lucide-react";
 import { FeedbackModal } from "@/components/FeedbackModal";
 
 function StudentTripCard({ trip, onOpenFeedback, submittedFeedback }) {
@@ -42,7 +42,15 @@ function StudentTripCard({ trip, onOpenFeedback, submittedFeedback }) {
           <div><div className="label-caps text-muted-foreground text-[10px]">Code</div><div className="mt-0.5 font-mono text-xs text-primary font-semibold">{trip.trip_code}</div></div>
         </div>
 
-        <div className="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0">
+        <div className="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/40 shrink-0 flex-wrap">
+          <a
+            href={`https://wa.me/919149151900?text=${encodeURIComponent(`Hi Ghumi Ghumi Team! I am enrolled in ${trip.name} (Code: ${trip.trip_code || trip.id}). Please share WhatsApp group and coordinator updates!`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#25D366] hover:bg-[#20ba59] text-white shadow-xs transition-colors cursor-pointer"
+          >
+            <MessageCircle className="h-3.5 w-3.5 fill-current" /> WhatsApp
+          </a>
           {!isCompleted ? (
             <Link to={`/trips/${trip.slug || trip.id}`}>
               <Button variant="outline" size="sm" className="rounded-full text-xs h-9 cursor-pointer">
