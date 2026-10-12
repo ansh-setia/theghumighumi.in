@@ -16,6 +16,7 @@ import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
 import ScrollToTop from "@/components/ScrollToTop";
 import PageSkeleton from "@/components/PageSkeleton";
+import SentryErrorBoundary from "@/components/SentryErrorBoundary";
 import "@/App.css";
 
 // Lazy-load authenticated dashboards and account workflows
@@ -73,7 +74,9 @@ export default function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
-          <Shell />
+          <SentryErrorBoundary>
+            <Shell />
+          </SentryErrorBoundary>
         </AuthProvider>
       </BrowserRouter>
     </div>

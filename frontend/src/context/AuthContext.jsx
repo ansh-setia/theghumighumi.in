@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { api, setUserToken, setParentToken, clearTokens, formatErr } from "@/lib/api";
+import { setUserContext, clearUserContext } from "@/sentry";
 
 const AuthCtx = createContext(null);
 
@@ -28,6 +29,14 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (user) {
+      setUserContext(user);
+    } else {
+      clearUserContext();
+    }
+  }, [user]);
 
   const login = async (email, password) => {
     const { data } = await api.post("/auth/login", { email, password });
