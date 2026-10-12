@@ -64,6 +64,30 @@ def validate_environment():
 
 validate_environment()
 
+# ---------- SENTRY INITIALIZATION ----------
+# Sentry must be initialized before FastAPI instantiation to auto-hook routes and middleware
+SENTRY_DSN = os.environ.get(
+    "SENTRY_DSN",
+    "https://f5c8e5631a7603ff549ed859742ec5a4@o4512242458492928.ingest.us.sentry.io/4512242458492928"
+)
+
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            send_default_pii=True,
+            enable_logs=True,
+            traces_sample_rate=1.0,
+            profile_session_sample_rate=1.0,
+            profile_lifecycle="trace",
+        )
+        logger.info("Sentry SDK initialized successfully for GhumiGhumi API.")
+    except ImportError:
+        logger.warning("sentry-sdk package not installed. Sentry tracking is disabled.")
+    except Exception as e:
+        logger.error(f"Failed to initialize Sentry: {e}")
+
 app = FastAPI(title="GhumiGhumi API")
 api = APIRouter(prefix="/api")
 
@@ -3924,6 +3948,13 @@ async def update_trip_memory_admin(memory_id: str, body: dict, admin: dict = Dep
 @api.get("/")
 async def app_root_healthcheck():
     return {"service": "GhumiGhumi API", "status": "ok", "uptime": "healthy"}
+
+@app.get("/sentry-debug")
+@api.get("/sentry-debug")
+async def trigger_sentry_debug_error():
+    """Intentional error endpoint for Sentry verification."""
+    division_by_zero = 1 / 0
+    return {"result": division_by_zero}
 
 app.include_router(api)
 
