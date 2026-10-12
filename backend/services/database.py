@@ -52,6 +52,7 @@ async def init_indexes():
         await db.referral_codes.create_index("id", unique=True)
         await db.referral_codes.create_index("code", unique=True)
         await db.referral_codes.create_index([("category", 1), ("status", 1)])
+        await db.distributed_locks.create_index("expires_at", expireAfterSeconds=0)
         logger.info("MongoDB indexes verified successfully.")
     except Exception as e:
         logger.warning(f"Index initialization note: {e}")

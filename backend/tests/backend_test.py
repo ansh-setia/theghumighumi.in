@@ -14,14 +14,14 @@ import requests
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://student-trips-3.preview.emergentagent.com").rstrip("/")
 API = f"{BASE_URL}/api"
 
-ADMIN_EMAIL = "anshsetiaxiia@gmail.com"
-ADMIN_PASSWORD = "Ghumi@2026"
-LEADER_EMAIL = "leader@ghumighumi.com"
-LEADER_PASSWORD = "Leader@2026"
-STUDENT_EMAIL = "student@ghumighumi.com"
-STUDENT_PASSWORD = "Student@2026"
-PARENT_TRIP_CODE = "MANALI2027"
-PARENT_PASSWORD = "TREK@2027"
+ADMIN_EMAIL = os.environ.get("TEST_ADMIN_EMAIL", "anshsetiaxiia@gmail.com")
+ADMIN_PASSWORD = os.environ.get("TEST_ADMIN_PASSWORD", "Ghumi@2026")
+LEADER_EMAIL = os.environ.get("TEST_LEADER_EMAIL", "leader@ghumighumi.com")
+LEADER_PASSWORD = os.environ.get("TEST_LEADER_PASSWORD", "Leader@2026")
+STUDENT_EMAIL = os.environ.get("TEST_STUDENT_EMAIL", "student@ghumighumi.com")
+STUDENT_PASSWORD = os.environ.get("TEST_STUDENT_PASSWORD", "Student@2026")
+PARENT_TRIP_CODE = os.environ.get("TEST_PARENT_TRIP_CODE", "MANALI2027")
+PARENT_PASSWORD = os.environ.get("TEST_PARENT_PASSWORD", "TREK@2027")
 
 
 # ---------------- FIXTURES ----------------

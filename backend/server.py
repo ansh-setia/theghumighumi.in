@@ -17,10 +17,12 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional, Literal
+from contextlib import asynccontextmanager
 
 import requests
 import bcrypt
 import jwt as pyjwt
+from pymongo.errors import DuplicateKeyError
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File, BackgroundTasks
 from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
@@ -57,9 +59,13 @@ def validate_environment():
         missing.append("MONGO_URL")
     if not JWT_SECRET:
         missing.append("JWT_SECRET")
+    elif len(JWT_SECRET) < 16:
+        logger.warning("SECURITY WARNING: JWT_SECRET should be at least 16 characters for cryptographic safety.")
     if missing:
         logger.error(f"CRITICAL: Missing required environment variables: {', '.join(missing)}")
         raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
+    if not GOOGLE_CLIENT_ID:
+        logger.warning("SECURITY NOTICE: GOOGLE_CLIENT_ID is not configured. Google Sign-In endpoint will reject tokens until configured.")
     logger.info("Environment variables successfully validated.")
 
 validate_environment()
@@ -93,6 +99,16 @@ api = APIRouter(prefix="/api")
 
 # Add GZip compression middleware for all payloads > 500 bytes
 app.add_middleware(GZipMiddleware, minimum_size=500)
+
+# Security Response Headers Middleware
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)"
+    return response
 
 # Request Timing & Structured Logging Middleware
 @app.middleware("http")
@@ -513,6 +529,62 @@ def render_trip_confirmation_email(
 
 # ---------- HELPER UTILS & SECURITY ----------
 _rate_limit_store: dict = {}
+_trip_capacity_locks: dict = {}
+
+def get_trip_capacity_lock(trip_id: str) -> asyncio.Lock:
+    if trip_id not in _trip_capacity_locks:
+        _trip_capacity_locks[trip_id] = asyncio.Lock()
+    return _trip_capacity_locks[trip_id]
+
+@asynccontextmanager
+async def acquire_distributed_trip_capacity_lock(trip_id: str, lease_seconds: float = 10.0, timeout_seconds: float = 5.0):
+    """
+    Two-tiered distributed lock for multi-worker/multi-instance Azure deployment:
+    1. In-process asyncio.Lock to queue coroutines within the local event loop.
+    2. MongoDB collection-backed distributed lock (db.distributed_locks) using unique document insert
+       with TTL/lease timestamp to synchronize across all Gunicorn worker processes and Azure autoscale instances.
+    """
+    in_proc_lock = get_trip_capacity_lock(trip_id)
+    async with in_proc_lock:
+        lock_key = f"trip_capacity:{trip_id}"
+        owner = str(uuid.uuid4())
+        loop = asyncio.get_event_loop()
+        start = loop.time()
+        acquired = False
+        try:
+            while True:
+                now = datetime.now(timezone.utc)
+                # Purge expired lock if previously orphaned by a crashed process or worker restart
+                try:
+                    await db.distributed_locks.delete_one({
+                        "_id": lock_key,
+                        "expires_at": {"$lt": now}
+                    })
+                except Exception:
+                    pass
+
+                expires = now + timedelta(seconds=lease_seconds)
+                try:
+                    await db.distributed_locks.insert_one({
+                        "_id": lock_key,
+                        "owner": owner,
+                        "expires_at": expires,
+                        "acquired_at": now
+                    })
+                    acquired = True
+                    break
+                except DuplicateKeyError:
+                    if loop.time() - start >= timeout_seconds:
+                        logger.warning(f"Timeout acquiring distributed capacity lock for trip {trip_id}")
+                        raise HTTPException(503, "Payment confirmation is currently processing for this expedition. Please retry in a moment.")
+                    await asyncio.sleep(0.05)
+            yield
+        finally:
+            if acquired:
+                try:
+                    await db.distributed_locks.delete_one({"_id": lock_key, "owner": owner})
+                except Exception:
+                    pass
 
 def get_client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for")
@@ -604,6 +676,47 @@ def require_roles(*allowed_roles):
             raise HTTPException(403, f"Requires role: {allowed_roles}")
         return user
     return _dep
+
+async def check_trek_leader_assigned(user: dict, trip_id: str) -> bool:
+    """Verifies that an admin or assigned trek leader has management access to the specified trip."""
+    if user.get("role") == "admin":
+        return True
+    if user.get("role") != "trek_leader":
+        return False
+    leader = await db.trek_leaders.find_one({"user_id": user["id"]}, {"_id": 0})
+    tl_id = leader.get("id") if leader else None
+    query_ids = [user["id"]]
+    if tl_id:
+        query_ids.append(tl_id)
+
+    trip = await db.trips.find_one({
+        "id": trip_id,
+        "$or": [
+            {"assigned_leader_ids": {"$in": query_ids}},
+            {"assigned_trek_leader_ids": {"$in": query_ids}}
+        ]
+    }, {"_id": 1})
+    return trip is not None
+
+async def check_trip_member_access(user: dict, trip_id: str) -> bool:
+    """Verifies that the user is an admin, assigned trek leader, or enrolled student for the trip."""
+    role = user.get("role")
+    if role == "admin":
+        return True
+    if role == "trek_leader":
+        return await check_trek_leader_assigned(user, trip_id)
+    if role == "student":
+        student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
+        student_trips = student.get("trip_ids", []) if student else []
+        if trip_id in student_trips:
+            return True
+        payment = await db.payments.find_one({
+            "user_id": user["id"],
+            "trip_id": trip_id,
+            "status": "paid"
+        }, {"_id": 1})
+        return payment is not None
+    return False
 
 async def get_current_parent(request: Request) -> dict:
     token = get_token_from_request(request)
@@ -971,62 +1084,64 @@ async def single_startup_event():
     # 1. Initialize MongoDB indexes safely
     await init_indexes()
 
-    # 2. Seed admin account if missing
-    admin_email = os.environ.get("ADMIN_EMAIL", "admin@ghumighumi.test").lower()
-    admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
-    existing_admin = await db.users.find_one({"email": admin_email})
-    if existing_admin is None:
-        await db.users.insert_one({
-            "id": new_id(),
-            "email": admin_email,
-            "password_hash": hash_password(admin_password),
-            "full_name": "Ansh Setia",
-            "role": "admin",
-            "created_at": now_iso(),
-        })
+    # 2. Seed admin account only if explicitly configured with secure credentials
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    admin_password = os.environ.get("ADMIN_PASSWORD", "").strip()
+    if admin_email and admin_password and admin_password != "admin123":
+        existing_admin = await db.users.find_one({"email": admin_email})
+        if existing_admin is None:
+            await db.users.insert_one({
+                "id": new_id(),
+                "email": admin_email,
+                "password_hash": hash_password(admin_password),
+                "full_name": os.environ.get("ADMIN_NAME", "Administrator"),
+                "role": "admin",
+                "created_at": now_iso(),
+            })
+            logger.info(f"Initialized administrative account for {admin_email}")
 
-    # 3. Seed test trek leader if missing
-    tl_email = "leader@ghumighumi.com"
-    if not await db.users.find_one({"email": tl_email}):
-        uid = new_id()
-        await db.users.insert_one({
-            "id": uid, "email": tl_email,
-            "password_hash": hash_password("Leader@2026"),
-            "full_name": "Rohan Sharma", "role": "trek_leader",
-            "created_at": now_iso(),
-        })
-        await db.trek_leaders.insert_one({
-            "id": new_id(), "user_id": uid, "full_name": "Rohan Sharma",
-            "contact_number": "+91 98765 43210", "email": tl_email,
-            "years_experience": 8, "treks_completed": 42,
-            "certifications": ["Wilderness First Aid", "IMF Certified"],
-            "bio": "Experienced Himalayan trek leader with 8 years guiding student groups.",
-            "emergency_contact": "+91 98765 43211",
-            "profile_photo": "",
-            "instagram": "rohan.explores",
-            "created_at": now_iso(),
-        })
+    # 3. Seed dev accounts only if explicitly requested in non-production
+    if os.environ.get("SEED_DEV_ACCOUNTS") == "true":
+        tl_email = "leader@ghumighumi.com"
+        if not await db.users.find_one({"email": tl_email}):
+            uid = new_id()
+            await db.users.insert_one({
+                "id": uid, "email": tl_email,
+                "password_hash": hash_password("Leader@2026"),
+                "full_name": "Rohan Sharma", "role": "trek_leader",
+                "created_at": now_iso(),
+            })
+            await db.trek_leaders.insert_one({
+                "id": new_id(), "user_id": uid, "full_name": "Rohan Sharma",
+                "contact_number": "+91 98765 43210", "email": tl_email,
+                "years_experience": 8, "treks_completed": 42,
+                "certifications": ["Wilderness First Aid", "IMF Certified"],
+                "bio": "Experienced Himalayan trek leader with 8 years guiding student groups.",
+                "emergency_contact": "+91 98765 43211",
+                "profile_photo": "",
+                "instagram": "rohan.explores",
+                "created_at": now_iso(),
+            })
 
-    # 4. Seed test student if missing
-    st_email = "student@ghumighumi.com"
-    if not await db.users.find_one({"email": st_email}):
-        uid = new_id()
-        await db.users.insert_one({
-            "id": uid, "email": st_email,
-            "password_hash": hash_password("Student@2026"),
-            "full_name": "Aarav Kapoor", "role": "student",
-            "created_at": now_iso(),
-        })
-        await db.students.insert_one({
-            "id": new_id(), "user_id": uid, "full_name": "Aarav Kapoor",
-            "age": 19, "gender": "Male",
-            "contact_number": "+91 90000 11111",
-            "parent_contact_number": "+91 90000 22222",
-            "emergency_contact": "+91 90000 33333",
-            "medical_conditions": "None", "blood_group": "O+",
-            "profile_photo": "",
-            "created_at": now_iso(),
-        })
+        st_email = "student@ghumighumi.com"
+        if not await db.users.find_one({"email": st_email}):
+            uid = new_id()
+            await db.users.insert_one({
+                "id": uid, "email": st_email,
+                "password_hash": hash_password("Student@2026"),
+                "full_name": "Aarav Kapoor", "role": "student",
+                "created_at": now_iso(),
+            })
+            await db.students.insert_one({
+                "id": new_id(), "user_id": uid, "full_name": "Aarav Kapoor",
+                "age": 19, "gender": "Male",
+                "contact_number": "+91 90000 11111",
+                "parent_contact_number": "+91 90000 22222",
+                "emergency_contact": "+91 90000 33333",
+                "medical_conditions": "None", "blood_group": "O+",
+                "profile_photo": "",
+                "created_at": now_iso(),
+            })
 
     # 5. Automatically backfill and synchronize slugs for existing trips
     all_trips = await db.trips.find({}).to_list(500)
@@ -1068,7 +1183,10 @@ async def health_check():
 otp_store = {}
 
 @api.post("/auth/send-otp")
-async def send_otp(req: SendOtpRequest, background_tasks: BackgroundTasks):
+async def send_otp(req: SendOtpRequest, request: Request, background_tasks: BackgroundTasks):
+    ip = get_client_ip(request)
+    check_rate_limit(f"send_otp:{ip}", max_requests=5, window_seconds=60)
+
     email = clean_email(req.email)
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email already registered")
@@ -1076,7 +1194,7 @@ async def send_otp(req: SendOtpRequest, background_tasks: BackgroundTasks):
     if req.contact_number:
         await check_contact_number_unique(req.contact_number)
     
-    # Rate limit check (30s cooldown)
+    # Rate limit check (30s cooldown per email)
     existing_otp = otp_store.get(email)
     if existing_otp and "sent_at" in existing_otp:
         time_since_last = (datetime.now(timezone.utc) - existing_otp["sent_at"]).total_seconds()
@@ -1088,9 +1206,10 @@ async def send_otp(req: SendOtpRequest, background_tasks: BackgroundTasks):
     otp_store[email] = {
         "code": otp_code,
         "expires": now + timedelta(minutes=5),
-        "sent_at": now
+        "sent_at": now,
+        "attempts": 0
     }
-    logger.info(f"Generated OTP for {email}: {otp_code}")
+    logger.info(f"Generated registration verification OTP for email {email}")
 
     formatted_user_name = email.split("@")[0].replace(".", " ").replace("_", " ").title()
     email_html = render_verification_email(
@@ -1108,12 +1227,14 @@ async def send_otp(req: SendOtpRequest, background_tasks: BackgroundTasks):
     return {
         "ok": True,
         "message": "Verification OTP sent to your email address.",
-        "email_sent": True,
-        "otp_preview_dev": otp_code
+        "email_sent": True
     }
 
 @api.post("/auth/verify-otp")
-async def verify_otp(req: VerifyOtpRequest):
+async def verify_otp(req: VerifyOtpRequest, request: Request):
+    ip = get_client_ip(request)
+    check_rate_limit(f"verify_otp:{ip}", max_requests=5, window_seconds=60)
+
     email = clean_email(req.email)
     otp_entry = otp_store.get(email)
     if not otp_entry:
@@ -1123,13 +1244,21 @@ async def verify_otp(req: VerifyOtpRequest):
         otp_store.pop(email, None)
         raise HTTPException(400, "OTP expired")
         
+    otp_entry["attempts"] = otp_entry.get("attempts", 0) + 1
+    if otp_entry["attempts"] > 5:
+        otp_store.pop(email, None)
+        raise HTTPException(429, "Too many failed attempts. This OTP has been invalidated. Please request a new code.")
+
     if otp_entry["code"] != req.otp.strip():
         raise HTTPException(400, "Invalid OTP code")
         
     return {"ok": True, "message": "OTP verified successfully"}
 
 @api.post("/auth/forgot-password")
-async def forgot_password(req: ForgotPasswordRequest, background_tasks: BackgroundTasks):
+async def forgot_password(req: ForgotPasswordRequest, request: Request, background_tasks: BackgroundTasks):
+    ip = get_client_ip(request)
+    check_rate_limit(f"forgot_password:{ip}", max_requests=5, window_seconds=60)
+
     email = clean_email(req.email)
     user = await db.users.find_one({"email": email})
     if not user:
@@ -1147,8 +1276,10 @@ async def forgot_password(req: ForgotPasswordRequest, background_tasks: Backgrou
         "code": otp_code,
         "expires": now + timedelta(minutes=5),
         "sent_at": now,
-        "purpose": "password_reset"
+        "purpose": "password_reset",
+        "attempts": 0
     }
+    logger.info(f"Password reset OTP initiated for {email}")
 
     formatted_user_name = user.get("full_name") or email.split("@")[0].title()
     email_html = render_verification_email(
@@ -1165,11 +1296,14 @@ async def forgot_password(req: ForgotPasswordRequest, background_tasks: Backgrou
     return {
         "ok": True,
         "message": "Password reset code sent to your email address.",
-        "otp_preview_dev": otp_code
+        "email_sent": True
     }
 
 @api.post("/auth/reset-password")
-async def reset_password(req: ResetPasswordRequest):
+async def reset_password(req: ResetPasswordRequest, request: Request):
+    ip = get_client_ip(request)
+    check_rate_limit(f"reset_password:{ip}", max_requests=5, window_seconds=60)
+
     email = clean_email(req.email)
     otp_entry = otp_store.get(email)
     if not otp_entry or otp_entry.get("purpose") != "password_reset":
@@ -1178,6 +1312,11 @@ async def reset_password(req: ResetPasswordRequest):
     if datetime.now(timezone.utc) > otp_entry["expires"]:
         otp_store.pop(email, None)
         raise HTTPException(400, "Reset code expired")
+
+    otp_entry["attempts"] = otp_entry.get("attempts", 0) + 1
+    if otp_entry["attempts"] > 5:
+        otp_store.pop(email, None)
+        raise HTTPException(429, "Too many failed attempts. This reset code has been invalidated. Please request a new code.")
 
     if otp_entry["code"] != req.otp.strip():
         raise HTTPException(400, "Invalid reset code")
@@ -1306,12 +1445,15 @@ async def google_auth(req: GoogleAuthRequest, request: Request, background_tasks
     if iss not in ["accounts.google.com", "https://accounts.google.com"]:
         raise HTTPException(400, "Invalid token issuer from Google")
 
-    # Check audience if configured in environment
-    if GOOGLE_CLIENT_ID:
-        token_aud = g_data.get("aud", "")
-        if token_aud != GOOGLE_CLIENT_ID:
-            logger.warning(f"Google token audience mismatch: {token_aud} != {GOOGLE_CLIENT_ID}")
-            raise HTTPException(400, "Google Client ID mismatch")
+    # Check audience configuration and match
+    if not GOOGLE_CLIENT_ID:
+        logger.error("Google OAuth login attempted but GOOGLE_CLIENT_ID is not configured on the server")
+        raise HTTPException(500, "Google Sign-In is not configured on the server")
+
+    token_aud = g_data.get("aud", "")
+    if token_aud != GOOGLE_CLIENT_ID:
+        logger.warning(f"Google token audience mismatch: {token_aud} != {GOOGLE_CLIENT_ID}")
+        raise HTTPException(400, "Google Client ID mismatch")
 
     # Check verified email
     email_raw = g_data.get("email")
@@ -1935,6 +2077,9 @@ async def delete_trip(trip_id: str, admin: dict = Depends(require_roles("admin")
 # ---------- ITINERARY MANAGEMENT ----------
 @api.get("/admin/trips/{trip_id}/itinerary")
 async def get_admin_itinerary(trip_id: str, admin: dict = Depends(require_roles("admin", "trek_leader"))):
+    if admin.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(admin, trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
     return await db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).sort([("day", 1), ("scheduled_time", 1)]).to_list(500)
 
 @api.post("/admin/trips/{trip_id}/itinerary")
@@ -1959,6 +2104,10 @@ async def update_itinerary_item(item_id: str, req: ItineraryUpdate, user: dict =
     item = await db.itinerary.find_one({"id": item_id})
     if not item:
         raise HTTPException(404, "Itinerary item not found")
+
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, item["trip_id"]):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
 
     data = req.model_dump(exclude_unset=True)
     if data:
@@ -2514,7 +2663,7 @@ async def get_referral_analytics(ref_id: str, admin: dict = Depends(require_role
             "student_name": student_name,
             "phone": student_phone,
             "trip": p.get("trip_name", "Expedition"),
-            "booking_status": p.get("status", "paid"),
+            "booking_status": p.get("status", "unpaid"),
             "booking_date": p.get("created_at", ""),
             "amount": p.get("amount", 0),
         })
@@ -2643,6 +2792,10 @@ async def unassign_student_admin(trip_id: str, sid: str, admin: dict = Depends(r
 
 @api.get("/trips/{trip_id}/full")
 async def get_trip_full(trip_id: str, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
+
     trip_fut = db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
     itinerary_fut = db.itinerary.find({"trip_id": trip_id}, {"_id": 0}).sort([("day", 1), ("scheduled_time", 1)]).to_list(500)
     payments_fut = db.payments.find({"trip_id": trip_id, "status": {"$ne": "cancelled"}}, {"_id": 0}).to_list(500)
@@ -2740,6 +2893,9 @@ async def get_emergency_alerts(admin: dict = Depends(require_roles("admin", "tre
 
 @api.post("/admin/emergency-alerts")
 async def create_emergency_alert(req: EmergencyAlertCreate, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, req.trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
     trip = await db.trips.find_one({"id": req.trip_id}, {"_id": 0})
     trip_name = trip.get("name", "Unknown Trip") if trip else "Unknown Trip"
     doc = {
@@ -2818,7 +2974,7 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         trip_dest = trip.get("destination", "") if trip else ""
         trip_code = trip.get("trip_code", "") if trip else ""
         date_val = p.get("created_at") or p.get("paid_at") or now_iso()
-        payment_st = p.get("status", "paid")
+        payment_st = p.get("status", "unpaid")
 
         enrollments.append({
             "id": p.get("id") or p.get("session_id", new_id()),
@@ -3009,32 +3165,63 @@ async def update_enrollment_payment_status(enrollment_id: str, body: dict, admin
     if not pmt:
         raise HTTPException(404, "Enrollment not found")
 
-    await db.payments.update_one(
-        {"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]},
-        {"$set": {"status": status, "updated_at": now_iso()}}
-    )
-
     user_id = pmt.get("user_id")
     trip_id = pmt.get("trip_id")
 
-    if status == "paid" and user_id and trip_id:
-        await db.students.update_one(
-            {"$or": [{"user_id": user_id}, {"id": user_id}]},
-            {"$addToSet": {"trip_ids": trip_id}}
+    # If promoting an unpaid/pending booking to paid, atomically verify trip capacity
+    if status == "paid" and pmt.get("status") != "paid" and trip_id:
+        async with acquire_distributed_trip_capacity_lock(trip_id):
+            trip = await db.trips.find_one({"id": trip_id})
+            if trip:
+                max_students = trip.get("max_students")
+                if max_students:
+                    current_enrolled = await db.students.count_documents({"trip_ids": trip_id})
+                    student = await db.students.find_one({"$or": [{"user_id": user_id}, {"id": user_id}]})
+                    is_already_enrolled = (trip_id in student.get("trip_ids", [])) if student else False
+                    if not is_already_enrolled and current_enrolled >= max_students:
+                        raise HTTPException(
+                            400,
+                            f"Cannot confirm payment: Trip '{trip.get('name', 'Expedition')}' is already fully booked ({current_enrolled}/{max_students} seats filled)."
+                        )
+
+            await db.payments.update_one(
+                {"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]},
+                {"$set": {"status": status, "updated_at": now_iso()}}
+            )
+
+            if user_id:
+                await db.students.update_one(
+                    {"$or": [{"user_id": user_id}, {"id": user_id}]},
+                    {"$addToSet": {"trip_ids": trip_id}}
+                )
+                await db.trips.update_one(
+                    {"id": trip_id},
+                    {"$addToSet": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
+                )
+    else:
+        await db.payments.update_one(
+            {"$or": [{"id": enrollment_id}, {"session_id": enrollment_id}]},
+            {"$set": {"status": status, "updated_at": now_iso()}}
         )
-        await db.trips.update_one(
-            {"id": trip_id},
-            {"$addToSet": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
-        )
-    elif status != "paid" and user_id and trip_id:
-        await db.students.update_one(
-            {"$or": [{"user_id": user_id}, {"id": user_id}]},
-            {"$pull": {"trip_ids": trip_id}}
-        )
-        await db.trips.update_one(
-            {"id": trip_id},
-            {"$pull": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
-        )
+
+        if status == "paid" and user_id and trip_id:
+            await db.students.update_one(
+                {"$or": [{"user_id": user_id}, {"id": user_id}]},
+                {"$addToSet": {"trip_ids": trip_id}}
+            )
+            await db.trips.update_one(
+                {"id": trip_id},
+                {"$addToSet": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
+            )
+        elif status != "paid" and user_id and trip_id:
+            await db.students.update_one(
+                {"$or": [{"user_id": user_id}, {"id": user_id}]},
+                {"$pull": {"trip_ids": trip_id}}
+            )
+            await db.trips.update_one(
+                {"id": trip_id},
+                {"$pull": {"assigned_student_ids": user_id, "assigned_student_uids": user_id}}
+            )
 
     invalidate_cache("admin_enrollments_list")
     invalidate_cache("admin_stats")
@@ -3232,42 +3419,19 @@ async def get_parent_dashboard(parent: dict = Depends(get_current_parent)):
         itn_fut, ann_fut, pho_fut, loc_fut, att_fut, students_fut, leaders_fut
     )
 
-    # Fetch users for fallback contact details
-    st_uids = list(set([s.get("user_id") for s in (raw_students or []) if s.get("user_id")] + uids))
-    users_list = await db.users.find({"id": {"$in": st_uids}}, {"_id": 0, "password_hash": 0}).to_list(500) if st_uids else []
-    users_map = {u["id"]: u for u in users_list if "id" in u}
-    payments_by_uid = {p["user_id"]: p for p in payments if p.get("user_id")}
-
-    enriched_students = []
-    for s in (raw_students or []):
-        st = dict(s)
-        uid = st.get("user_id")
-        u_doc = users_map.get(uid) if uid else None
-        p_doc = payments_by_uid.get(uid) if uid else None
-
-        contact = (
-            st.get("contact_number") or st.get("phone") or st.get("student_contact") or
-            (u_doc.get("contact_number") if u_doc else None) or (u_doc.get("phone") if u_doc else None) or
-            (p_doc.get("student_contact") if p_doc else None) or (p_doc.get("contact_number") if p_doc else None) or ""
-        )
-        parent_contact = (
-            st.get("parent_contact_number") or st.get("parent_contact") or st.get("emergency_contact") or
-            (p_doc.get("parent_contact") if p_doc else None) or (p_doc.get("parent_contact_number") if p_doc else None) or ""
-        )
-
-        st["contact_number"] = contact
-        st["phone"] = contact
-        st["student_contact"] = contact
-        st["parent_contact_number"] = parent_contact
-        st["parent_contact"] = parent_contact
-        enriched_students.append(st)
+    # Sanitize student records to protect student privacy and parent contact information
+    sanitized_students = [
+        {"id": s.get("id"), "full_name": s.get("full_name", "Student")}
+        for s in (raw_students or [])
+        if s.get("id")
+    ]
 
     trek_leaders = leaders_res if isinstance(leaders_res, list) else []
     latest_location = locations[0] if locations else None
 
     return {
         "trip": parent["trip"],
-        "students": enriched_students,
+        "students": sanitized_students,
         "trek_leaders": trek_leaders or [],
         "itinerary": itinerary or [],
         "announcements": announcements or [],
@@ -3299,6 +3463,10 @@ async def mark_attendance(req: dict, user: dict = Depends(require_roles("admin",
     if not trip_id:
         raise HTTPException(400, "trip_id required")
 
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
+
     doc = {
         "id": new_id(),
         "trip_id": trip_id,
@@ -3317,6 +3485,8 @@ async def mark_attendance(req: dict, user: dict = Depends(require_roles("admin",
 
 @api.get("/attendance/{trip_id}")
 async def get_attendance(trip_id: str, user: dict = Depends(get_current_user)):
+    if not await check_trip_member_access(user, trip_id):
+        raise HTTPException(403, "You do not have permission to view attendance for this trip")
     return await db.attendance.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).to_list(500)
 
 @api.post("/location/update")
@@ -3324,6 +3494,10 @@ async def update_location(req: dict, user: dict = Depends(require_roles("admin",
     trip_id = req.get("trip_id")
     if not trip_id:
         raise HTTPException(400, "trip_id required")
+
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
 
     doc = {
         "id": new_id(),
@@ -3341,6 +3515,8 @@ async def update_location(req: dict, user: dict = Depends(require_roles("admin",
 
 @api.get("/location/{trip_id}")
 async def get_location(trip_id: str, user: dict = Depends(get_current_user)):
+    if not await check_trip_member_access(user, trip_id):
+        raise HTTPException(403, "You do not have permission to view live location for this trip")
     return await db.locations.find({"trip_id": trip_id}, {"_id": 0}).sort("timestamp", -1).to_list(100)
 
 @api.post("/emergency/alert")
@@ -3352,6 +3528,10 @@ async def update_itinerary_item_alias(item_id: str, body: dict, user: dict = Dep
     item = await db.itinerary.find_one({"id": item_id})
     if not item:
         raise HTTPException(404, "Itinerary item not found")
+
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, item["trip_id"]):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
 
     allowed = ["status", "notes", "title", "description", "day", "scheduled_time"]
     updates = {k: v for k, v in body.items() if k in allowed}
@@ -3365,6 +3545,10 @@ async def update_itinerary_item_alias(item_id: str, body: dict, user: dict = Dep
 # ---------- ANNOUNCEMENTS & PHOTOS ----------
 @api.post("/announcements")
 async def create_announcement(req: AnnouncementCreate, user: dict = Depends(require_roles("admin", "trek_leader"))):
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, req.trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
+
     doc = {
         "id": new_id(), "trip_id": req.trip_id, "title": req.title,
         "message": req.message, "author_name": user["full_name"], "created_at": now_iso(),
@@ -3375,6 +3559,8 @@ async def create_announcement(req: AnnouncementCreate, user: dict = Depends(requ
 
 @api.get("/announcements/{trip_id}")
 async def get_announcements(trip_id: str, user: dict = Depends(get_current_user), page: int = 1, limit: int = 25):
+    if not await check_trip_member_access(user, trip_id):
+        raise HTTPException(403, "You do not have permission to view announcements for this trip")
     skip = (max(1, page) - 1) * min(100, max(1, limit))
     return await db.announcements.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).skip(skip).limit(min(100, max(1, limit))).to_list(100)
 
@@ -3391,11 +3577,11 @@ async def upload_photo(body: dict, user: dict = Depends(get_current_user)):
         raise HTTPException(404, "Trip not found")
 
     # Authorize: Admins and assigned trek leaders can upload; students must be enrolled in the trip
-    if user.get("role") not in ("admin", "trek_leader"):
-        student = await db.students.find_one({"user_id": user["id"]}, {"_id": 0})
-        payment = await db.payments.find_one({"user_id": user["id"], "trip_id": trip_id, "status": {"$ne": "cancelled"}}, {"_id": 0})
-        student_trips = student.get("trip_ids", []) if student else []
-        if not payment and trip_id not in student_trips:
+    if user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(user, trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
+    elif user.get("role") != "admin":
+        if not await check_trip_member_access(user, trip_id):
             raise HTTPException(403, "You can only upload photos to trips you are enrolled in.")
 
     res = await upload_image(image, folder="user_photos")
@@ -3410,6 +3596,8 @@ async def upload_photo(body: dict, user: dict = Depends(get_current_user)):
 
 @api.get("/photos/{trip_id}")
 async def get_photos(trip_id: str, user: dict = Depends(get_current_user), page: int = 1, limit: int = 25):
+    if not await check_trip_member_access(user, trip_id):
+        raise HTTPException(403, "You do not have permission to view photos for this trip")
     skip = (max(1, page) - 1) * min(100, max(1, limit))
     return await db.photos.find({"trip_id": trip_id}, {"_id": 0}).sort("created_at", -1).skip(skip).limit(min(100, max(1, limit))).to_list(100)
 
@@ -3486,6 +3674,7 @@ def get_effective_price(trip: dict, sharing_type: str = "single") -> float:
 
 @api.post("/payments/checkout")
 async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles("student"))):
+    check_rate_limit(f"checkout:{user['id']}", max_requests=10, window_seconds=60)
     prof = await db.students.find_one({"user_id": user["id"]}) or {}
 
     # 1. Direct lookup by id or slug
@@ -3631,9 +3820,14 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "referral_code": ref_code,
         "created_at": now_iso(),
     }
+    if max_students:
+        final_enrolled_check = await db.students.count_documents({"trip_ids": real_trip_id})
+        if final_enrolled_check >= max_students:
+            raise HTTPException(400, f"Trip '{trip.get('name', 'Expedition')}' is fully booked ({final_enrolled_check}/{max_students} seats filled)")
+
     await db.payments.insert_one(doc)
 
-    # Instantly add trip to student's enrolled trips list (upserting if student record doesn't exist yet)
+    # Ensure student record exists without granting active trip membership before payment is confirmed
     await db.students.update_one(
         {"user_id": user["id"]},
         {
@@ -3642,9 +3836,9 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
                 "user_id": user["id"],
                 "full_name": student_name,
                 "contact_number": student_phone,
-                "created_at": now_iso()
-            },
-            "$addToSet": {"trip_ids": real_trip_id}
+                "created_at": now_iso(),
+                "trip_ids": []
+            }
         },
         upsert=True
     )
@@ -3712,8 +3906,25 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
 async def verify_payment(session_id: str, user: dict = Depends(get_current_user)):
     pmt = await db.payments.find_one({"session_id": session_id}, {"_id": 0})
     if not pmt:
-        return {"status": "paid", "message": "Enrollment verified"}
+        raise HTTPException(404, "Payment session not found")
+    if user.get("role") != "admin" and pmt.get("user_id") != user["id"]:
+        raise HTTPException(403, "You do not have permission to view this payment session")
     return pmt
+
+@api.get("/payments/status/{session_id}")
+async def get_payment_status(session_id: str, user: dict = Depends(get_current_user)):
+    pmt = await db.payments.find_one({"session_id": session_id}, {"_id": 0})
+    if not pmt:
+        raise HTTPException(404, "Payment session not found")
+    if user.get("role") != "admin" and pmt.get("user_id") != user["id"]:
+        raise HTTPException(403, "You do not have permission to view this payment status")
+    return {
+        "session_id": pmt.get("session_id"),
+        "trip_id": pmt.get("trip_id"),
+        "amount": pmt.get("amount"),
+        "payment_status": pmt.get("status", "unpaid"),
+        "status": pmt.get("status", "unpaid")
+    }
 
 # ---------- POST-TRIP FEEDBACK & REVIEWS ENDPOINTS ----------
 @api.get("/me/pending-feedback")
@@ -3907,6 +4118,9 @@ async def upload_trip_memory_admin(trip_id: str, req: TripMemoryCreate, current_
         raise HTTPException(404, "Trip not found")
 
     real_trip_id = trip["id"]
+    if current_user.get("role") == "trek_leader":
+        if not await check_trek_leader_assigned(current_user, real_trip_id):
+            raise HTTPException(403, "You are not assigned as a trek leader for this trip")
     image_url = req.image
     if req.image.startswith("data:image"):
         res = await upload_image(req.image, folder="memories")

@@ -156,11 +156,10 @@ export default function ParentDashboard() {
                   <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-[hsl(150_25%_18%)] dark:bg-[hsl(150_25%_25%)] text-white flex items-center justify-center font-semibold text-sm flex-shrink-0">{s.full_name?.[0]}</div>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-foreground text-sm sm:text-base">{s.full_name}</div>
-                    <div className="text-xs text-muted-foreground">Blood {s.blood_group||"—"} · Age {s.age||"—"}</div>
+                    <div className="text-xs text-muted-foreground">Enrolled Participant</div>
                   </div>
                   <div className="text-xs xs:text-right w-full xs:w-auto border-t xs:border-t-0 pt-2 xs:pt-0 border-border/50">
-                    <a href={`tel:${s.contact_number}`} className="text-primary font-semibold block hover:underline">{s.contact_number}</a>
-                    <div className="text-muted-foreground mt-0.5">🚨 {s.emergency_contact}</div>
+                    <Badge variant="outline" className="text-[11px] text-[hsl(150_25%_18%)] dark:text-[hsl(150_25%_35%)] border-[hsl(150_25%_18%)]/30 font-medium">✓ Verified Trip Member</Badge>
                   </div>
                 </div>
               ))}
