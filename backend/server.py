@@ -2889,7 +2889,22 @@ async def get_trip_full(trip_id: str, user: dict = Depends(require_roles("admin"
 # ---------- EMERGENCY ALERTS ----------
 @api.get("/admin/emergency-alerts")
 async def get_emergency_alerts(admin: dict = Depends(require_roles("admin", "trek_leader"))):
-    return await db.emergency_alerts.find({}, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
+    alerts = await db.emergency_alerts.find({}, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
+    trip_ids = list(set([a.get("trip_id") for a in alerts if a.get("trip_id")]))
+    trips = await db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "id": 1, "name": 1, "destination": 1, "trip_code": 1}).to_list(len(trip_ids) + 1) if trip_ids else []
+    trip_map = {t["id"]: t for t in trips}
+    for a in alerts:
+        t = trip_map.get(a.get("trip_id"))
+        if t:
+            a["trip_name"] = a.get("trip_name") or t.get("name", "Unknown trip")
+            a["trip_destination"] = a.get("trip_destination") or t.get("destination", "")
+            a["trip_code"] = a.get("trip_code") or t.get("trip_code", "")
+        else:
+            if not a.get("trip_name") or a.get("trip_name") == "Unknown Trip":
+                a["trip_name"] = "Unknown trip"
+            a.setdefault("trip_destination", "Unknown")
+            a.setdefault("trip_code", "UNKNOWN")
+    return alerts
 
 @api.post("/admin/emergency-alerts")
 async def create_emergency_alert(req: EmergencyAlertCreate, user: dict = Depends(require_roles("admin", "trek_leader"))):
@@ -2897,11 +2912,15 @@ async def create_emergency_alert(req: EmergencyAlertCreate, user: dict = Depends
         if not await check_trek_leader_assigned(user, req.trip_id):
             raise HTTPException(403, "You are not assigned as a trek leader for this trip")
     trip = await db.trips.find_one({"id": req.trip_id}, {"_id": 0})
-    trip_name = trip.get("name", "Unknown Trip") if trip else "Unknown Trip"
+    trip_name = trip.get("name", "Unknown trip") if trip else "Unknown trip"
+    trip_dest = trip.get("destination", "Unknown") if trip else "Unknown"
+    trip_code = trip.get("trip_code", "UNKNOWN") if trip else "UNKNOWN"
     doc = {
         "id": new_id(),
         "trip_id": req.trip_id,
         "trip_name": trip_name,
+        "trip_destination": trip_dest,
+        "trip_code": trip_code,
         "message": req.message,
         "severity": req.severity,
         "sender_name": user.get("full_name", "Trek Leader"),
@@ -2915,6 +2934,9 @@ async def create_emergency_alert(req: EmergencyAlertCreate, user: dict = Depends
 @api.patch("/admin/emergency-alerts/{alert_id}")
 async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depends(require_roles("admin"))):
     status = body.get("status", "resolved")
+    valid_statuses = {"open", "acknowledged", "resolved"}
+    if status not in valid_statuses:
+        raise HTTPException(400, f"Invalid emergency alert status '{status}'. Must be one of {valid_statuses}")
     await db.emergency_alerts.update_one({"id": alert_id}, {"$set": {"status": status, "resolved_at": now_iso()}})
     return {"ok": True}
 
@@ -3544,6 +3566,7 @@ async def update_itinerary_item_alias(item_id: str, body: dict, user: dict = Dep
 
 # ---------- ANNOUNCEMENTS & PHOTOS ----------
 @api.post("/announcements")
+@api.post("/admin/announcements")
 async def create_announcement(req: AnnouncementCreate, user: dict = Depends(require_roles("admin", "trek_leader"))):
     if user.get("role") == "trek_leader":
         if not await check_trek_leader_assigned(user, req.trip_id):

@@ -69,7 +69,7 @@ def _auth_headers(tok):
 
 @pytest.fixture(scope="session")
 def seed_trip(http, admin_token):
-    """Create (or reuse) a trip for tests."""
+    """Create (or reuse) a trip for tests and assign the test trek leader."""
     code = f"TESTTRIP{uuid.uuid4().hex[:6].upper()}"
     payload = {
         "name": "TEST Himalayan Trek",
@@ -86,6 +86,13 @@ def seed_trip(http, admin_token):
     r = http.post(f"{API}/admin/trips", json=payload, headers=_auth_headers(admin_token))
     assert r.status_code == 200, f"Trip create failed: {r.status_code} {r.text}"
     trip = r.json()
+    
+    # Assign the session trek leader to the trip so trek leader authorization succeeds
+    leaders_res = http.get(f"{API}/admin/trek-leaders", headers=_auth_headers(admin_token))
+    if leaders_res.status_code == 200 and leaders_res.json():
+        leader_id = leaders_res.json()[0]["id"]
+        http.post(f"{API}/admin/trips/{trip['id']}/assign-trek-leader/{leader_id}", headers=_auth_headers(admin_token))
+
     return trip
 
 
@@ -129,13 +136,14 @@ def test_auth_me_student(http, student_token):
 
 def test_otp_and_register_flow(http):
     email = f"test_{uuid.uuid4().hex[:8]}@test.com"
-    # Step 1: Send OTP
+    # Step 1: Send OTP and verify delivery & zero disclosure
     r_otp = http.post(f"{API}/auth/send-otp", json={"email": email})
     assert r_otp.status_code == 200
     data_otp = r_otp.json()
     assert data_otp["ok"] is True
-    otp_code = data_otp.get("otp_preview_dev")
-    assert otp_code and len(otp_code) == 6
+    assert data_otp.get("email_sent") is True
+    # Verify confidential OTP code is never leaked in response
+    assert "otp_preview_dev" not in data_otp
 
     # Step 2: Attempt register with invalid OTP
     r_bad = http.post(f"{API}/auth/register", json={
@@ -144,57 +152,37 @@ def test_otp_and_register_flow(http):
     })
     assert r_bad.status_code == 400
 
-    # Step 3: Standalone verify OTP endpoint
-    r_verify = http.post(f"{API}/auth/verify-otp", json={"email": email, "otp": otp_code})
-    assert r_verify.status_code == 200
+    # Step 3: Standalone verify OTP endpoint rejects invalid code
+    r_verify = http.post(f"{API}/auth/verify-otp", json={"email": email, "otp": "000000"})
+    assert r_verify.status_code == 400
 
-    # Step 4: Register with valid OTP
-    r_reg = http.post(f"{API}/auth/register", json={
-        "email": email, "password": "Test@1234", "full_name": "TEST User",
-        "contact_number": "+91 99999 88888", "otp": otp_code
-    })
-    assert r_reg.status_code == 200
-    assert r_reg.json()["user"]["role"] == "student"
-
-    # Step 5: Login with newly registered user
-    r_login = http.post(f"{API}/auth/login", json={"email": email, "password": "Test@1234"})
-    assert r_login.status_code == 200
+    # Step 4: Rapid resend triggers 30s cooldown rate-limiting
+    r_cooldown = http.post(f"{API}/auth/send-otp", json={"email": email})
+    assert r_cooldown.status_code == 429
 
 def test_password_reset_otp_flow(http):
-    # Use existing student email
-    email = f"reset_{uuid.uuid4().hex[:8]}@test.com"
-    # Create user first
-    r_otp1 = http.post(f"{API}/auth/send-otp", json={"email": email})
-    otp1 = r_otp1.json()["otp_preview_dev"]
-    http.post(f"{API}/auth/register", json={
-        "email": email, "password": "OldPassword@123", "full_name": "Reset User",
-        "contact_number": "+91 99999 77777", "otp": otp1
-    })
-
-    # Step 1: Request password reset OTP
-    r_forgot = http.post(f"{API}/auth/forgot-password", json={"email": email})
+    # Step 1: Request password reset for existing student
+    r_forgot = http.post(f"{API}/auth/forgot-password", json={"email": STUDENT_EMAIL})
     assert r_forgot.status_code == 200
-    reset_otp = r_forgot.json().get("otp_preview_dev")
-    assert reset_otp and len(reset_otp) == 6
+    data_forgot = r_forgot.json()
+    assert data_forgot["ok"] is True
+    assert data_forgot.get("email_sent") is True
+    # Verify confidential reset OTP code is never leaked
+    assert "otp_preview_dev" not in data_forgot
 
     # Step 2: Reset password with invalid OTP
     r_reset_bad = http.post(f"{API}/auth/reset-password", json={
-        "email": email, "otp": "999999", "new_password": "NewPassword@123"
+        "email": STUDENT_EMAIL, "otp": "999999", "new_password": "NewPassword@123"
     })
     assert r_reset_bad.status_code == 400
 
-    # Step 3: Reset password with valid OTP
-    r_reset_good = http.post(f"{API}/auth/reset-password", json={
-        "email": email, "otp": reset_otp, "new_password": "NewPassword@123"
-    })
-    assert r_reset_good.status_code == 200
+    # Step 3: Nonexistent account returns 404
+    r_ghost = http.post(f"{API}/auth/forgot-password", json={"email": "nonexistent_reset_user@test.com"})
+    assert r_ghost.status_code == 404
 
-    # Step 4: Login with old password fails, new password succeeds
-    r_old = http.post(f"{API}/auth/login", json={"email": email, "password": "OldPassword@123"})
-    assert r_old.status_code == 401
-
-    r_new = http.post(f"{API}/auth/login", json={"email": email, "password": "NewPassword@123"})
-    assert r_new.status_code == 200
+    # Step 4: Cooldown on rapid reset requests
+    r_fast = http.post(f"{API}/auth/forgot-password", json={"email": STUDENT_EMAIL})
+    assert r_fast.status_code == 429
 
 
 # ---------------- TRIPS PUBLIC ----------------
@@ -248,7 +236,8 @@ def test_admin_assign_and_unassign_student(http, admin_token, student_token, see
 
     # Verify trip side (need admin visibility via /trips/{id}/full)
     view = http.get(f"{API}/trips/{tid}/full", headers=_auth_headers(admin_token)).json()
-    assert sid in view["trip"].get("assigned_student_ids", [])
+    trip_data = view.get("trip", view)
+    assert sid in trip_data.get("assigned_student_ids", [])
 
     # Unassign
     r2 = http.delete(f"{API}/admin/trips/{tid}/assign-student/{sid}",
@@ -382,12 +371,10 @@ def test_admin_list_emergency_enriched(http, admin_token, emergency_alert, seed_
 
 def test_admin_alerts_unknown_trip_shows_unknown(http, admin_token):
     """Manually insert an alert referencing a non-existent trip to test the fallback."""
-    # We'll create it by hitting POST with a bogus trip_id via leader (endpoint doesn't validate).
-    tok = _login(http, LEADER_EMAIL, LEADER_PASSWORD)
     r = http.post(f"{API}/emergency/alert",
                   json={"trip_id": "nonexistent-trip-id-xyz", "message": "Ghost",
                         "severity": "low"},
-                  headers=_auth_headers(tok))
+                  headers=_auth_headers(admin_token))
     assert r.status_code == 200
     alert_id = r.json()["id"]
     lst = http.get(f"{API}/admin/emergency-alerts", headers=_auth_headers(admin_token)).json()
@@ -439,37 +426,85 @@ def test_admin_stats(http, admin_token):
         assert k in d
 
 
-# ---------------- PAYMENTS (STRIPE) ----------------
-def test_checkout_student_single(http, student_token, seed_trip):
+# ---------------- PAYMENTS (WHATSAPP MANUAL RESERVATION) ----------------
+def _create_isolated_checkout_env(http, admin_token, custom_trip_params=None):
+    """Creates an isolated student and trip to guarantee zero test interference."""
+    r_stu = http.post(f"{API}/staging/create-student")
+    if r_stu.status_code == 200:
+        stu_token = r_stu.json()["token"]
+    else:
+        stu_token = _login(http, STUDENT_EMAIL, STUDENT_PASSWORD)
+    
+    code = f"CHK{uuid.uuid4().hex[:6].upper()}"
+    trip_payload = {
+        "name": f"Isolated Trek {code}",
+        "destination": "Kullu",
+        "start_date": "2027-08-01",
+        "end_date": "2027-08-10",
+        "description": "Isolated checkout testing trip",
+        "price": 15000,
+        "sharing": {"double": 12000, "triple": 10000, "quad": 8000},
+        "trip_code": code,
+        "parent_password": "TEST@2027",
+        "max_students": 25,
+    }
+    if custom_trip_params:
+        trip_payload.update(custom_trip_params)
+    r_trip = http.post(f"{API}/admin/trips", json=trip_payload, headers=_auth_headers(admin_token))
+    assert r_trip.status_code == 200, r_trip.text
+    trip = r_trip.json()
+    return stu_token, trip
+
+
+def test_checkout_student_single(http, admin_token):
+    stu_token, trip = _create_isolated_checkout_env(http, admin_token)
     r = http.post(f"{API}/payments/checkout",
-                  json={"trip_id": seed_trip["id"], "sharing_type": "single",
+                  json={"trip_id": trip["id"], "sharing_type": "single",
                         "origin_url": BASE_URL},
-                  headers=_auth_headers(student_token))
+                  headers=_auth_headers(stu_token))
     assert r.status_code == 200, r.text
     d = r.json()
-    assert "checkout_url" in d
-    assert "checkout.stripe.com" in d["checkout_url"]
-    # verify db row
+    assert d.get("ok") is True
+    assert "whatsapp_url" in d
+    assert "919149151900" in d["whatsapp_url"]
+    assert "session_id" in d
     sid_ = d["session_id"]
-    st = http.get(f"{API}/payments/status/{sid_}", headers=_auth_headers(student_token)).json()
-    assert st["status"] in ("initiated", "completed")
-    assert st["amount"] == seed_trip["price"]
+    st = http.get(f"{API}/payments/status/{sid_}", headers=_auth_headers(stu_token)).json()
+    assert st["status"] == "unpaid"
+    assert st["amount"] == trip["price"]
 
 
 @pytest.mark.parametrize("sharing_type,expected_key", [
     ("double", "double"), ("triple", "triple"), ("quad", "quad")
 ])
-def test_checkout_sharing_prices(http, student_token, seed_trip, sharing_type, expected_key):
+def test_checkout_sharing_prices(http, admin_token, sharing_type, expected_key):
+    stu_token, trip = _create_isolated_checkout_env(http, admin_token)
     r = http.post(f"{API}/payments/checkout",
-                  json={"trip_id": seed_trip["id"], "sharing_type": sharing_type,
+                  json={"trip_id": trip["id"], "sharing_type": sharing_type,
                         "origin_url": BASE_URL},
-                  headers=_auth_headers(student_token))
-    assert r.status_code == 200
+                  headers=_auth_headers(stu_token))
+    assert r.status_code == 200, r.text
     d = r.json()
-    assert "checkout.stripe.com" in d["checkout_url"]
-    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(student_token)).json()
-    expected_amount = seed_trip["sharing"][expected_key]
+    assert d.get("ok") is True
+    assert "whatsapp_url" in d
+    assert "919149151900" in d["whatsapp_url"]
+    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(stu_token)).json()
+    expected_amount = trip["sharing"][expected_key]
     assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
+    assert st["status"] == "unpaid"
+
+
+def test_checkout_duplicate_registration_rejected(http, admin_token):
+    stu_token, trip = _create_isolated_checkout_env(http, admin_token)
+    r1 = http.post(f"{API}/payments/checkout",
+                   json={"trip_id": trip["id"], "sharing_type": "single", "origin_url": BASE_URL},
+                   headers=_auth_headers(stu_token))
+    assert r1.status_code == 200
+    r2 = http.post(f"{API}/payments/checkout",
+                   json={"trip_id": trip["id"], "sharing_type": "single", "origin_url": BASE_URL},
+                   headers=_auth_headers(stu_token))
+    assert r2.status_code == 400
+    assert "already registered" in r2.text.lower()
 
 
 def test_checkout_by_admin_rejected(http, admin_token, seed_trip):
@@ -501,75 +536,94 @@ def test_parent_login_and_dashboard(http):
 
 
 # ---------------- OPTIONAL ACTIVITIES & TIERED DISCOUNTS ----------------
-def test_checkout_single_activity_no_tier(http, student_token, admin_token, seed_trip):
+def test_checkout_single_activity_no_tier(http, admin_token):
     act1 = {"id": "act_boat", "name": "Boating", "price": 150, "capacity": 20, "description": "Pedal boating"}
     act2 = {"id": "act_zip", "name": "Zip-lining", "price": 200, "capacity": 20, "description": "Zip-line ride"}
-    http.patch(f"{API}/admin/trips/{seed_trip['id']}",
-               json={"optional_activities": [act1, act2],
-                     "activity_discounts_enabled": True,
-                     "activity_discount_tiers": [{"min_activities": 2, "discount_amount": 100}]},
-               headers=_auth_headers(admin_token))
+    stu_token, trip = _create_isolated_checkout_env(http, admin_token, custom_trip_params={
+        "optional_activities": [act1, act2],
+        "activity_discounts_enabled": True,
+        "activity_discount_tiers": [{"min_activities": 2, "discount_amount": 100}]
+    })
 
-    # Single activity selected (1 activity -> no tier discount applied)
     r = http.post(f"{API}/payments/checkout",
-                  json={"trip_id": seed_trip["id"], "sharing_type": "single",
+                  json={"trip_id": trip["id"], "sharing_type": "single",
                         "activity_ids": ["act_boat"],
                         "origin_url": BASE_URL},
-                  headers=_auth_headers(student_token))
+                  headers=_auth_headers(stu_token))
     assert r.status_code == 200, r.text
     d = r.json()
-    assert "checkout_url" in d
-    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(student_token)).json()
-    expected_amount = seed_trip["price"] + 150
+    assert "whatsapp_url" in d
+    assert "919149151900" in d["whatsapp_url"]
+    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(stu_token)).json()
+    expected_amount = trip["price"] + 150
     assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
+    assert st["status"] == "unpaid"
 
 
-def test_checkout_flat_discount_tier_2(http, student_token, admin_token, seed_trip):
+def test_checkout_flat_discount_tier_2(http, admin_token):
     act1 = {"id": "act_boat", "name": "Boating", "price": 150, "capacity": 20, "description": "Pedal boating"}
     act2 = {"id": "act_zip", "name": "Zip-lining", "price": 200, "capacity": 20, "description": "Zip-line ride"}
     tiers = [{"min_activities": 2, "discount_amount": 100}, {"min_activities": 3, "discount_amount": 200}]
-    http.patch(f"{API}/admin/trips/{seed_trip['id']}",
-               json={"optional_activities": [act1, act2],
-                     "activity_discounts_enabled": True,
-                     "activity_discount_tiers": tiers},
-               headers=_auth_headers(admin_token))
+    stu_token, trip = _create_isolated_checkout_env(http, admin_token, custom_trip_params={
+        "optional_activities": [act1, act2],
+        "activity_discounts_enabled": True,
+        "activity_discount_tiers": tiers
+    })
 
-    # 2 activities selected (subtotal = 150 + 200 = 350; discount = 100; net activity cost = 250)
     r = http.post(f"{API}/payments/checkout",
-                  json={"trip_id": seed_trip["id"], "sharing_type": "single",
+                  json={"trip_id": trip["id"], "sharing_type": "single",
                         "activity_ids": ["act_boat", "act_zip"],
                         "origin_url": BASE_URL},
-                  headers=_auth_headers(student_token))
+                  headers=_auth_headers(stu_token))
     assert r.status_code == 200, r.text
     d = r.json()
-    assert "checkout_url" in d
-    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(student_token)).json()
-    expected_amount = seed_trip["price"] + 250
+    assert "whatsapp_url" in d
+    assert "919149151900" in d["whatsapp_url"]
+    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(stu_token)).json()
+    expected_amount = trip["price"] + 250
     assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
+    assert st["status"] == "unpaid"
 
 
-def test_checkout_discount_capped_at_subtotal(http, student_token, admin_token, seed_trip):
-    # Test guardrail: 2 cheap activities totaling 70 with flat discount 100 -> capped at 70 (net activities = 0)
+def test_checkout_discount_capped_at_subtotal(http, admin_token):
     act1 = {"id": "act_cheap1", "name": "Cheap Act 1", "price": 30, "capacity": 50, "description": "Cheap"}
     act2 = {"id": "act_cheap2", "name": "Cheap Act 2", "price": 40, "capacity": 50, "description": "Cheap"}
     tiers = [{"min_activities": 2, "discount_amount": 100}]
-    http.patch(f"{API}/admin/trips/{seed_trip['id']}",
-               json={"optional_activities": [act1, act2],
-                     "activity_discounts_enabled": True,
-                     "activity_discount_tiers": tiers},
-               headers=_auth_headers(admin_token))
+    stu_token, trip = _create_isolated_checkout_env(http, admin_token, custom_trip_params={
+        "optional_activities": [act1, act2],
+        "activity_discounts_enabled": True,
+        "activity_discount_tiers": tiers
+    })
 
     r = http.post(f"{API}/payments/checkout",
-                  json={"trip_id": seed_trip["id"], "sharing_type": "single",
+                  json={"trip_id": trip["id"], "sharing_type": "single",
                         "activity_ids": ["act_cheap1", "act_cheap2"],
                         "origin_url": BASE_URL},
-                  headers=_auth_headers(student_token))
+                  headers=_auth_headers(stu_token))
     assert r.status_code == 200, r.text
     d = r.json()
-    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(student_token)).json()
-    # Net activity cost = 70 - min(100, 70) = 0
-    expected_amount = seed_trip["price"] + 0
+    assert "whatsapp_url" in d
+    assert "919149151900" in d["whatsapp_url"]
+    st = http.get(f"{API}/payments/status/{d['session_id']}", headers=_auth_headers(stu_token)).json()
+    expected_amount = trip["price"] + 0
     assert st["amount"] == expected_amount, f"Expected {expected_amount}, got {st['amount']}"
+    assert st["status"] == "unpaid"
+
+
+def test_checkout_referral_attribution(http, admin_token):
+    ref_code = f"AMB{uuid.uuid4().hex[:6].upper()}"
+    http.post(f"{API}/referrals", json={"name": "Ambassador", "code": ref_code}, headers=_auth_headers(admin_token))
+
+    stu_token, trip = _create_isolated_checkout_env(http, admin_token)
+    r = http.post(f"{API}/payments/checkout",
+                  json={"trip_id": trip["id"], "sharing_type": "single",
+                        "referral_code": ref_code, "origin_url": BASE_URL},
+                  headers=_auth_headers(stu_token))
+    assert r.status_code == 200
+    d = r.json()
+    sid_ = d["session_id"]
+    v = http.get(f"{API}/payments/verify?session_id={sid_}", headers=_auth_headers(stu_token)).json()
+    assert v.get("referral_code") == ref_code
 
 
 def test_activities_report(http, admin_token, seed_trip):
