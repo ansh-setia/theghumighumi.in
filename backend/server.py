@@ -3693,6 +3693,7 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "session_id": session_id,
         "message": f"Successfully reserved seat in {trip['name']}!",
         "whatsapp_url": wa_url,
+        "whatsapp_number": "+91 9149151900",
         "profile_complete": profile_complete,
         "booking": {
             "session_id": session_id,
