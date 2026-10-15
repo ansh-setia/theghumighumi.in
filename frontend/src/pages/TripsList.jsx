@@ -31,7 +31,7 @@ export default function TripsList() {
 
   // Dynamic category mapping based on keywords
   function getCategory(t) {
-    const text = (t.name + " " + t.destination + " " + t.description).toLowerCase();
+    const text = ((t.name || "") + " " + (t.destination || "") + " " + (t.description || "")).toLowerCase();
     if (text.includes("spiti") || text.includes("lahaul") || text.includes("manali") || text.includes("himalaya") || text.includes("mountain") || text.includes("altitude") || text.includes("trek")) {
       return "High Altitude";
     }

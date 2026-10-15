@@ -76,19 +76,21 @@ SENTRY_DSN = os.environ.get(
     "SENTRY_DSN",
     "https://f5c8e5631a7603ff549ed859742ec5a4@o4512242458492928.ingest.us.sentry.io/4512242458492928"
 )
+SENTRY_ENVIRONMENT = os.environ.get("SENTRY_ENVIRONMENT", "production").strip() or "production"
 
 if SENTRY_DSN:
     try:
         import sentry_sdk
         sentry_sdk.init(
             dsn=SENTRY_DSN,
-            send_default_pii=True,
+            environment=SENTRY_ENVIRONMENT,
+            send_default_pii=False,
             enable_logs=True,
-            traces_sample_rate=1.0,
-            profile_session_sample_rate=1.0,
+            traces_sample_rate=0.2,
+            profile_session_sample_rate=0.2,
             profile_lifecycle="trace",
         )
-        logger.info("Sentry SDK initialized successfully for GhumiGhumi API.")
+        logger.info(f"Sentry SDK initialized successfully for GhumiGhumi API (environment: {SENTRY_ENVIRONMENT}).")
     except ImportError:
         logger.warning("sentry-sdk package not installed. Sentry tracking is disabled.")
     except Exception as e:
@@ -606,6 +608,93 @@ def check_rate_limit(key: str, max_requests: int = 5, window_seconds: int = 60):
     valid_timestamps.append(now)
     _rate_limit_store[key] = valid_timestamps
 
+_account_failed_login_store: dict = {}
+
+def _normalize_failed_login_key(key: str) -> str:
+    k = (key or "").strip().lower()
+    if k.startswith("failed_login:"):
+        return k[13:].strip().lower()
+    return k
+
+async def record_failed_login(key: str, window_seconds: int = 60):
+    norm_key = _normalize_failed_login_key(key)
+    now = time.time()
+    cutoff = now - window_seconds
+    
+    # 1. Update in-memory fallback for local worker resilience
+    timestamps = _account_failed_login_store.get(norm_key, [])
+    valid_timestamps = [t for t in timestamps if t > cutoff]
+    valid_timestamps.append(now)
+    _account_failed_login_store[norm_key] = valid_timestamps
+    
+    # 2. Update MongoDB collection atomically for multi-worker / multi-instance consistency
+    try:
+        if db is not None:
+            await db.login_failures.update_one(
+                {"_id": norm_key},
+                {
+                    "$push": {
+                        "timestamps": {
+                            "$each": [now],
+                            "$slice": -20
+                        }
+                    },
+                    "$set": {"updated_at": datetime.now(timezone.utc)}
+                },
+                upsert=True
+            )
+    except Exception as e:
+        logger.warning(f"Error persisting failed login attempt to db.login_failures: {e}")
+
+async def check_failed_login_limit(key: str, max_failures: int = 5, window_seconds: int = 60):
+    norm_key = _normalize_failed_login_key(key)
+    now = time.time()
+    cutoff = now - window_seconds
+    
+    db_queried = False
+    db_timestamps = []
+
+    # Primary: Query shared MongoDB collection (authoritative across all workers)
+    if db is not None:
+        try:
+            doc = await db.login_failures.find_one({"_id": norm_key})
+            db_queried = True
+            if doc and "timestamps" in doc:
+                db_timestamps = [t for t in doc["timestamps"] if isinstance(t, (int, float)) and t > cutoff]
+        except Exception as e:
+            logger.warning(f"Database error checking db.login_failures for {norm_key}: {e}; applying outage policy")
+            db_queried = False
+
+    if db_queried:
+        # Authoritative database result: do NOT trust or fall back to local memory if empty
+        if len(db_timestamps) >= max_failures:
+            retry_after = int(window_seconds - (now - db_timestamps[0]))
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed login attempts for this account. Please try again in {max(1, retry_after)} seconds."
+            )
+        return
+
+    # Database outage / uninitialized DB fallback policy:
+    # 1. Fail-closed: if this worker locally observed >= max_failures, block the request to protect account
+    local_timestamps = [t for t in _account_failed_login_store.get(norm_key, []) if t > cutoff]
+    if len(local_timestamps) >= max_failures:
+        retry_after = int(window_seconds - (now - local_timestamps[0]))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed login attempts for this account (enforced locally). Please try again in {max(1, retry_after)} seconds."
+        )
+    # 2. Fail-open: if local memory does not show abuse, allow the request to proceed to downstream authentication
+
+async def clear_failed_logins(key: str):
+    norm_key = _normalize_failed_login_key(key)
+    _account_failed_login_store.pop(norm_key, None)
+    try:
+        if db is not None:
+            await db.login_failures.delete_one({"_id": norm_key})
+    except Exception as e:
+        logger.warning(f"Error clearing failed logins from db.login_failures: {e}")
+
 def new_id() -> str:
     return str(uuid.uuid4())
 
@@ -894,7 +983,7 @@ class TripCreate(BaseModel):
     destination: str
     start_date: str
     end_date: str
-    description: str
+    description: Optional[str] = ""
     price: float
     sharing: TripSharing = TripSharing()
     early_bird_enabled: Optional[bool] = False
@@ -1396,17 +1485,18 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
 @api.post("/auth/login")
 async def login(req: LoginRequest, request: Request):
     ip = get_client_ip(request)
-    check_rate_limit(f"login:{ip}", max_requests=5, window_seconds=60)
+    check_rate_limit(f"login:{ip}", max_requests=30, window_seconds=60)
     email = clean_email(req.email)
+    await check_failed_login_limit(email, max_failures=5, window_seconds=60)
     user = await db.users.find_one({"email": email}, {"_id": 0})
-    if user and user.get("auth_provider") == "google" and not user.get("password_hash"):
-        raise HTTPException(400, "This account was registered using Google Sign-In. Please sign in with Google or reset your password.")
-    if not user or not verify_password(req.password, user.get("password_hash", "")):
+    if not user or not user.get("password_hash") or not verify_password(req.password, user.get("password_hash", "")):
+        await record_failed_login(email)
         raise HTTPException(401, "Invalid email or password")
+    await clear_failed_logins(email)
     token = create_token(user["id"], user["role"], email)
     return {"access_token": token, "user": {
         "id": user["id"], "email": user["email"],
-        "full_name": user["full_name"], "role": user["role"]
+        "full_name": user.get("full_name") or email.split("@")[0].title(), "role": user["role"]
     }}
 
 @api.post("/auth/google")
@@ -1482,6 +1572,7 @@ async def google_auth(req: GoogleAuthRequest, request: Request, background_tasks
         if update_fields:
             await db.users.update_one({"id": user["id"]}, {"$set": update_fields})
 
+        await clear_failed_logins(user["email"])
         token = create_token(user["id"], user["role"], user["email"])
         return {
             "access_token": token,
@@ -1537,6 +1628,7 @@ async def google_auth(req: GoogleAuthRequest, request: Request, background_tasks
     welcome_html = render_welcome_membership_email(full_name)
     background_tasks.add_task(send_email_async, email, "Welcome to Ghumi Ghumi Membership", welcome_html)
 
+    await clear_failed_logins(email)
     token = create_token(uid, "student", email)
     return {
         "access_token": token,
@@ -1851,7 +1943,7 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
         "destination": req.destination,
         "start_date": req.start_date,
         "end_date": req.end_date,
-        "description": req.description,
+        "description": req.description or "",
         "price": req.price,
         "sharing": req.sharing.model_dump(),
         "early_bird_enabled": bool(req.early_bird_enabled),
@@ -3910,6 +4002,8 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "session_id": session_id,
         "message": f"Successfully reserved seat in {trip['name']}!",
         "whatsapp_url": wa_url,
+        "whatsapp_link": wa_url,
+        "whatsapp_number": "+91 9149151900",
         "profile_complete": profile_complete,
         "booking": {
             "session_id": session_id,
@@ -3922,6 +4016,9 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
             "student_name": student_name,
             "student_contact": student_phone,
             "student_email": student_email,
+            "whatsapp_url": wa_url,
+            "whatsapp_link": wa_url,
+            "whatsapp_number": "+91 9149151900",
         }
     }
 
