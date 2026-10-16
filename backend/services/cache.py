@@ -34,3 +34,5 @@ def invalidate_cache(prefix_or_key: str = "") -> None:
     keys_to_remove = [k for k in _memory_cache if k.startswith(prefix_or_key)]
     for k in keys_to_remove:
         _memory_cache.pop(k, None)
+    if prefix_or_key in ("public_trips", "admin_enrollments_list", "admin_stats"):
+        _memory_cache.pop("trip_enrollment_counts_map", None)

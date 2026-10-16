@@ -1678,6 +1678,13 @@ async def parent_login(req: ParentLoginRequest, request: Request):
 # ---------- TRIP ROUTES (PARALLELIZED & CACHED) ----------
 import re
 
+KNOWN_SLUG_ALIASES = {
+    "shimla-kufri-2d-1n": "shimla-kufri",
+    "kasauli-day-out": "kasauli-day-out-27-sep",
+    "kasauli-day-out-16aug": "kasauli-day-out-27-sep",
+    "kasauli-day-out-26-sep": "kasauli-day-out-27-sep",
+}
+
 def generate_slug(name: str) -> str:
     s = name.lower()
     s = re.sub(r'[^a-z0-9]+', '-', s)
@@ -1708,20 +1715,29 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
     }
     if not full_details:
         proj.update({
-            "checkpoints": 0, "waypoints": 0, "route_polyline": 0, "description": 0,
+            "checkpoints": 0, "waypoints": 0, "route_polyline": 0,
+            "optional_activities": 0, "hotels": 0, "travel_details": 0,
+            "departure_data": 0, "destination_data": 0,
+            "inclusions": 0, "exclusions": 0,
             "images": {"$slice": 1}
         })
     
     trips_fut = db.trips.find(q, proj).sort("start_date", -1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
-    counts_fut = db.students.aggregate([
-        {"$unwind": "$trip_ids"},
-        {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
-    ]).to_list(1000)
-
-    raw_trips, counts_list = await asyncio.gather(trips_fut, counts_fut)
+    
+    cached_counts_map = get_cache("trip_enrollment_counts_map")
+    if cached_counts_map is not None:
+        raw_trips = await trips_fut
+        counts_map = cached_counts_map
+    else:
+        counts_fut = db.students.aggregate([
+            {"$unwind": "$trip_ids"},
+            {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
+        ]).to_list(1000)
+        raw_trips, counts_list = await asyncio.gather(trips_fut, counts_fut)
+        counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
+        set_cache("trip_enrollment_counts_map", counts_map, ttl_seconds=60)
+    
     t_db = time.perf_counter()
-
-    counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
 
     trips = []
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1748,25 +1764,35 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
 async def get_trip_public(trip_id_or_slug: str):
     decoded_param = urllib.parse.unquote(trip_id_or_slug).strip()
     norm_param = generate_slug(decoded_param)
+    alias_target = (
+        KNOWN_SLUG_ALIASES.get(norm_param) or
+        KNOWN_SLUG_ALIASES.get(trip_id_or_slug) or
+        KNOWN_SLUG_ALIASES.get(decoded_param)
+    )
 
     # Multi-key cache lookup for instant 0ms responses
     cached = (
         get_cache(f"trip_detail:{trip_id_or_slug}") or
         get_cache(f"trip_detail:{norm_param}") or
-        get_cache(f"trip_detail:{decoded_param}")
+        get_cache(f"trip_detail:{decoded_param}") or
+        (get_cache(f"trip_detail:{alias_target}") if alias_target else None)
     )
     if cached:
         return cached
 
+    lookup_or = [
+        {"slug": trip_id_or_slug},
+        {"slug": decoded_param},
+        {"slug": norm_param},
+        {"id": trip_id_or_slug},
+        {"id": decoded_param}
+    ]
+    if alias_target:
+        lookup_or.extend([{"slug": alias_target}, {"id": alias_target}])
+
     # 1. Direct lookup by slug or id (indexed fields first, avoiding regex overhead)
     trip = await db.trips.find_one(
-        {"$or": [
-            {"slug": trip_id_or_slug},
-            {"slug": decoded_param},
-            {"slug": norm_param},
-            {"id": trip_id_or_slug},
-            {"id": decoded_param}
-        ]},
+        {"$or": lookup_or},
         {"_id": 0, "parent_password_hash": 0}
     )
 
@@ -1777,19 +1803,21 @@ async def get_trip_public(trip_id_or_slug: str):
             {"_id": 0, "parent_password_hash": 0}
         )
 
-    # 2. Fallback: match normalized slug against all trip names
+    # 2. Fallback: match normalized slug against lightweight projection of all trips (avoid loading 2MB+ docs)
     if not trip:
-        all_trips = await db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).to_list(1000)
+        all_trips = await db.trips.find({}, {"_id": 0, "id": 1, "slug": 1, "name": 1}).to_list(1000)
+        matched_id = None
         for t in all_trips:
             computed = t.get("slug") or generate_slug(t.get("name", ""))
             raw_name_slug = generate_slug(t.get("name", ""))
             if (computed == norm_param or computed == decoded_param or 
                 raw_name_slug == norm_param or raw_name_slug == decoded_param or
-                t.get("id") == decoded_param or t.get("id") == trip_id_or_slug):
-                trip = t
-                if not t.get("slug"):
-                    await db.trips.update_one({"id": trip["id"]}, {"$set": {"slug": computed}})
+                t.get("id") == decoded_param or t.get("id") == trip_id_or_slug or
+                (alias_target and (computed == alias_target or t.get("id") == alias_target))):
+                matched_id = t.get("id")
                 break
+        if matched_id:
+            trip = await db.trips.find_one({"id": matched_id}, {"_id": 0, "parent_password_hash": 0})
 
     if not trip:
         raise HTTPException(404, "Trip not found")
@@ -1874,6 +1902,8 @@ async def get_trip_public(trip_id_or_slug: str):
     set_cache(f"trip_detail:{real_trip_id}", trip, ttl_seconds=300)
     if trip.get("slug"):
         set_cache(f"trip_detail:{trip['slug']}", trip, ttl_seconds=300)
+    if alias_target:
+        set_cache(f"trip_detail:{alias_target}", trip, ttl_seconds=300)
 
     return trip
 
@@ -2076,9 +2106,13 @@ def is_promo_active_time(start_str: str | None, end_str: str | None) -> bool:
 # ---------- FEATURED TRIP PROMOTION ENDPOINTS ----------
 @api.get("/featured-promo")
 async def get_public_featured_promo():
+    cached = get_cache("public_featured_promo")
+    if cached is not None:
+        return cached
+
     config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
     if not config:
-        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0}) or await db.trips.find_one({}, {"_id": 0})
+        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "id": 1}) or await db.trips.find_one({}, {"_id": 0, "id": 1})
         config = {
             "id": "featured_promo",
             "enabled": True,
@@ -2091,25 +2125,38 @@ async def get_public_featured_promo():
 
     is_enabled = bool(config.get("enabled", True))
     if not is_enabled:
-        return {"active": False, "config": config, "trip": None}
+        res = {"active": False, "config": config, "trip": None}
+        set_cache("public_featured_promo", res, ttl_seconds=180)
+        return res
 
     if not is_promo_active_time(config.get("promo_start"), config.get("promo_end")):
-        return {"active": False, "config": config, "trip": None}
+        res = {"active": False, "config": config, "trip": None}
+        set_cache("public_featured_promo", res, ttl_seconds=180)
+        return res
 
     trip_id = config.get("trip_id")
+    trip_proj = {
+        "_id": 0, "parent_password_hash": 0, "itinerary": 0,
+        "optional_activities": 0, "hotels": 0, "travel_details": 0,
+        "departure_data": 0, "destination_data": 0, "inclusions": 0, "exclusions": 0,
+        "checkpoints": 0, "waypoints": 0, "route_polyline": 0,
+        "images": {"$slice": 1}
+    }
     trip = None
     if trip_id:
-        trip = await db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
+        trip = await db.trips.find_one({"id": trip_id}, trip_proj)
         
     if not trip:
-        trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0})
+        trip = await db.trips.find_one({"status": "upcoming"}, trip_proj)
     if not trip:
-        trip = await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
+        trip = await db.trips.find_one({}, trip_proj)
 
     if not trip:
-        return {"active": False, "config": config, "trip": None}
+        res = {"active": False, "config": config, "trip": None}
+        set_cache("public_featured_promo", res, ttl_seconds=15)
+        return res
 
-    return {
+    res = {
         "active": True,
         "config": {
             **config,
@@ -2119,12 +2166,14 @@ async def get_public_featured_promo():
         },
         "trip": trip
     }
+    set_cache("public_featured_promo", res, ttl_seconds=180)
+    return res
 
 @api.get("/admin/featured-promo")
 async def get_admin_featured_promo(admin: dict = Depends(require_roles("admin"))):
     config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
     if not config or not config.get("trip_id"):
-        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0}) or await db.trips.find_one({}, {"_id": 0})
+        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "id": 1}) or await db.trips.find_one({}, {"_id": 0, "id": 1})
         config = {
             "id": "featured_promo",
             "enabled": True,
@@ -2151,6 +2200,7 @@ async def update_admin_featured_promo(body: dict, admin: dict = Depends(require_
     }
     await db.promotions.update_one({"id": "featured_promo"}, {"$set": doc}, upsert=True)
     invalidate_cache("public_trips")
+    invalidate_cache("public_featured_promo")
     return {"ok": True, "config": doc}
 
 @api.delete("/admin/trips/{trip_id}")
@@ -4130,6 +4180,10 @@ async def get_my_trip_feedback(trip_id: str, user: dict = Depends(get_current_us
 
 @api.get("/reviews/featured")
 async def get_featured_public_reviews():
+    cached = get_cache("featured_public_reviews")
+    if cached is not None:
+        return cached
+
     reviews = await db.feedback.find({
         "status": "approved",
         "is_published": True,
@@ -4142,10 +4196,16 @@ async def get_featured_public_reviews():
             "is_published": True
         }, {"_id": 0, "user_id": 0, "booking_id": 0}).sort("rating", -1).limit(6).to_list(6)
     
+    set_cache("featured_public_reviews", reviews, ttl_seconds=300 if reviews else 15)
     return reviews
 
 @api.get("/trips/{trip_id}/reviews")
 async def get_trip_public_reviews(trip_id: str):
+    cache_key = f"trip_reviews:{trip_id}"
+    cached = get_cache(cache_key)
+    if cached is not None:
+        return cached
+
     reviews = await db.feedback.find({
         "trip_id": trip_id,
         "status": "approved",
@@ -4155,13 +4215,15 @@ async def get_trip_public_reviews(trip_id: str):
     total_reviews = len(reviews)
     avg_rating = round(sum(r.get("rating", 5) for r in reviews) / max(1, total_reviews), 1) if total_reviews else 5.0
 
-    return {
+    res = {
         "reviews": reviews,
         "statistics": {
             "total_reviews": total_reviews,
             "average_rating": avg_rating,
         }
     }
+    set_cache(cache_key, res, ttl_seconds=300)
+    return res
 
 # ---------- ADMIN FEEDBACK MODERATION ENDPOINTS ----------
 @api.get("/admin/feedback")
@@ -4197,6 +4259,9 @@ async def moderate_admin_feedback(feedback_id: str, body: FeedbackModerate, admi
 
     updates["updated_at"] = now_iso()
     await db.feedback.update_one({"id": feedback_id}, {"$set": updates})
+    invalidate_cache("featured_public_reviews")
+    invalidate_cache("trip_reviews")
+    invalidate_cache("trip_detail")
     updated = await db.feedback.find_one({"id": feedback_id}, {"_id": 0})
     return updated or {"ok": True}
 
