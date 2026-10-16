@@ -47,6 +47,9 @@ export const inr = (n) =>
 const tripDetailCache = new Map();
 
 const legacySlugMap = (idOrSlug) => {
+  if (idOrSlug === "shimla-kufri-2d-1n") {
+    return "shimla-kufri";
+  }
   if (idOrSlug === "kasauli-day-out" || idOrSlug === "kasauli-day-out-16aug" || idOrSlug === "kasauli-day-out-26-sep") {
     return "kasauli-day-out-27-sep";
   }

@@ -6,18 +6,20 @@ import AnnouncementBanner from "@/components/AnnouncementBanner";
 import TopNav from "@/components/TopNav";
 import { ProtectedRoute, ParentRoute } from "@/components/ProtectedRoute";
 import Home from "@/pages/Home";
-import TripsList from "@/pages/TripsList";
-import TripDetail from "@/pages/TripDetail";
-import Safety from "@/pages/Safety";
-import BlogDetail from "@/pages/BlogDetail";
-import Contact from "@/pages/Contact";
-import Membership from "@/pages/Membership";
-import PrivacyPolicy from "@/pages/PrivacyPolicy";
-import TermsOfService from "@/pages/TermsOfService";
 import ScrollToTop from "@/components/ScrollToTop";
 import PageSkeleton from "@/components/PageSkeleton";
 import SentryErrorBoundary from "@/components/SentryErrorBoundary";
 import "@/App.css";
+
+// Route-level code splitting: lazy-load non-home pages to reduce initial bundle size
+const TripsList = lazy(() => import("@/pages/TripsList"));
+const TripDetail = lazy(() => import("@/pages/TripDetail"));
+const Safety = lazy(() => import("@/pages/Safety"));
+const BlogDetail = lazy(() => import("@/pages/BlogDetail"));
+const Contact = lazy(() => import("@/pages/Contact"));
+const Membership = lazy(() => import("@/pages/Membership"));
+const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
+const TermsOfService = lazy(() => import("@/pages/TermsOfService"));
 
 // Lazy-load authenticated dashboards and account workflows
 const Login = lazy(() => import("@/pages/Login"));

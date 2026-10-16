@@ -76,19 +76,21 @@ SENTRY_DSN = os.environ.get(
     "SENTRY_DSN",
     "https://f5c8e5631a7603ff549ed859742ec5a4@o4512242458492928.ingest.us.sentry.io/4512242458492928"
 )
+SENTRY_ENVIRONMENT = os.environ.get("SENTRY_ENVIRONMENT", "production").strip() or "production"
 
 if SENTRY_DSN:
     try:
         import sentry_sdk
         sentry_sdk.init(
             dsn=SENTRY_DSN,
-            send_default_pii=True,
+            environment=SENTRY_ENVIRONMENT,
+            send_default_pii=False,
             enable_logs=True,
-            traces_sample_rate=1.0,
-            profile_session_sample_rate=1.0,
+            traces_sample_rate=0.2,
+            profile_session_sample_rate=0.2,
             profile_lifecycle="trace",
         )
-        logger.info("Sentry SDK initialized successfully for GhumiGhumi API.")
+        logger.info(f"Sentry SDK initialized successfully for GhumiGhumi API (environment: {SENTRY_ENVIRONMENT}).")
     except ImportError:
         logger.warning("sentry-sdk package not installed. Sentry tracking is disabled.")
     except Exception as e:
@@ -606,6 +608,93 @@ def check_rate_limit(key: str, max_requests: int = 5, window_seconds: int = 60):
     valid_timestamps.append(now)
     _rate_limit_store[key] = valid_timestamps
 
+_account_failed_login_store: dict = {}
+
+def _normalize_failed_login_key(key: str) -> str:
+    k = (key or "").strip().lower()
+    if k.startswith("failed_login:"):
+        return k[13:].strip().lower()
+    return k
+
+async def record_failed_login(key: str, window_seconds: int = 60):
+    norm_key = _normalize_failed_login_key(key)
+    now = time.time()
+    cutoff = now - window_seconds
+    
+    # 1. Update in-memory fallback for local worker resilience
+    timestamps = _account_failed_login_store.get(norm_key, [])
+    valid_timestamps = [t for t in timestamps if t > cutoff]
+    valid_timestamps.append(now)
+    _account_failed_login_store[norm_key] = valid_timestamps
+    
+    # 2. Update MongoDB collection atomically for multi-worker / multi-instance consistency
+    try:
+        if db is not None:
+            await db.login_failures.update_one(
+                {"_id": norm_key},
+                {
+                    "$push": {
+                        "timestamps": {
+                            "$each": [now],
+                            "$slice": -20
+                        }
+                    },
+                    "$set": {"updated_at": datetime.now(timezone.utc)}
+                },
+                upsert=True
+            )
+    except Exception as e:
+        logger.warning(f"Error persisting failed login attempt to db.login_failures: {e}")
+
+async def check_failed_login_limit(key: str, max_failures: int = 5, window_seconds: int = 60):
+    norm_key = _normalize_failed_login_key(key)
+    now = time.time()
+    cutoff = now - window_seconds
+    
+    db_queried = False
+    db_timestamps = []
+
+    # Primary: Query shared MongoDB collection (authoritative across all workers)
+    if db is not None:
+        try:
+            doc = await db.login_failures.find_one({"_id": norm_key})
+            db_queried = True
+            if doc and "timestamps" in doc:
+                db_timestamps = [t for t in doc["timestamps"] if isinstance(t, (int, float)) and t > cutoff]
+        except Exception as e:
+            logger.warning(f"Database error checking db.login_failures for {norm_key}: {e}; applying outage policy")
+            db_queried = False
+
+    if db_queried:
+        # Authoritative database result: do NOT trust or fall back to local memory if empty
+        if len(db_timestamps) >= max_failures:
+            retry_after = int(window_seconds - (now - db_timestamps[0]))
+            raise HTTPException(
+                status_code=429,
+                detail=f"Too many failed login attempts for this account. Please try again in {max(1, retry_after)} seconds."
+            )
+        return
+
+    # Database outage / uninitialized DB fallback policy:
+    # 1. Fail-closed: if this worker locally observed >= max_failures, block the request to protect account
+    local_timestamps = [t for t in _account_failed_login_store.get(norm_key, []) if t > cutoff]
+    if len(local_timestamps) >= max_failures:
+        retry_after = int(window_seconds - (now - local_timestamps[0]))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many failed login attempts for this account (enforced locally). Please try again in {max(1, retry_after)} seconds."
+        )
+    # 2. Fail-open: if local memory does not show abuse, allow the request to proceed to downstream authentication
+
+async def clear_failed_logins(key: str):
+    norm_key = _normalize_failed_login_key(key)
+    _account_failed_login_store.pop(norm_key, None)
+    try:
+        if db is not None:
+            await db.login_failures.delete_one({"_id": norm_key})
+    except Exception as e:
+        logger.warning(f"Error clearing failed logins from db.login_failures: {e}")
+
 def new_id() -> str:
     return str(uuid.uuid4())
 
@@ -894,7 +983,7 @@ class TripCreate(BaseModel):
     destination: str
     start_date: str
     end_date: str
-    description: str
+    description: Optional[str] = ""
     price: float
     sharing: TripSharing = TripSharing()
     early_bird_enabled: Optional[bool] = False
@@ -1396,17 +1485,18 @@ async def register(req: RegisterRequest, background_tasks: BackgroundTasks):
 @api.post("/auth/login")
 async def login(req: LoginRequest, request: Request):
     ip = get_client_ip(request)
-    check_rate_limit(f"login:{ip}", max_requests=5, window_seconds=60)
+    check_rate_limit(f"login:{ip}", max_requests=30, window_seconds=60)
     email = clean_email(req.email)
+    await check_failed_login_limit(email, max_failures=5, window_seconds=60)
     user = await db.users.find_one({"email": email}, {"_id": 0})
-    if user and user.get("auth_provider") == "google" and not user.get("password_hash"):
-        raise HTTPException(400, "This account was registered using Google Sign-In. Please sign in with Google or reset your password.")
-    if not user or not verify_password(req.password, user.get("password_hash", "")):
+    if not user or not user.get("password_hash") or not verify_password(req.password, user.get("password_hash", "")):
+        await record_failed_login(email)
         raise HTTPException(401, "Invalid email or password")
+    await clear_failed_logins(email)
     token = create_token(user["id"], user["role"], email)
     return {"access_token": token, "user": {
         "id": user["id"], "email": user["email"],
-        "full_name": user["full_name"], "role": user["role"]
+        "full_name": user.get("full_name") or email.split("@")[0].title(), "role": user["role"]
     }}
 
 @api.post("/auth/google")
@@ -1482,6 +1572,7 @@ async def google_auth(req: GoogleAuthRequest, request: Request, background_tasks
         if update_fields:
             await db.users.update_one({"id": user["id"]}, {"$set": update_fields})
 
+        await clear_failed_logins(user["email"])
         token = create_token(user["id"], user["role"], user["email"])
         return {
             "access_token": token,
@@ -1537,6 +1628,7 @@ async def google_auth(req: GoogleAuthRequest, request: Request, background_tasks
     welcome_html = render_welcome_membership_email(full_name)
     background_tasks.add_task(send_email_async, email, "Welcome to Ghumi Ghumi Membership", welcome_html)
 
+    await clear_failed_logins(email)
     token = create_token(uid, "student", email)
     return {
         "access_token": token,
@@ -1586,6 +1678,13 @@ async def parent_login(req: ParentLoginRequest, request: Request):
 # ---------- TRIP ROUTES (PARALLELIZED & CACHED) ----------
 import re
 
+KNOWN_SLUG_ALIASES = {
+    "shimla-kufri-2d-1n": "shimla-kufri",
+    "kasauli-day-out": "kasauli-day-out-27-sep",
+    "kasauli-day-out-16aug": "kasauli-day-out-27-sep",
+    "kasauli-day-out-26-sep": "kasauli-day-out-27-sep",
+}
+
 def generate_slug(name: str) -> str:
     s = name.lower()
     s = re.sub(r'[^a-z0-9]+', '-', s)
@@ -1616,20 +1715,29 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
     }
     if not full_details:
         proj.update({
-            "checkpoints": 0, "waypoints": 0, "route_polyline": 0, "description": 0,
+            "checkpoints": 0, "waypoints": 0, "route_polyline": 0,
+            "optional_activities": 0, "hotels": 0, "travel_details": 0,
+            "departure_data": 0, "destination_data": 0,
+            "inclusions": 0, "exclusions": 0,
             "images": {"$slice": 1}
         })
     
     trips_fut = db.trips.find(q, proj).sort("start_date", -1).skip(skip).limit(min(200, max(1, limit))).to_list(200)
-    counts_fut = db.students.aggregate([
-        {"$unwind": "$trip_ids"},
-        {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
-    ]).to_list(1000)
-
-    raw_trips, counts_list = await asyncio.gather(trips_fut, counts_fut)
+    
+    cached_counts_map = get_cache("trip_enrollment_counts_map")
+    if cached_counts_map is not None:
+        raw_trips = await trips_fut
+        counts_map = cached_counts_map
+    else:
+        counts_fut = db.students.aggregate([
+            {"$unwind": "$trip_ids"},
+            {"$group": {"_id": "$trip_ids", "count": {"$sum": 1}}}
+        ]).to_list(1000)
+        raw_trips, counts_list = await asyncio.gather(trips_fut, counts_fut)
+        counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
+        set_cache("trip_enrollment_counts_map", counts_map, ttl_seconds=60)
+    
     t_db = time.perf_counter()
-
-    counts_map = {c["_id"]: c["count"] for c in counts_list if isinstance(c, dict) and "_id" in c}
 
     trips = []
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1656,25 +1764,35 @@ async def list_trips_public(status: Optional[str] = None, page: int = 1, limit: 
 async def get_trip_public(trip_id_or_slug: str):
     decoded_param = urllib.parse.unquote(trip_id_or_slug).strip()
     norm_param = generate_slug(decoded_param)
+    alias_target = (
+        KNOWN_SLUG_ALIASES.get(norm_param) or
+        KNOWN_SLUG_ALIASES.get(trip_id_or_slug) or
+        KNOWN_SLUG_ALIASES.get(decoded_param)
+    )
 
     # Multi-key cache lookup for instant 0ms responses
     cached = (
         get_cache(f"trip_detail:{trip_id_or_slug}") or
         get_cache(f"trip_detail:{norm_param}") or
-        get_cache(f"trip_detail:{decoded_param}")
+        get_cache(f"trip_detail:{decoded_param}") or
+        (get_cache(f"trip_detail:{alias_target}") if alias_target else None)
     )
     if cached:
         return cached
 
+    lookup_or = [
+        {"slug": trip_id_or_slug},
+        {"slug": decoded_param},
+        {"slug": norm_param},
+        {"id": trip_id_or_slug},
+        {"id": decoded_param}
+    ]
+    if alias_target:
+        lookup_or.extend([{"slug": alias_target}, {"id": alias_target}])
+
     # 1. Direct lookup by slug or id (indexed fields first, avoiding regex overhead)
     trip = await db.trips.find_one(
-        {"$or": [
-            {"slug": trip_id_or_slug},
-            {"slug": decoded_param},
-            {"slug": norm_param},
-            {"id": trip_id_or_slug},
-            {"id": decoded_param}
-        ]},
+        {"$or": lookup_or},
         {"_id": 0, "parent_password_hash": 0}
     )
 
@@ -1685,19 +1803,21 @@ async def get_trip_public(trip_id_or_slug: str):
             {"_id": 0, "parent_password_hash": 0}
         )
 
-    # 2. Fallback: match normalized slug against all trip names
+    # 2. Fallback: match normalized slug against lightweight projection of all trips (avoid loading 2MB+ docs)
     if not trip:
-        all_trips = await db.trips.find({}, {"_id": 0, "parent_password_hash": 0}).to_list(1000)
+        all_trips = await db.trips.find({}, {"_id": 0, "id": 1, "slug": 1, "name": 1}).to_list(1000)
+        matched_id = None
         for t in all_trips:
             computed = t.get("slug") or generate_slug(t.get("name", ""))
             raw_name_slug = generate_slug(t.get("name", ""))
             if (computed == norm_param or computed == decoded_param or 
                 raw_name_slug == norm_param or raw_name_slug == decoded_param or
-                t.get("id") == decoded_param or t.get("id") == trip_id_or_slug):
-                trip = t
-                if not t.get("slug"):
-                    await db.trips.update_one({"id": trip["id"]}, {"$set": {"slug": computed}})
+                t.get("id") == decoded_param or t.get("id") == trip_id_or_slug or
+                (alias_target and (computed == alias_target or t.get("id") == alias_target))):
+                matched_id = t.get("id")
                 break
+        if matched_id:
+            trip = await db.trips.find_one({"id": matched_id}, {"_id": 0, "parent_password_hash": 0})
 
     if not trip:
         raise HTTPException(404, "Trip not found")
@@ -1782,6 +1902,8 @@ async def get_trip_public(trip_id_or_slug: str):
     set_cache(f"trip_detail:{real_trip_id}", trip, ttl_seconds=300)
     if trip.get("slug"):
         set_cache(f"trip_detail:{trip['slug']}", trip, ttl_seconds=300)
+    if alias_target:
+        set_cache(f"trip_detail:{alias_target}", trip, ttl_seconds=300)
 
     return trip
 
@@ -1851,7 +1973,7 @@ async def create_trip(req: TripCreate, admin: dict = Depends(require_roles("admi
         "destination": req.destination,
         "start_date": req.start_date,
         "end_date": req.end_date,
-        "description": req.description,
+        "description": req.description or "",
         "price": req.price,
         "sharing": req.sharing.model_dump(),
         "early_bird_enabled": bool(req.early_bird_enabled),
@@ -1984,9 +2106,13 @@ def is_promo_active_time(start_str: str | None, end_str: str | None) -> bool:
 # ---------- FEATURED TRIP PROMOTION ENDPOINTS ----------
 @api.get("/featured-promo")
 async def get_public_featured_promo():
+    cached = get_cache("public_featured_promo")
+    if cached is not None:
+        return cached
+
     config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
     if not config:
-        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0}) or await db.trips.find_one({}, {"_id": 0})
+        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "id": 1}) or await db.trips.find_one({}, {"_id": 0, "id": 1})
         config = {
             "id": "featured_promo",
             "enabled": True,
@@ -1999,25 +2125,38 @@ async def get_public_featured_promo():
 
     is_enabled = bool(config.get("enabled", True))
     if not is_enabled:
-        return {"active": False, "config": config, "trip": None}
+        res = {"active": False, "config": config, "trip": None}
+        set_cache("public_featured_promo", res, ttl_seconds=180)
+        return res
 
     if not is_promo_active_time(config.get("promo_start"), config.get("promo_end")):
-        return {"active": False, "config": config, "trip": None}
+        res = {"active": False, "config": config, "trip": None}
+        set_cache("public_featured_promo", res, ttl_seconds=180)
+        return res
 
     trip_id = config.get("trip_id")
+    trip_proj = {
+        "_id": 0, "parent_password_hash": 0, "itinerary": 0,
+        "optional_activities": 0, "hotels": 0, "travel_details": 0,
+        "departure_data": 0, "destination_data": 0, "inclusions": 0, "exclusions": 0,
+        "checkpoints": 0, "waypoints": 0, "route_polyline": 0,
+        "images": {"$slice": 1}
+    }
     trip = None
     if trip_id:
-        trip = await db.trips.find_one({"id": trip_id}, {"_id": 0, "parent_password_hash": 0})
+        trip = await db.trips.find_one({"id": trip_id}, trip_proj)
         
     if not trip:
-        trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "parent_password_hash": 0})
+        trip = await db.trips.find_one({"status": "upcoming"}, trip_proj)
     if not trip:
-        trip = await db.trips.find_one({}, {"_id": 0, "parent_password_hash": 0})
+        trip = await db.trips.find_one({}, trip_proj)
 
     if not trip:
-        return {"active": False, "config": config, "trip": None}
+        res = {"active": False, "config": config, "trip": None}
+        set_cache("public_featured_promo", res, ttl_seconds=15)
+        return res
 
-    return {
+    res = {
         "active": True,
         "config": {
             **config,
@@ -2027,12 +2166,14 @@ async def get_public_featured_promo():
         },
         "trip": trip
     }
+    set_cache("public_featured_promo", res, ttl_seconds=180)
+    return res
 
 @api.get("/admin/featured-promo")
 async def get_admin_featured_promo(admin: dict = Depends(require_roles("admin"))):
     config = await db.promotions.find_one({"id": "featured_promo"}, {"_id": 0})
     if not config or not config.get("trip_id"):
-        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0}) or await db.trips.find_one({}, {"_id": 0})
+        first_trip = await db.trips.find_one({"status": "upcoming"}, {"_id": 0, "id": 1}) or await db.trips.find_one({}, {"_id": 0, "id": 1})
         config = {
             "id": "featured_promo",
             "enabled": True,
@@ -2059,6 +2200,7 @@ async def update_admin_featured_promo(body: dict, admin: dict = Depends(require_
     }
     await db.promotions.update_one({"id": "featured_promo"}, {"$set": doc}, upsert=True)
     invalidate_cache("public_trips")
+    invalidate_cache("public_featured_promo")
     return {"ok": True, "config": doc}
 
 @api.delete("/admin/trips/{trip_id}")
@@ -3910,6 +4052,8 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
         "session_id": session_id,
         "message": f"Successfully reserved seat in {trip['name']}!",
         "whatsapp_url": wa_url,
+        "whatsapp_link": wa_url,
+        "whatsapp_number": "+91 9149151900",
         "profile_complete": profile_complete,
         "booking": {
             "session_id": session_id,
@@ -3922,6 +4066,9 @@ async def create_checkout(req: CheckoutStart, user: dict = Depends(require_roles
             "student_name": student_name,
             "student_contact": student_phone,
             "student_email": student_email,
+            "whatsapp_url": wa_url,
+            "whatsapp_link": wa_url,
+            "whatsapp_number": "+91 9149151900",
         }
     }
 
@@ -4033,6 +4180,10 @@ async def get_my_trip_feedback(trip_id: str, user: dict = Depends(get_current_us
 
 @api.get("/reviews/featured")
 async def get_featured_public_reviews():
+    cached = get_cache("featured_public_reviews")
+    if cached is not None:
+        return cached
+
     reviews = await db.feedback.find({
         "status": "approved",
         "is_published": True,
@@ -4045,10 +4196,16 @@ async def get_featured_public_reviews():
             "is_published": True
         }, {"_id": 0, "user_id": 0, "booking_id": 0}).sort("rating", -1).limit(6).to_list(6)
     
+    set_cache("featured_public_reviews", reviews, ttl_seconds=300 if reviews else 15)
     return reviews
 
 @api.get("/trips/{trip_id}/reviews")
 async def get_trip_public_reviews(trip_id: str):
+    cache_key = f"trip_reviews:{trip_id}"
+    cached = get_cache(cache_key)
+    if cached is not None:
+        return cached
+
     reviews = await db.feedback.find({
         "trip_id": trip_id,
         "status": "approved",
@@ -4058,13 +4215,15 @@ async def get_trip_public_reviews(trip_id: str):
     total_reviews = len(reviews)
     avg_rating = round(sum(r.get("rating", 5) for r in reviews) / max(1, total_reviews), 1) if total_reviews else 5.0
 
-    return {
+    res = {
         "reviews": reviews,
         "statistics": {
             "total_reviews": total_reviews,
             "average_rating": avg_rating,
         }
     }
+    set_cache(cache_key, res, ttl_seconds=300)
+    return res
 
 # ---------- ADMIN FEEDBACK MODERATION ENDPOINTS ----------
 @api.get("/admin/feedback")
@@ -4100,6 +4259,9 @@ async def moderate_admin_feedback(feedback_id: str, body: FeedbackModerate, admi
 
     updates["updated_at"] = now_iso()
     await db.feedback.update_one({"id": feedback_id}, {"$set": updates})
+    invalidate_cache("featured_public_reviews")
+    invalidate_cache("trip_reviews")
+    invalidate_cache("trip_detail")
     updated = await db.feedback.find_one({"id": feedback_id}, {"_id": 0})
     return updated or {"ok": True}
 
