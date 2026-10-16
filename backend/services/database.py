@@ -14,7 +14,9 @@ client = AsyncIOMotorClient(
     maxPoolSize=50,
     minPoolSize=5,
     maxIdleTimeMS=45000,
-    waitQueueTimeoutMS=5000
+    waitQueueTimeoutMS=5000,
+    serverSelectionTimeoutMS=5000,
+    connectTimeoutMS=5000
 ) if MONGO_URL else None
 
 db = client[DB_NAME] if client else None
@@ -45,6 +47,7 @@ async def init_indexes():
         await db.students.create_index("id")
         await db.students.create_index("trip_ids")
         await db.emergency_alerts.create_index([("status", 1), ("created_at", -1)])
+        await db.emergency_alerts.create_index([("created_at", -1)])
         await db.itinerary.create_index([("trip_id", 1), ("day", 1)])
         await db.announcements.create_index([("trip_id", 1), ("created_at", -1)])
         await db.photos.create_index([("trip_id", 1), ("created_at", -1)])
@@ -57,7 +60,12 @@ async def init_indexes():
         await db.promotions.create_index("id", unique=True)
         await db.feedback.create_index([("status", 1), ("is_published", 1), ("is_featured", 1), ("created_at", -1)])
         await db.payments.create_index([("created_at", -1)])
+        await db.payments.create_index([("status", 1), ("created_at", -1)])
         await db.trips.create_index("name")
+        await db.trips.create_index([("start_date", -1)])
+        await db.trips.create_index([("status", 1), ("start_date", -1)])
+        await db.trip_memories.create_index([("trip_id", 1), ("is_published", 1), ("sort_order", 1)])
+        await db.feedback.create_index([("trip_id", 1), ("status", 1), ("is_published", 1), ("created_at", -1)])
         logger.info("MongoDB indexes verified successfully.")
     except Exception as e:
         logger.warning(f"Index initialization note: {e}")
