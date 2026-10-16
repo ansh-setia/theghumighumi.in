@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import axios from "axios";
 import { api, formatErr, inr } from "@/lib/api";
 import { compressImageFile } from "@/lib/imageUtils";
@@ -562,6 +562,32 @@ export default function AdminDashboard() {
   const [enrollmentFilter, setEnrollmentFilter] = useState("all");
   const [selectedEnrollmentTripId, setSelectedEnrollmentTripId] = useState("all");
   const [enrollmentPaymentFilter, setEnrollmentPaymentFilter] = useState("all");
+  const [enrollmentPage, setEnrollmentPage] = useState(1);
+  const ENROLLMENT_PAGE_SIZE = 20;
+
+  // Memoized enrollment filtering to prevent expensive re-filtering on unrelated re-renders
+  const filteredEnrollments = useMemo(() => {
+    return enrollments.filter(item => {
+      if (selectedEnrollmentTripId !== "all" && item.trip_id !== selectedEnrollmentTripId) return false;
+      if (enrollmentFilter === "pending" && item.contact_status === "contacted") return false;
+      if (enrollmentFilter === "contacted" && item.contact_status !== "contacted") return false;
+      const isPaid = item.status === "paid" || item.payment_status === "paid";
+      if (enrollmentPaymentFilter === "paid" && !isPaid) return false;
+      if (enrollmentPaymentFilter === "unpaid" && isPaid) return false;
+      return true;
+    });
+  }, [enrollments, selectedEnrollmentTripId, enrollmentFilter, enrollmentPaymentFilter]);
+
+  const totalEnrollmentPages = Math.max(1, Math.ceil(filteredEnrollments.length / ENROLLMENT_PAGE_SIZE));
+
+  const paginatedEnrollments = useMemo(() => {
+    const start = (enrollmentPage - 1) * ENROLLMENT_PAGE_SIZE;
+    return filteredEnrollments.slice(start, start + ENROLLMENT_PAGE_SIZE);
+  }, [filteredEnrollments, enrollmentPage]);
+
+  useEffect(() => {
+    setEnrollmentPage(1);
+  }, [selectedEnrollmentTripId, enrollmentFilter, enrollmentPaymentFilter]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [tlDialog, setTlDialog] = useState(false);
@@ -576,6 +602,7 @@ export default function AdminDashboard() {
 
   // Loading guards
   const [loadingStats, setLoadingStats] = useState(false);
+  const [loadingTrips, setLoadingTrips] = useState(false);
   const [loadingEnrollments, setLoadingEnrollments] = useState(false);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
 
@@ -621,7 +648,7 @@ export default function AdminDashboard() {
     loadTabData(val);
   };
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(() => {
     if (abortControllersRef.current.loadAll) {
       abortControllersRef.current.loadAll.abort();
     }
@@ -629,50 +656,78 @@ export default function AdminDashboard() {
     abortControllersRef.current.loadAll = controller;
 
     setLoadingStats(true);
+    setLoadingTrips(true);
     setLoadingEnrollments(true);
     setLoadingAlerts(true);
 
     const startTime = performance.now();
-    console.log("[Admin Dashboard] Starting initial loadAll()...");
+    console.log("[Admin Dashboard] Starting initial loadAll() with independent concurrency...");
 
-    try {
-      const [s, t, en, al] = await Promise.all([
-        api.get("/admin/stats", { signal: controller.signal }).catch((err) => {
-          if (!axios.isCancel(err)) console.error("Admin stats fetch error:", err);
-          return { data: {} };
-        }),
-        api.get("/trips?limit=100&full_details=true", { signal: controller.signal }).catch((err) => {
-          if (!axios.isCancel(err)) console.error("Trips fetch error:", err);
-          return { data: [] };
-        }),
-        api.get("/admin/enrollments", { signal: controller.signal }).catch((err) => {
-          if (!axios.isCancel(err)) console.error("Enrollments fetch error:", err);
-          return { data: [] };
-        }),
-        api.get("/admin/emergency-alerts", { signal: controller.signal }).catch((err) => {
-          if (!axios.isCancel(err)) console.error("Emergency alerts fetch error:", err);
-          return { data: [] };
-        }),
-      ]);
+    // 1. Stats (~190ms) - unblocks KPI metric cards immediately
+    const statsPromise = api.get("/admin/stats", { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setStats(res.data || {});
+          console.log(`[Admin Dashboard] Stats rendered in ${(performance.now() - startTime).toFixed(1)} ms`);
+        }
+      })
+      .catch((err) => {
+        if (!axios.isCancel(err)) console.error("Admin stats fetch error:", err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingStats(false);
+      });
 
+    // 2. Emergency Alerts (~150ms) - unblocks alert bell indicator immediately
+    const alertsPromise = api.get("/admin/emergency-alerts", { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setAlerts(Array.isArray(res.data) ? res.data : []);
+          console.log(`[Admin Dashboard] Emergency alerts rendered in ${(performance.now() - startTime).toFixed(1)} ms`);
+        }
+      })
+      .catch((err) => {
+        if (!axios.isCancel(err)) console.error("Emergency alerts fetch error:", err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingAlerts(false);
+      });
+
+    // 3. Trips (~700ms) - unblocks main tab cards
+    const tripsPromise = api.get("/trips?limit=100", { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setTrips(Array.isArray(res.data) ? res.data : []);
+          console.log(`[Admin Dashboard] Trips rendered in ${(performance.now() - startTime).toFixed(1)} ms`);
+        }
+      })
+      .catch((err) => {
+        if (!axios.isCancel(err)) console.error("Trips fetch error:", err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingTrips(false);
+      });
+
+    // 4. Enrollments (~1.5s) - unblocks notification banner & enrollments table
+    const enrollmentsPromise = api.get("/admin/enrollments", { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setEnrollments(Array.isArray(res.data) ? res.data : []);
+          console.log(`[Admin Dashboard] Enrollments rendered in ${(performance.now() - startTime).toFixed(1)} ms`);
+        }
+      })
+      .catch((err) => {
+        if (!axios.isCancel(err)) console.error("Enrollments fetch error:", err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingEnrollments(false);
+      });
+
+    return Promise.allSettled([statsPromise, alertsPromise, tripsPromise, enrollmentsPromise]).then(() => {
       if (!controller.signal.aborted) {
-        setStats(s.data || {});
-        setTrips(Array.isArray(t.data) ? t.data : []);
-        setEnrollments(Array.isArray(en.data) ? en.data : []);
-        setAlerts(Array.isArray(al.data) ? al.data : []);
-        console.log(`[Admin Dashboard] Initial loadAll() completed in ${(performance.now() - startTime).toFixed(1)} ms`);
+        console.log(`[Admin Dashboard] All dashboard streams settled in ${(performance.now() - startTime).toFixed(1)} ms`);
       }
-    } catch (e) {
-      if (!controller.signal.aborted) {
-        toast.error("Failed to load admin dashboard data: " + formatErr(e));
-      }
-    } finally {
-      if (!controller.signal.aborted) {
-        setLoadingStats(false);
-        setLoadingEnrollments(false);
-        setLoadingAlerts(false);
-      }
-    }
+    });
   }, []);
 
   useEffect(() => {
@@ -1073,7 +1128,9 @@ export default function AdminDashboard() {
 
           {/* RECENT ENROLLMENTS LIST (LATEST ON TOP) */}
           {enrollments.length === 0 ? (
-            <div className="text-xs text-muted-foreground py-4 text-center">No student enrollments yet.</div>
+            <div className="text-xs text-muted-foreground py-4 text-center">
+              {loadingEnrollments ? "Loading student enrollments..." : "No student enrollments yet."}
+            </div>
           ) : (
             <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1 scrollbar-none">
               {enrollments.slice(0, 10).map((item) => {
@@ -1251,7 +1308,13 @@ export default function AdminDashboard() {
                 </DialogContent>
               </Dialog>
             </div>
-            {trips.length === 0 && <Card className="bg-card border border-border rounded-md shadow-sm"><CardContent className="p-8 text-center text-muted-foreground">No trips yet. Create one.</CardContent></Card>}
+            {trips.length === 0 && (
+              <Card className="bg-card border border-border rounded-md shadow-sm">
+                <CardContent className="p-8 text-center text-muted-foreground">
+                  {loadingTrips ? "Loading trips..." : "No trips yet. Create one."}
+                </CardContent>
+              </Card>
+            )}
             {trips.map(t => (
               <div key={t.id} className="bg-card border border-border rounded-md p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 shadow-sm" data-testid={`admin-trip-${t.id}`}>
                 <div className="h-20 sm:h-16 w-full sm:w-24 rounded-md overflow-hidden bg-muted border border-border flex-shrink-0">
@@ -1424,17 +1487,7 @@ export default function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {enrollments
-                    .filter(item => {
-                      if (selectedEnrollmentTripId !== "all" && item.trip_id !== selectedEnrollmentTripId) return false;
-                      if (enrollmentFilter === "pending" && item.contact_status === "contacted") return false;
-                      if (enrollmentFilter === "contacted" && item.contact_status !== "contacted") return false;
-                      const isPaid = item.status === "paid" || item.payment_status === "paid";
-                      if (enrollmentPaymentFilter === "paid" && !isPaid) return false;
-                      if (enrollmentPaymentFilter === "unpaid" && isPaid) return false;
-                      return true;
-                    })
-                    .map((item) => {
+                  {paginatedEnrollments.map((item) => {
                       const isContacted = item.contact_status === "contacted";
                       const isPaid = item.status === "paid" || item.payment_status === "paid";
                       const phoneNum = item.student_contact || item.contact_number || item.parent_contact_number || item.parent_contact || "";
@@ -1551,16 +1604,47 @@ export default function AdminDashboard() {
                         </tr>
                       );
                     })}
-                  {enrollments.length === 0 && (
+                  {filteredEnrollments.length === 0 && (
                     <tr>
                       <td colSpan={7} className="p-6 text-center text-muted-foreground">
-                        No student enrollments found.
+                        {enrollments.length === 0 ? (loadingEnrollments ? "Loading student enrollments..." : "No student enrollments found.") : "No student enrollments match the selected filters."}
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
+
+            {filteredEnrollments.length > ENROLLMENT_PAGE_SIZE && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-muted-foreground" data-testid="admin-enrollment-pagination">
+                <div>
+                  Showing {(enrollmentPage - 1) * ENROLLMENT_PAGE_SIZE + 1} to {Math.min(enrollmentPage * ENROLLMENT_PAGE_SIZE, filteredEnrollments.length)} of {filteredEnrollments.length} enrollments
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={enrollmentPage <= 1}
+                    onClick={() => setEnrollmentPage(p => Math.max(1, p - 1))}
+                    className="h-8 rounded-full text-xs cursor-pointer"
+                    data-testid="admin-enrollments-prev-page"
+                  >
+                    Previous
+                  </Button>
+                  <span className="font-semibold px-2 text-foreground">Page {enrollmentPage} of {totalEnrollmentPages}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={enrollmentPage >= totalEnrollmentPages}
+                    onClick={() => setEnrollmentPage(p => Math.min(totalEnrollmentPages, p + 1))}
+                    className="h-8 rounded-full text-xs cursor-pointer"
+                    data-testid="admin-enrollments-next-page"
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="students" className="mt-6 space-y-4">

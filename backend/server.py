@@ -23,7 +23,7 @@ import requests
 import bcrypt
 import jwt as pyjwt
 from pymongo.errors import DuplicateKeyError
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File, BackgroundTasks
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, UploadFile, File, BackgroundTasks, Query
 from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -753,10 +753,16 @@ async def get_current_user(request: Request) -> dict:
     if payload.get("type") != "access":
         raise HTTPException(401, "Invalid token type")
     
+    uid = payload["sub"]
+    cached_user = get_cache(f"user_session:{uid}")
+    if cached_user:
+        return cached_user
+
     # Projection for fast user retrieval
-    user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
+    user = await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
     if not user:
         raise HTTPException(401, "User not found")
+    set_cache(f"user_session:{uid}", user, ttl_seconds=15)
     return user
 
 def require_roles(*allowed_roles):
@@ -1416,6 +1422,7 @@ async def reset_password(req: ResetPasswordRequest, request: Request):
 
     new_hash = hash_password(req.new_password)
     await db.users.update_one({"email": email}, {"$set": {"password_hash": new_hash}})
+    invalidate_cache(f"user_session:{user['id']}")
     otp_store.pop(email, None)
 
     return {"ok": True, "message": "Password reset successfully. You can now log in."}
@@ -3032,20 +3039,27 @@ async def get_trip_full(trip_id: str, user: dict = Depends(require_roles("admin"
 @api.get("/admin/emergency-alerts")
 async def get_emergency_alerts(admin: dict = Depends(require_roles("admin", "trek_leader"))):
     alerts = await db.emergency_alerts.find({}, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
-    trip_ids = list(set([a.get("trip_id") for a in alerts if a.get("trip_id")]))
-    trips = await db.trips.find({"id": {"$in": trip_ids}}, {"_id": 0, "id": 1, "name": 1, "destination": 1, "trip_code": 1}).to_list(len(trip_ids) + 1) if trip_ids else []
-    trip_map = {t["id"]: t for t in trips}
+    missing_trip_ids = list(set([
+        a.get("trip_id") for a in alerts 
+        if a.get("trip_id") and (not a.get("trip_name") or a.get("trip_name") in ("Unknown Trip", "Unknown trip") or not a.get("trip_code"))
+    ]))
+    if missing_trip_ids:
+        trips = await db.trips.find(
+            {"id": {"$in": missing_trip_ids}},
+            {"_id": 0, "id": 1, "name": 1, "destination": 1, "trip_code": 1}
+        ).to_list(len(missing_trip_ids) + 1)
+        trip_map = {t["id"]: t for t in trips}
+        for a in alerts:
+            if not a.get("trip_name") or a.get("trip_name") in ("Unknown Trip", "Unknown trip"):
+                t = trip_map.get(a.get("trip_id"))
+                if t:
+                    a["trip_name"] = t.get("name", "Unknown trip")
+                    a["trip_destination"] = t.get("destination", "Unknown")
+                    a["trip_code"] = t.get("trip_code", "UNKNOWN")
     for a in alerts:
-        t = trip_map.get(a.get("trip_id"))
-        if t:
-            a["trip_name"] = a.get("trip_name") or t.get("name", "Unknown trip")
-            a["trip_destination"] = a.get("trip_destination") or t.get("destination", "")
-            a["trip_code"] = a.get("trip_code") or t.get("trip_code", "")
-        else:
-            if not a.get("trip_name") or a.get("trip_name") == "Unknown Trip":
-                a["trip_name"] = "Unknown trip"
-            a.setdefault("trip_destination", "Unknown")
-            a.setdefault("trip_code", "UNKNOWN")
+        a.setdefault("trip_name", "Unknown trip")
+        a.setdefault("trip_destination", "Unknown")
+        a.setdefault("trip_code", "UNKNOWN")
     return alerts
 
 @api.post("/admin/emergency-alerts")
@@ -3084,11 +3098,22 @@ async def update_emergency_alert(alert_id: str, body: dict, admin: dict = Depend
 
 # ---------- ENROLLMENTS ----------
 @api.get("/admin/enrollments")
-async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
+async def get_admin_enrollments(
+    limit: int = Query(300, ge=1, le=1000),
+    skip: int = Query(0, ge=0),
+    trip_id: Optional[str] = None,
+    admin: dict = Depends(require_roles("admin"))
+):
     t_start = time.perf_counter()
-    cached = get_cache("admin_enrollments_list")
+    cache_key = f"admin_enrollments_list:{trip_id or 'all'}:{limit}:{skip}"
+    is_default = (trip_id is None and limit == 300 and skip == 0)
+    cached = get_cache("admin_enrollments_list") if is_default else get_cache(cache_key)
     if cached:
         return cached
+
+    pmt_query = {"status": {"$ne": "cancelled"}}
+    if trip_id and trip_id != "all":
+        pmt_query["trip_id"] = trip_id
 
     pmt_proj = {
         "_id": 0, "id": 1, "session_id": 1, "user_id": 1, "trip_id": 1,
@@ -3101,18 +3126,34 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
         "sharing_type": 1, "status": 1, "contact_status": 1,
         "created_at": 1, "paid_at": 1
     }
-    raw_payments = await db.payments.find({"status": {"$ne": "cancelled"}}, pmt_proj).sort("created_at", -1).to_list(300)
+    raw_payments = await db.payments.find(pmt_query, pmt_proj).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
     t_pmt = time.perf_counter()
 
-    user_ids = list(set(p.get("user_id") for p in raw_payments if p.get("user_id")))
+    need_student_uids = set()
+    need_user_uids = set()
+    for p in raw_payments:
+        uid = p.get("user_id")
+        if not uid:
+            continue
+        has_name = bool(p.get("student_name"))
+        has_contact = bool(p.get("student_contact") or p.get("contact_number"))
+        has_parent = bool(p.get("parent_contact") or p.get("parent_contact_number"))
+        has_email = bool(p.get("student_email"))
+        if not (has_name and has_contact and has_parent):
+            need_student_uids.add(uid)
+        if not (has_name and has_email):
+            need_user_uids.add(uid)
+
+    user_student_ids = list(need_student_uids)
+    user_user_ids = list(need_user_uids)
     trip_ids = list(set(p.get("trip_id") for p in raw_payments if p.get("trip_id")))
 
     st_proj = {"_id": 0, "user_id": 1, "full_name": 1, "contact_number": 1, "parent_contact_number": 1}
     u_proj = {"_id": 0, "id": 1, "full_name": 1, "email": 1, "contact_number": 1}
     tr_proj = {"_id": 0, "id": 1, "name": 1, "destination": 1, "trip_code": 1}
 
-    students_fut = db.students.find({"user_id": {"$in": user_ids}}, st_proj).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
-    users_fut = db.users.find({"id": {"$in": user_ids}}, u_proj).to_list(len(user_ids) + 10) if user_ids else asyncio.sleep(0, result=[])
+    students_fut = db.students.find({"user_id": {"$in": user_student_ids}}, st_proj).to_list(len(user_student_ids) + 10) if user_student_ids else asyncio.sleep(0, result=[])
+    users_fut = db.users.find({"id": {"$in": user_user_ids}}, u_proj).to_list(len(user_user_ids) + 10) if user_user_ids else asyncio.sleep(0, result=[])
     trips_fut = db.trips.find({"id": {"$in": trip_ids}}, tr_proj).to_list(len(trip_ids) + 10) if trip_ids else asyncio.sleep(0, result=[])
 
     students_list, users_list, trips_list = await asyncio.gather(students_fut, users_fut, trips_fut)
@@ -3175,7 +3216,9 @@ async def get_admin_enrollments(admin: dict = Depends(require_roles("admin"))):
     t_end = time.perf_counter()
     logger.info(f"[PERF] GET /api/admin/enrollments -> Payments Query: {(t_pmt - t_start)*1000:.1f}ms, Batch Lookups: {(t_batch - t_pmt)*1000:.1f}ms, Mapping: {(t_end - t_batch)*1000:.1f}ms, Total: {(t_end - t_start)*1000:.1f}ms")
 
-    set_cache("admin_enrollments_list", enrollments, ttl_seconds=8)
+    set_cache("admin_enrollments_list", enrollments, ttl_seconds=30)
+    if not is_default:
+        set_cache(cache_key, enrollments, ttl_seconds=30)
     return enrollments
 
 @api.get("/admin/activities-report")
@@ -3487,6 +3530,7 @@ async def update_student_profile(body: dict, user: dict = Depends(require_roles(
         if u_updates:
             await db.users.update_one({"id": user["id"]}, {"$set": u_updates})
     invalidate_cache("admin_enrollments_list")
+    invalidate_cache(f"user_session:{user['id']}")
     prof = await get_student_profile(user)
     return prof
 

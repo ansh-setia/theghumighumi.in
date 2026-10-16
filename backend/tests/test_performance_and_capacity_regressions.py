@@ -397,3 +397,139 @@ def test_whatsapp_checkout_unpaid_state_and_redirect_preservation(setup_mock_db)
         assert student is not None
         assert "trip_wa_1" not in student.get("trip_ids", []), "Student must not have trip membership while unpaid"
     asyncio.run(_verify())
+
+
+def test_user_session_caching_and_invalidation(setup_mock_db):
+    """Verify get_current_user caches user sessions and invalidates on profile update."""
+    uid = "test_user_session_cache"
+    email = "session_cache@test.com"
+    asyncio.run(mock_db.users.insert_one({
+        "id": uid,
+        "email": email,
+        "full_name": "Initial Name",
+        "role": "student",
+        "contact_number": "+91 99999 88888"
+    }))
+    asyncio.run(mock_db.students.insert_one({
+        "id": "stu_doc_1",
+        "user_id": uid,
+        "full_name": "Initial Name",
+        "contact_number": "+91 99999 88888"
+    }))
+    token = server.create_token(uid, "student", email)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # First request: loads from db and caches
+    res1 = client.get("/api/auth/me", headers=headers)
+    assert res1.status_code == 200
+    assert res1.json()["full_name"] == "Initial Name"
+    assert get_cache(f"user_session:{uid}") is not None
+
+    # Update profile: invalidates cache
+    res2 = client.patch("/api/me/student-profile", json={"full_name": "Updated Name"}, headers=headers)
+    assert res2.status_code == 200
+    assert get_cache(f"user_session:{uid}") is None
+
+    # Subsequent auth/me: picks up updated name
+    res3 = client.get("/api/auth/me", headers=headers)
+    assert res3.status_code == 200
+    assert res3.json()["full_name"] == "Updated Name"
+    assert get_cache(f"user_session:{uid}") is not None
+
+
+def test_admin_enrollments_pagination_and_cache(setup_mock_db):
+    """Verify admin enrollments supports pagination, caching, and invalidation on payment update."""
+    admin_uid = "admin_user_perf_test"
+    admin_token = server.create_token(admin_uid, "admin", "admin_perf@test.com")
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    # Insert test admin user
+    asyncio.run(mock_db.users.insert_one({
+        "id": admin_uid,
+        "email": "admin_perf@test.com",
+        "role": "admin",
+        "full_name": "Admin Perf User"
+    }))
+
+    # Insert 2 payment records
+    asyncio.run(mock_db.payments.insert_many([
+        {
+            "id": "pmt_1",
+            "session_id": "sess_1",
+            "user_id": "stu_user_1",
+            "trip_id": "trip_kasauli_1",
+            "student_name": "Aarav Sharma",
+            "student_contact": "+91 98765 43210",
+            "student_email": "aarav@test.com",
+            "trip_name": "Kasauli Day Out",
+            "amount": 2999,
+            "status": "unpaid",
+            "contact_status": "pending",
+            "created_at": "2026-10-15T10:00:00Z"
+        },
+        {
+            "id": "pmt_2",
+            "session_id": "sess_2",
+            "user_id": "stu_user_2",
+            "trip_id": "trip_shimla_1",
+            "student_name": "Ananya Verma",
+            "student_contact": "+91 98765 43211",
+            "student_email": "ananya@test.com",
+            "trip_name": "Shimla Weekend Trek",
+            "amount": 4999,
+            "status": "paid",
+            "contact_status": "contacted",
+            "created_at": "2026-10-15T11:00:00Z"
+        }
+    ]))
+
+    # 1. Unparameterized fetch - returns both, populates cache
+    r1 = client.get("/api/admin/enrollments", headers=headers)
+    assert r1.status_code == 200
+    assert len(r1.json()) == 2
+    assert get_cache("admin_enrollments_list") is not None
+
+    # 2. Paginated fetch with limit=1
+    r2 = client.get("/api/admin/enrollments?limit=1&skip=0", headers=headers)
+    assert r2.status_code == 200
+    assert len(r2.json()) == 1
+
+    # 3. Update payment status invalidates cache
+    r3 = client.patch("/api/admin/enrollments/pmt_1/payment-status", json={"status": "paid"}, headers=headers)
+    assert r3.status_code == 200
+    assert get_cache("admin_enrollments_list") is None
+
+
+def test_admin_emergency_alerts_optimization(setup_mock_db):
+    """Verify emergency alerts response returns enriched alerts without redundant queries."""
+    admin_uid = "admin_alert_test"
+    admin_token = server.create_token(admin_uid, "admin", "admin_alert@test.com")
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    asyncio.run(mock_db.users.insert_one({
+        "id": admin_uid,
+        "email": "admin_alert@test.com",
+        "role": "admin",
+        "full_name": "Admin Alert User"
+    }))
+
+    asyncio.run(mock_db.emergency_alerts.insert_one({
+        "id": "alert_1",
+        "trip_id": "trip_1",
+        "trip_name": "Chail Trek",
+        "trip_destination": "Chail",
+        "trip_code": "CHAIL01",
+        "message": "Heavy rain alert",
+        "severity": "medium",
+        "status": "open",
+        "created_at": "2026-10-16T12:00:00Z"
+    }))
+
+    res = client.get("/api/admin/emergency-alerts", headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 1
+    assert data[0]["trip_name"] == "Chail Trek"
+    assert data[0]["trip_code"] == "CHAIL01"
+
+
